@@ -1,4 +1,4 @@
-import { downloadSave, serialize } from './game/storage';
+import { Component, lazy, Suspense, useEffect, useCallback, useState, type ReactNode } from 'react';
 import { ActionDock } from './components/ActionDock';
 import { AlmanacModal } from './components/AlmanacModal';
 import { DaySummaryModal } from './components/DaySummaryModal';
@@ -14,6 +14,16 @@ import { GardenScene } from './components/scene/GardenScene';
 import { ToolId } from './game/types';
 import { useGameActions } from './game/useGameActions';
 
+const Garden3D = lazy(() => import('./world/Garden3D'));
+
+class SceneBoundary extends Component<{children: ReactNode; exit: () => void}> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.exit(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+import { downloadSave, serialize } from './game/storage';
 export default function App() {
   const {
     state,
@@ -27,6 +37,24 @@ export default function App() {
     sleepConfirmInfo,
     actions,
   } = useGameActions();
+
+  const [world, setWorld] = useState(() => new URLSearchParams(location.search).get('world') === '3d');
+  const exit = useCallback(() => {
+    const url = new URL(location.href);
+    url.searchParams.delete('world');
+    history.replaceState(null,'',url);
+    setWorld(false);
+    setHoveredPlotIndex(null);
+  },[setHoveredPlotIndex]);
+
+  useEffect(() => {
+    if (!world) return;
+    try {
+      const test = document.createElement('canvas').getContext('webgl2');
+      if (test) test.getExtension('WEBGL_lose_context')?.loseContext();
+      else exit();
+    } catch { exit(); }
+  }, [world, exit]);
 
   if (state.screen === 'TITLE_MENU') {
     return (
@@ -66,7 +94,13 @@ export default function App() {
     <div className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
       {/* Full-Viewport Multi-Layer Living Storybook GardenScene */}
       <div className="absolute inset-0">
-        <GardenScene
+        {world ? <SceneBoundary exit={exit}>
+          <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
+            <Garden3D state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
+              onHoverPlot={setHoveredPlotIndex} exit={exit}
+              paused={state.activeModal !== 'NONE' || !!sleepConfirmInfo || state.screen !== 'PLAYING'}/>
+          </Suspense>
+        </SceneBoundary> : <GardenScene
           state={state}
           hoveredPlotIndex={hoveredPlotIndex}
           feedbacks={feedbacks}
@@ -80,7 +114,7 @@ export default function App() {
           onOpenDecorShop={actions.handleOpenDecorShop}
           onOpenModal={actions.handleOpenModal}
           onRequestSleep={actions.requestSleep}
-        />
+        />}
       </div>
 
       {saveError && (
@@ -101,7 +135,7 @@ export default function App() {
       />
 
       {/* C-7: Floating Day-1 Mochi Tutorial Bubble */}
-      {state.screen === 'PLAYING' &&
+      {!world && state.screen === 'PLAYING' &&
         state.activeModal === 'NONE' &&
         !sleepConfirmInfo &&
         state.tutorialStep !== null && (

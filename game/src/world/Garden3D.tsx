@@ -1,0 +1,153 @@
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CloudRain, Moon, Sun } from 'lucide-react';
+import type { Mesh } from 'three';
+import { PCFShadowMap } from 'three';
+import { WeatherParticles } from '../components/scene/WeatherParticles';
+import type { GameState, FloatingFeedback } from '../game/types';
+import { CROP_MAP } from '../game/data';
+import { beds, building, bunny, center, farmer, landscape, release } from './models';
+
+interface Props {
+  state:GameState;
+  feedbacks:FloatingFeedback[];
+  onClickPlot:(index:number)=>void;
+  onHoverPlot:(index:number|null)=>void;
+  exit:()=>void;
+  paused:boolean;
+}
+// Both the orthographic camera and accessible DOM hit targets share this framing.
+function framing(w:number,h:number){
+  const mobile=w/h<.95;
+  return {mobile,angle:mobile?.72:.58,zoom:Math.min(w/(mobile?7.65:14.8),h/(mobile?12:11.65))};
+}
+
+function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
+  night:boolean; rain:boolean; measure:(s:string)=>void;
+}){
+  const {camera,size,gl}=useThree();
+  const {mobile, angle, zoom}=framing(size.width,size.height);
+  useLayoutEffect(()=>{
+    camera.position.set(0,.94+24*Math.sin(angle),.75+24*Math.cos(angle));
+    camera.lookAt(0,.94,.75);
+    camera.zoom=zoom;
+    camera.updateProjectionMatrix();
+  },[camera,angle,zoom]);
+  useEffect(()=>{
+    gl.domElement.addEventListener('webglcontextlost',exit);
+    return ()=>gl.domElement.removeEventListener('webglcontextlost',exit);
+  },[gl,exit]);
+  const ground=useMemo(()=>landscape(mobile,night),[mobile,night]);
+  const house=useMemo(()=>building(true,night),[night]);
+  const greenhouse=useMemo(()=>building(false,night),[night]);
+  const crops=useMemo(()=>beds(state.plots.filter(p=>p.zone===1),mobile),[state.plots,mobile]);
+  const player=useMemo(farmer,[]);
+  const mochi=useMemo(bunny,[]);
+  useEffect(()=>()=>release(ground),[ground]);
+  useEffect(()=>()=>{release(house);release(greenhouse)},[house,greenhouse]);
+  useEffect(()=>()=>release(crops),[crops]);
+  useEffect(()=>()=>{release(player);release(mochi)},[player,mochi]);
+  const ears=useRef<(Mesh|null)[]>([]);
+  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
+  const stats=useRef({frames:0,start:0});
+  useFrame(({clock})=>{
+    const t=clock.elapsedTime;
+    if(!reduced) ears.current.forEach((e,i)=>{if(e)e.rotation.z=(i?1:-1)*(.43+.19*Math.sin(5*t)*Math.pow(Math.max(0,Math.cos(2*t)),3))});
+    const s=stats.current;
+    if(!s.start)s.start=t;
+    if(t-s.start>=2){
+      measure(`${(s.frames/(t-s.start)).toFixed(1)} FPS · ${gl.info.render.calls} calls`);
+      s.frames=0;
+      s.start=t;
+    }
+    s.frames++;
+  });
+  const scale=mobile?.7:.94;
+  const x=mobile?1.98:3.26;
+  const z=mobile?-2.77:-2.15;
+  return <>
+    <hemisphereLight args={[night?'#8182ff':'#fff9ed',night?'#754fb9':'#ffcfab',night?1.12:rain?1.58:1.52]}/>
+    <directionalLight position={[-5,9,4]} intensity={night?1.61:rain?1:1.94}
+      color={night?'#9986ff':rain?'#c4deff':'#ffefd7'} castShadow
+      shadow-mapSize={[1024,1024]} shadow-camera-left={-10} shadow-camera-right={10}
+      shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={.035}/>
+    {night && <>
+      <pointLight position={[-x+.5,1.65,z+2]} args={['#ff9c43',14,5]}/>
+      <pointLight position={[x,1.4,z+.5]} args={['#ffc15e',12,5]}/>
+      <pointLight position={[-2,2.6,5.2]} args={['#ffbf8b',11,5]}/>
+      <pointLight position={[1.2,2,6.9]} args={['#ffab46',10,5]}/>
+      <pointLight position={[.55,3.6,2.8]} args={['#adbfff',12,7]}/>
+    </>}
+    <primitive object={ground}/>
+    <primitive object={house} position={[-x,0,z]} rotation-y={.27} scale={scale}/>
+    <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
+    <primitive object={crops}/>
+    <primitive object={player} position={[mobile?-2.28:-3.3,0,2.83]} scale={mobile?.83:1} rotation-y={.38}/>
+    <group position={[mobile?-2.84:-4.26,0,3.81]} rotation-y={.35}>
+      <primitive object={mochi}/>
+      {[-1,1].map((v,i)=><mesh key={v} ref={el=>{ears.current[i]=el}} position={[.416*v,.676,.105]} scale={[.225,.61,.235]} rotation-z={v*.43} castShadow>
+        <sphereGeometry args={[.5,12,10]}/><meshStandardMaterial color="#ffdaaf"/>
+      </mesh>)}
+    </group>
+  </>;
+}
+
+export default function Garden3D({state,feedbacks,onClickPlot,onHoverPlot,exit,paused}:Props){
+  const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
+  const [stats,setStats]=useState('');
+  const [size,setSize]=useState([innerWidth,innerHeight]);
+  const container=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const observer=new ResizeObserver(([entry])=>setSize([entry.contentRect.width,entry.contentRect.height]));
+    observer.observe(container.current!);
+    return ()=>observer.disconnect();
+  },[]);
+  const [w,h]=size;
+  const {mobile,angle,zoom}=framing(w,h);
+  const night=preview?preview==='night':state.timePhase==='NIGHT';
+  const rain=preview?preview==='rain':state.weather==='RAINY';
+  const last=feedbacks.at(-1);
+  return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
+    <Canvas orthographic dpr={[1,1.25]} shadows={{type:PCFShadowMap}}
+      gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
+      <World state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
+    </Canvas>
+    {night && !rain && <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
+      {Array.from({length:28},(_,i)=><i key={i} className="absolute rounded-full motion-safe:animate-pulse" style={{
+        width:4,height:4,background:'#fff49e',boxShadow:'0 0 7px 2px #ffc342bb',
+        animationDelay:(i*.41)+'s',left:(i%2?84+i*11%16:i*7%16)+'%',top:(32+i*23%55)+'%'
+      }}/>)}
+    </div>}
+    {rain && <WeatherParticles season={state.season} weather="RAINY"/>}
+    {state.plots.filter(p=>p.zone===1).map(p=>{
+      const [x,z]=center(p,mobile);
+      const y=(z-.75)*Math.sin(angle)+.6*Math.cos(angle);
+      const d=(mobile?1.26:1.61)*zoom;
+      return <button key={p.index} data-plot={p.index} disabled={paused}
+        aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh:'ว่าง'}`}
+        onClick={()=>onClickPlot(p.index)}
+        onPointerEnter={()=>onHoverPlot(p.index)} onPointerLeave={()=>onHoverPlot(null)}
+        className="absolute cursor-pointer rounded-xl hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
+        style={{left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}/>;
+    })}
+    <div className="absolute top-[128px] right-2 md:top-[78px] z-[29] flex items-center gap-1 text-sm text-[#523925]">
+      <div className="storybook-panel rounded-2xl flex md:flex-col p-1 shadow-md">
+        {([['day','เช้า',Sun],['night','ค่ำ',Moon],['rain','ฝน',CloudRain]] as const).map(([key,label,Icon])=>
+          <button key={key} title={'จำลอง'+label} aria-label={'จำลอง'+label} aria-pressed={preview===key}
+            className="p-2.5 rounded-xl aria-pressed:bg-[#f4c778] cursor-pointer" onClick={()=>setPreview(preview===key?null:key)}><Icon size={20}/></button>)}
+        <button onClick={exit} className="font-bold p-2 cursor-pointer" title="กลับสวน 2D">2D</button>
+      </div>
+    </div>
+    <output data-stats={stats} className="pointer-events-none absolute left-2 top-[136px] md:top-[78px] rounded-full bg-[#342717c9] px-3 py-1 text-xs text-white">
+      {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}
+    </output>
+    {state.tutorialStep !== null && !paused && !last && state.activeTool !== 'SEED' && (
+      <div className="absolute bottom-[99px] md:bottom-[110px] pointer-events-none inset-x-0 text-center">
+        <span className="rounded-full bg-[#fff7e4ed] px-4 py-2 text-sm text-[#463624] shadow">
+          {['แตะหัวไชเท้าสีขาวเพื่อเก็บเกี่ยว','เลือกจอบแล้วแตะแปลงหญ้า','เลือกเมล็ดแล้วแตะดินที่พรวนไว้','เลือกบัวรดน้ำแล้วแตะต้นกล้า','กดเข้านอนเพื่อจบวัน'][state.tutorialStep]}
+        </span>
+      </div>
+    )}
+    {last && <div role="status" className="absolute top-[38%] left-1/2 -translate-x-1/2 rounded-xl px-4 py-2 bg-[#fff6e4] text-[#503620] shadow pointer-events-none text-sm">{last.text}</div>}
+  </div>
+}
