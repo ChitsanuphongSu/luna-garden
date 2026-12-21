@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luna Garden • เช้าถึงค่ำ</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#19182d;color:#fff3dc;font:16px/1.5 system-ui;text-align:center}
+main{width:min(96vw,110vh,1440px);margin:3vh auto}
+h1{font:normal 1.7rem Georgia,serif;margin:0 0 1rem}
+figure{margin:0;position:relative;overflow:hidden;border-radius:16px;--split:50%}
+img{display:block;width:100%}
+#day{position:absolute;inset:0;height:100%;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:"";position:absolute;inset:0 auto 0 var(--split);width:2px;background:#fff8df;pointer-events:none}
+input{width:100%;accent-color:#ffbe88;height:40px;cursor:ew-resize;margin:0}
+nav{display:flex;align-items:center;justify-content:space-between;gap:4px}
+button{background:#393552;color:inherit;border:0;border-radius:20px;font:inherit;cursor:pointer;padding:9px 15px}
+button:hover,button:focus-visible{background:#664867}
+</style>
+<main>
+<h1>Luna Garden · ย่านชาวบ้าน</h1>
+<figure><img src="village-02-night.png" alt="หมู่บ้านใต้แสงจันทร์"><img id="day" src="village-02-day.png" alt="หมู่บ้านในแสงเช้า"></figure>
+<input aria-label="สัดส่วนภาพกลางวัน" type="range" min="0" max="100" value="50">
+<nav><button data-p="0">กลางคืน</button><button data-p="50">เทียบสองภาพ</button><button data-p="100">กลางวัน</button></nav>
+<section aria-label="ตัวอย่างงานจากศาลาและสินค้าใหม่">
+<div id="areas"></div><p id="note" aria-live="polite">เลือกสถานที่เพื่อดูตัวอย่างภารกิจและสินค้าที่เกี่ยวข้อง</p>
+</section>
+<style>
+#areas{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:18px}#areas button{font-size:14px}
+#areas [aria-pressed=true]{background:#ffd69c;color:#322343}
+#pin{position:absolute;width:10%;aspect-ratio:1;border:3px solid white;border-radius:50%;box-shadow:0 0 0 3px #a05228,0 0 20px #ffdc90;transform:translate(-50%,-50%);pointer-events:none}
+#note{max-width:740px;margin:14px auto;color:#ffe7c8}
+</style>
+<script>
+const places=[
+['บ้านช่างเย็บผ้า',11,18,'เมย์อยากย้อมผ้าจากสตรอว์เบอร์รี ส่งผลสุกให้เธอเพื่อเปิดขายริบบิ้นสีชมพูที่ร้าน'],
+['บ้านผึ้ง',10,36,'ลุงรวงชวนตามหาจุดตั้งรังในตรอกดอกไม้ เลือกทำเลแล้ววันถัดไปจะมีน้ำผึ้งเข้าตลาด'],
+['บ้านกุหลาบ',9,60,'โรสฝากให้จัดช่อดอกไม้สำหรับศาลา เมื่อส่งช่อแล้วแผงดอกไม้จะขายซุ้มกุหลาบ'],
+['บ้านวิสทีเรีย',35,9,'ยายม่วงอยากได้แครอทกับกะหล่ำปลีไปแบ่งเพื่อนบ้าน ส่งครบแล้วร้านจะจัดชุดเมล็ดสวนครัว'],
+['บ้านนักเพาะเมล็ด',66,8,'ต้นชวนลองปลูกพืชประจำฤดูสองชนิด เก็บเกี่ยวครบแล้วเขาจะฝากเมล็ดชุดพิเศษไว้ที่ร้าน'],
+['บ้านริมธาร',92,29,'สายธารทำตะกร้าหายใกล้สะพาน ตามหาแล้วนำไปคืนเพื่อเปิดขายตะกร้าหวายตกแต่งสวน'],
+['โรงสีกังหันน้ำ',92,61,'ช่างวินขอข้าวโพดมาทดลองเดินเครื่อง พอกังหันหมุน ร้านจะมีแป้งข้าวโพดสำหรับงานแปรรูปในอนาคต'],
+['ตลาดริมน้ำ',76,36,'เช้าเป็นแผงขนมปังกับดอกไม้ ตอนค่ำมีชุดของฝากหมุนเวียนตามงานที่ช่วยชาวบ้าน'],
+['ศาลาภารกิจ',31,62,'เลือกงานส่งผลผลิต สำรวจตรอก หรือช่วยเปิดสินค้าใหม่ บอร์ดบอกชื่อผู้ฝากงานและสถานที่ไปส่ง']
+]
+const pin=document.createElement('span')
+pin.id='pin'
+pin.hidden=true
+document.querySelector('figure').append(pin)
+const areas=document.querySelector('#areas')
+for(const [label,x,y,story] of places){
+ const b=document.createElement('button')
+ b.textContent=label
+ b.setAttribute('aria-pressed','false')
+ b.onclick=()=>{
+ const off=b.getAttribute('aria-pressed')==='true'
+ for(const item of areas.children)item.setAttribute('aria-pressed','false')
+ b.setAttribute('aria-pressed',String(!off))
+ pin.hidden=off
+ pin.style.left=x+'%'
+ pin.style.top=y+'%'
+ document.querySelector('#note').textContent=off?'เลือกสถานที่เพื่อดูตัวอย่างภารกิจและสินค้าที่เกี่ยวข้อง':story
+ }
+ areas.append(b)
+}
+</script>
+</main>
+<script>
+const slider=document.querySelector('input')
+function show(){document.querySelector('figure').style.setProperty('--split',slider.value+'%')}
+slider.oninput=show
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>{slider.value=button.dataset.p;show()})
+show()
+</script>
+</html>
