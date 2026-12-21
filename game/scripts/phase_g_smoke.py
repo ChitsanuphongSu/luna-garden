@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         page.wait_for_timeout(500)
         assert not page.locator("vite-error-overlay").count()
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
-        page.screenshot(path=out / (name + '.jpg'), quality=80)
+        page.screenshot(path=out / (name + '.jpg'), quality=94)
     page.set_default_timeout(20000)
     url=f"http://127.0.0.1:{server.server_port}/"
     page.on("pageerror",lambda e:print(e))
@@ -43,13 +43,14 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=w,height=h))
         for light,label in [("day","เช้า"),("night","ค่ำ")]:
             page.get_by_label("จำลอง"+label,exact=True).click()
-            page.wait_for_timeout(2600)
+            page.wait_for_timeout(4500)
             capture("G-"+name+"-"+light)
             print(name,light,page.locator("[data-stats]").get_attribute("data-stats"))
         page.get_by_label("จำลองฝน",exact=True).click()
         page.wait_for_timeout(250)
         assert save()==original
-    page.locator('[data-plot="6"]').click()
+    # Hit the visible plant extending above its soil tile, not the row behind it.
+    page.locator('[data-plot="6"] span').click()
     page.get_by_text("เก็บแล้ว 1",exact=False).wait_for()
     click("2D")
     page.locator("canvas").wait_for(state="detached")

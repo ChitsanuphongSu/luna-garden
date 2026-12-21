@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phase G • ก่อนและหลัง</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#19182d;color:#fff3dc;font:16px/1.5 system-ui;text-align:center}
+main{width:min(96vw,145vh,1440px);margin:3vh auto}
+h1{font:normal 1.7rem Georgia,serif;margin:0 0 1rem}
+figure{margin:0;position:relative;overflow:hidden;border-radius:16px;--split:50%}
+img{display:block;width:100%}
+#day{position:absolute;inset:0;height:100%;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:"";position:absolute;inset:0 auto 0 var(--split);width:2px;background:#fff8df;pointer-events:none}
+input{width:100%;accent-color:#ffbe88;height:40px;cursor:ew-resize;margin:0}
+nav{display:flex;align-items:center;justify-content:space-between;gap:4px}
+button{background:#393552;color:inherit;border:0;border-radius:20px;font:inherit;cursor:pointer;padding:9px 15px}
+button:hover,button:focus-visible{background:#664867}
+</style>
+<main>
+<h1>Luna Garden · Phase G</h1>
+<figure><img src="G-desktop-day.jpg" alt="ภาพหลังปรับ"><img id="day" src="G-first-day.jpg" alt="ภาพก่อนปรับ"></figure>
+<input aria-label="สัดส่วนภาพก่อนปรับ" type="range" min="0" max="100" value="50">
+<nav><button data-p="0">หลังปรับ</button><button data-p="50">เทียบสองภาพ</button><button data-p="100">ก่อนปรับ</button></nav>
+<p><button id="light">สลับเป็นภาพกลางคืน</button></p>
+</main>
+<script>
+const slider=document.querySelector('input')
+function show(){document.querySelector('figure').style.setProperty('--split',slider.value+'%')}
+slider.oninput=show
+document.querySelectorAll('nav button').forEach(button=>button.onclick=()=>{slider.value=button.dataset.p;show()})
+show()
+let night=false
+document.querySelector('#light').onclick=e=>{
+  night=!night
+  const suffix=night?'night':'day'
+  document.querySelector('#day').src='G-first-'+suffix+'.jpg'
+  document.querySelector('figure img').src='G-desktop-'+suffix+'.jpg'
+  e.target.textContent=night?'สลับเป็นภาพกลางวัน':'สลับเป็นภาพกลางคืน'
+}
+</script>
+</html>

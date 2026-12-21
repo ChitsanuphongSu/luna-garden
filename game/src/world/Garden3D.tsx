@@ -19,7 +19,7 @@ interface Props {
 // Both the orthographic camera and accessible DOM hit targets share this framing.
 function framing(w:number,h:number){
   const mobile=w/h<.95;
-  return {mobile,angle:mobile?.72:.58,zoom:Math.min(w/(mobile?7.65:14.8),h/(mobile?12:11.65))};
+  return {mobile,angle:mobile?.68:.52,zoom:Math.min(w/(mobile?7.65:14.8),h/(mobile?12:11.18))};
 }
 
 function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
@@ -47,6 +47,13 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   useEffect(()=>()=>{release(house);release(greenhouse)},[house,greenhouse]);
   useEffect(()=>()=>release(crops),[crops]);
   useEffect(()=>()=>{release(player);release(mochi)},[player,mochi]);
+  // The only animated silhouette is Mochi's tiny ears. Reuse the static garden
+  // shadow until the geometry or lighting changes instead of drawing it every frame.
+  useLayoutEffect(()=>{
+    gl.shadowMap.autoUpdate=false;
+    gl.shadowMap.needsUpdate=true;
+    return ()=>{gl.shadowMap.autoUpdate=true};
+  },[gl,ground,house,greenhouse,crops,rain,mobile]);
   const ears=useRef<(Mesh|null)[]>([]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   const stats=useRef({frames:0,start:0});
@@ -62,30 +69,31 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
     }
     s.frames++;
   });
-  const scale=mobile?.7:.94;
-  const x=mobile?1.98:3.26;
-  const z=mobile?-2.77:-2.15;
+  const scale=mobile?.704:.963;
+  const x=mobile?1.98:3.88;
+  const z=mobile?-2.34:-2.16;
   return <>
-    <hemisphereLight args={[night?'#8182ff':'#fff9ed',night?'#754fb9':'#ffcfab',night?1.12:rain?1.58:1.52]}/>
-    <directionalLight position={[-5,9,4]} intensity={night?1.61:rain?1:1.94}
-      color={night?'#9986ff':rain?'#c4deff':'#ffefd7'} castShadow
-      shadow-mapSize={[1024,1024]} shadow-camera-left={-10} shadow-camera-right={10}
-      shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={.035}/>
+    <hemisphereLight args={[night?'#a590f8':'#fff9ef',night?'#997ec5':'#ffcfaf',night?1.21:rain?1.5:1.48]}/>
+    <directionalLight position={[-5,8,5]} intensity={night?1.33:rain?1:2.09}
+      color={night?'#b2a1ff':rain?'#c4deff':'#ffefd7'} castShadow
+      shadow-radius={3} shadow-mapSize={mobile?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
+      shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={.018} shadow-bias={-.00012}/>
+    <directionalLight position={[4,4,-6]} intensity={night?1.42:.86} color={night?'#948aff':'#ffda91'}/>
     {night && <>
-      <pointLight position={[-x+.5,1.65,z+2]} args={['#ff9c43',14,5]}/>
+      <pointLight position={[-x+.88,1.59,z+2.83]} args={['#ffad44',6.6,5]}/>
       <pointLight position={[x,1.4,z+.5]} args={['#ffc15e',12,5]}/>
-      <pointLight position={[-2,2.6,5.2]} args={['#ffbf8b',11,5]}/>
-      <pointLight position={[1.2,2,6.9]} args={['#ffab46',10,5]}/>
-      <pointLight position={[.55,3.6,2.8]} args={['#adbfff',12,7]}/>
+      <pointLight position={[mobile?-1.5:-3.5,3.85,6.58]} args={['#ffd3a1',12,6]}/>
+      <pointLight position={[x,1.46,z+2.92]} args={['#ffae4e',7,5]}/>
+      <pointLight position={[.55,3.6,2.8]} args={['#c5caff',17,7]}/>
     </>}
     <primitive object={ground}/>
     <primitive object={house} position={[-x,0,z]} rotation-y={.27} scale={scale}/>
     <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
     <primitive object={crops}/>
-    <primitive object={player} position={[mobile?-2.28:-3.3,0,2.83]} scale={mobile?.83:1} rotation-y={.38}/>
-    <group position={[mobile?-2.84:-4.26,0,3.81]} rotation-y={.35}>
+    <primitive object={player} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
+    <group position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}>
       <primitive object={mochi}/>
-      {[-1,1].map((v,i)=><mesh key={v} ref={el=>{ears.current[i]=el}} position={[.416*v,.676,.105]} scale={[.225,.61,.235]} rotation-z={v*.43} castShadow>
+      {[-1,1].map((v,i)=><mesh key={v} ref={el=>{ears.current[i]=el}} position={[.416*v,.676,.105]} scale={[.237,.705,.252]} rotation-z={v*.43}>
         <sphereGeometry args={[.5,12,10]}/><meshStandardMaterial color="#ffdaaf"/>
       </mesh>)}
     </group>
@@ -112,23 +120,31 @@ export default function Garden3D({state,feedbacks,onClickPlot,onHoverPlot,exit,p
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
       <World state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
     </Canvas>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
+      background:night
+        ?'radial-gradient(ellipse at center, transparent 53%, #221b5944 95%),linear-gradient(#4146a11a,transparent 50%)'
+        :rain?'linear-gradient(#48658030,#5588ac20)'
+        :'radial-gradient(ellipse at 19% 5%, #ffdf8d36, transparent 52%), radial-gradient(ellipse, transparent 57%, #99642323)'
+    }}/>
     {night && !rain && <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
       {Array.from({length:28},(_,i)=><i key={i} className="absolute rounded-full motion-safe:animate-pulse" style={{
         width:4,height:4,background:'#fff49e',boxShadow:'0 0 7px 2px #ffc342bb',
-        animationDelay:(i*.41)+'s',left:(i%2?84+i*11%16:i*7%16)+'%',top:(32+i*23%55)+'%'
+        animationDelay:(i*.41)+'s',left:(i%2?84+i*11%16:i*7%11)+'%',top:(28+i*23%49)+'%'
       }}/>)}
     </div>}
     {rain && <WeatherParticles season={state.season} weather="RAINY"/>}
     {state.plots.filter(p=>p.zone===1).map(p=>{
       const [x,z]=center(p,mobile);
       const y=(z-.75)*Math.sin(angle)+.6*Math.cos(angle);
-      const d=(mobile?1.26:1.61)*zoom;
+      const d=(mobile?1.26:1.81)*zoom;
       return <button key={p.index} data-plot={p.index} disabled={paused}
         aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh:'ว่าง'}`}
         onClick={()=>onClickPlot(p.index)}
         onPointerEnter={()=>onHoverPlot(p.index)} onPointerLeave={()=>onHoverPlot(null)}
         className="absolute cursor-pointer rounded-xl hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
-        style={{left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}/>;
+        style={{left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
+        {p.cropId && <span className="absolute left-1/4 bottom-full w-1/2 h-1/2 rounded-t-full" />}
+      </button>;
     })}
     <div className="absolute top-[128px] right-2 md:top-[78px] z-[29] flex items-center gap-1 text-sm text-[#523925]">
       <div className="storybook-panel rounded-2xl flex md:flex-col p-1 shadow-md">
