@@ -1,0 +1,1 @@
+Work in game/. Keep the original Phase E ZIP untouched. Test lint, test and build before delivery. Commit and push each completed change to origin (ChitsanuphongSu/luna-garden). Never commit secrets or player saves.

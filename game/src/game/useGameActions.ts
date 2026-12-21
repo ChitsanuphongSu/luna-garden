@@ -1,0 +1,1485 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SleepConfirmInfo } from '../components/SleepConfirmModal';
+import {
+  ALMANAC_MILESTONES,
+  CROP_MAP,
+  CROPS,
+  DECORATIONS,
+  GAME_ECONOMY,
+  LAND_ZONES,
+  PETS,
+  TOOL_UPGRADES,
+  findHybridRecipe,
+} from './data';
+import {
+  SellAllOptions,
+  advanceToNextDay,
+  clearSavedGame,
+  computeSellAllPlan,
+  consumeHarvestedCrop,
+  createNewGameState,
+  generateCustomerOrder,
+  getAffectedIndices,
+  getDefaultSlotIdForDecor,
+  getDiscoveredCount,
+  getEffectiveGrowDays,
+  getPairKey,
+  getSeedPrice,
+  getSellPrice,
+  getTimePhaseFromEnergy,
+  getTotalHarvestedOfCrop,
+  isCropInSeason,
+  loadSavedGame,
+  saveGame,
+} from './engine';
+import { soundFX } from './sound';
+import {
+  FloatingFeedback,
+  GameState,
+  ModalTab,
+  PlotActionEffect,
+  ToolId,
+  ToolLevels,
+} from './types';
+
+export type ShopTab = 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
+
+interface ActionSideEffects {
+  sounds?: (() => void)[];
+  feedbacks?: {
+    text: string;
+    tone: FloatingFeedback['tone'];
+    plotIndex?: number;
+  }[];
+  plotFx?: {
+    plotIndex: number;
+    kind: PlotActionEffect['kind'];
+    cropId?: string;
+  }[];
+}
+
+interface TransitionOutcome {
+  next: GameState;
+  effects?: ActionSideEffects;
+}
+
+/**
+ * E-1: Centralized game state & action hook.
+ * Every state transition reads from the latest committed state synchronously via `stateRef`
+ * and updates React via `setState(() => next)` so rapid clicks can never read stale closure values,
+ * while audio/toast/FX side effects execute deterministically once per action.
+ */
+export function useGameActions() {
+  const initialSaveRef = useRef<GameState | null | undefined>(undefined);
+  if (initialSaveRef.current === undefined) {
+    initialSaveRef.current = loadSavedGame();
+  }
+
+  const [savedSnapshot, setSavedSnapshot] = useState<GameState | null>(
+    () => initialSaveRef.current ?? null
+  );
+  const [state, setState] = useState<GameState>(
+    () => initialSaveRef.current ?? createNewGameState()
+  );
+  const stateRef = useRef<GameState>(state);
+
+  const [shopInitialTab, setShopInitialTab] = useState<ShopTab>('SEEDS');
+  const [hoveredPlotIndex, setHoveredPlotIndex] = useState<number | null>(null);
+  const [feedbacks, setFeedbacks] = useState<FloatingFeedback[]>([]);
+  const [actionEffects, setActionEffects] = useState<PlotActionEffect[]>([]);
+  const [mochiWateringBurst, setMochiWateringBurst] = useState<number[]>([]);
+  const [sleepConfirmInfo, setSleepConfirmInfo] =
+    useState<SleepConfirmInfo | null>(null);
+
+  const feedbackIdRef = useRef(1);
+  const effectIdRef = useRef(1);
+  const timersRef = useRef<number[]>([]);
+
+  // Sync sound engine with state
+  useEffect(() => {
+    soundFX.setEnabled(state.soundEnabled);
+  }, [state.soundEnabled]);
+
+  // Auto-save whenever playing or reading day summary
+  useEffect(() => {
+    if (state.screen !== 'TITLE_MENU') {
+      saveGame(state);
+      setSavedSnapshot(state);
+    }
+  }, [state]);
+
+  // Clean up timers on unmount
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  const pushFeedback = useCallback(
+    (text: string, tone: FloatingFeedback['tone'], plotIndex?: number) => {
+      const id = feedbackIdRef.current++;
+      setFeedbacks((prev) => [...prev.slice(-14), { id, text, tone, plotIndex }]);
+      const timer = window.setTimeout(() => {
+        setFeedbacks((prev) => prev.filter((f) => f.id !== id));
+      }, 1300);
+      timersRef.current.push(timer);
+    },
+    []
+  );
+
+  const pushPlotFx = useCallback(
+    (
+      plotIndex: number,
+      kind: PlotActionEffect['kind'],
+      cropId?: string
+    ) => {
+      const id = effectIdRef.current++;
+      setActionEffects((prev) => [
+        ...prev.slice(-16),
+        { id, plotIndex, kind, cropId },
+      ]);
+      const duration = kind === 'harvest' ? 650 : 280;
+      const timer = window.setTimeout(() => {
+        setActionEffects((prev) => prev.filter((fx) => fx.id !== id));
+      }, duration);
+      timersRef.current.push(timer);
+    },
+    []
+  );
+
+  const runEffects = useCallback(
+    (effects?: ActionSideEffects) => {
+      if (!effects) return;
+      effects.sounds?.forEach((fn) => fn());
+      effects.plotFx?.forEach((fx) => pushPlotFx(fx.plotIndex, fx.kind, fx.cropId));
+      effects.feedbacks?.forEach((fb) =>
+        pushFeedback(fb.text, fb.tone, fb.plotIndex)
+      );
+    },
+    [pushFeedback, pushPlotFx]
+  );
+
+  const applyTransition = useCallback(
+    (compute: (prev: GameState) => TransitionOutcome) => {
+      const outcome = compute(stateRef.current);
+      if (outcome.next !== stateRef.current) {
+        stateRef.current = outcome.next;
+        setState(() => outcome.next);
+      }
+      runEffects(outcome.effects);
+    },
+    [runEffects]
+  );
+
+  // Keyboard shortcuts (1-6 switches tools; Escape is managed by ModalShell focus stack)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (state.screen !== 'PLAYING') return;
+      if (state.activeModal !== 'NONE' || sleepConfirmInfo !== null) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const toolKeys: Record<string, ToolId> = {
+        '1': 'HOE',
+        '2': 'SEED',
+        '3': 'WATER',
+        '4': 'HARVEST',
+        '5': 'FERTILIZER',
+        '6': 'DECOR',
+      };
+      if (toolKeys[e.key]) {
+        const nextTool = toolKeys[e.key];
+        applyTransition((prev) => ({
+          next: { ...prev, activeTool: nextTool },
+          effects: { sounds: [() => soundFX.playClick()] },
+        }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [state.screen, state.activeModal, sleepConfirmInfo, applyTransition]);
+
+  const handleToggleSound = useCallback(() => {
+    applyTransition((prev) => {
+      const nextEnabled = !prev.soundEnabled;
+      return {
+        next: { ...prev, soundEnabled: nextEnabled },
+        effects: {
+          sounds: [
+            () => {
+              soundFX.setEnabled(nextEnabled);
+              if (nextEnabled) soundFX.playClick();
+            },
+          ],
+        },
+      };
+    });
+  }, [applyTransition]);
+
+  const handleStartContinue = useCallback(() => {
+    applyTransition((prev) => ({
+      next: {
+        ...prev,
+        screen: prev.lastDaySummary ? 'DAY_SUMMARY' : 'PLAYING',
+      },
+      effects: { sounds: [() => soundFX.playMorningChime()] },
+    }));
+  }, [applyTransition]);
+
+  const handleStartNew = useCallback(() => {
+    clearSavedGame();
+    const fresh = createNewGameState();
+    fresh.screen = 'PLAYING';
+    fresh.soundEnabled = stateRef.current.soundEnabled;
+    stateRef.current = fresh;
+    setSleepConfirmInfo(null);
+    setSavedSnapshot(fresh);
+    setState(() => fresh);
+    soundFX.playMorningChime();
+  }, []);
+
+  const handleOpenModal = useCallback(
+    (tab: ModalTab) => {
+      if (tab === 'SHOP') setShopInitialTab('SEEDS');
+      applyTransition((prev) => ({
+        next: {
+          ...prev,
+          activeModal: tab,
+          hybridDiscoveryBanner: null,
+        },
+        effects: { sounds: [() => soundFX.playClick()] },
+      }));
+    },
+    [applyTransition]
+  );
+
+  const handleCloseModal = useCallback(() => {
+    applyTransition((prev) => ({
+      next: {
+        ...prev,
+        activeModal: 'NONE',
+        hybridDiscoveryBanner: null,
+      },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+  }, [applyTransition]);
+
+  const handleClickExpandSign = useCallback(() => {
+    setShopInitialTab('LAND');
+    applyTransition((prev) => ({
+      next: { ...prev, activeModal: 'SHOP' },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+  }, [applyTransition]);
+
+  const handleOpenDecorShop = useCallback(() => {
+    setShopInitialTab('DECOR');
+    applyTransition((prev) => ({
+      next: { ...prev, activeModal: 'SHOP' },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+  }, [applyTransition]);
+
+  const handleBackToTitle = useCallback(() => {
+    applyTransition((prev) => ({
+      next: { ...prev, screen: 'TITLE_MENU' },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+  }, [applyTransition]);
+
+  const handleSkipTutorial = useCallback(() => {
+    applyTransition((prev) => ({
+      next: { ...prev, tutorialStep: null },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+  }, [applyTransition]);
+
+  const handleReplayTutorial = useCallback(() => {
+    applyTransition((prev) => ({
+      next: { ...prev, tutorialStep: 0, activeModal: 'NONE' },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+  }, [applyTransition]);
+
+  const handleSelectTool = useCallback(
+    (tool: ToolId) => {
+      applyTransition((prev) => ({
+        next: { ...prev, activeTool: tool },
+        effects: { sounds: [() => soundFX.playClick()] },
+      }));
+    },
+    [applyTransition]
+  );
+
+  const handleSelectSeed = useCallback(
+    (cropId: string) => {
+      applyTransition((prev) => ({
+        next: { ...prev, selectedSeedId: cropId },
+        effects: { sounds: [() => soundFX.playClick()] },
+      }));
+    },
+    [applyTransition]
+  );
+
+  const handleDismissHybridBanner = useCallback(() => {
+    applyTransition((prev) => ({
+      next: { ...prev, hybridDiscoveryBanner: null },
+    }));
+  }, [applyTransition]);
+
+  const handleDismissSleepConfirm = useCallback(() => {
+    soundFX.playClick();
+    setSleepConfirmInfo(null);
+  }, []);
+
+  const executeSleep = useCallback(() => {
+    setSleepConfirmInfo(null);
+    setHoveredPlotIndex(null);
+    applyTransition((prev) => ({
+      next: advanceToNextDay(
+        prev.tutorialStep === 4 ? { ...prev, tutorialStep: null } : prev
+      ),
+      effects: { sounds: [() => soundFX.playMorningChime()] },
+    }));
+  }, [applyTransition]);
+
+  /**
+   * C-5: Centralized sleep entry point (used by both TopHud and clicking Luna Cottage).
+   * Opens a confirmation dialog if there are unwatered growing crops (on non-rainy days)
+   * or if remaining energy is > 50%.
+   */
+  const requestSleep = useCallback(() => {
+    const current = stateRef.current;
+    const unwateredCount =
+      current.weather === 'RAINY'
+        ? 0
+        : current.plots.filter((p) => {
+            if (p.zone > current.unlockedZones || !p.cropId || p.watered) {
+              return false;
+            }
+            const c = CROP_MAP[p.cropId];
+            if (!c) return false;
+            return p.growthDays < getEffectiveGrowDays(p, c);
+          }).length;
+
+    const energyPct = Math.round(
+      (current.energy / Math.max(1, current.maxEnergy)) * 100
+    );
+
+    if (unwateredCount > 0 || energyPct > 50) {
+      soundFX.playClick();
+      setSleepConfirmInfo({ unwateredCount, energyPct });
+      return;
+    }
+
+    executeSleep();
+  }, [executeSleep]);
+
+  const handleWakeUp = useCallback(() => {
+    const watered = stateRef.current.lastDaySummary?.mochiWateredPlots ?? [];
+    applyTransition((prev) => ({
+      next: { ...prev, screen: 'PLAYING', lastDaySummary: null },
+      effects: { sounds: [() => soundFX.playClick()] },
+    }));
+
+    // A-7: Mochi morning watering dash animation!
+    if (watered.length > 0) {
+      setMochiWateringBurst(watered);
+      watered.forEach((idx, i) => {
+        const t = window.setTimeout(() => {
+          pushPlotFx(idx, 'water');
+          soundFX.playWater();
+        }, 450 + i * 320);
+        timersRef.current.push(t);
+      });
+      const endTimer = window.setTimeout(() => {
+        setMochiWateringBurst([]);
+      }, 2800);
+      timersRef.current.push(endTimer);
+    }
+  }, [applyTransition, pushPlotFx]);
+
+  const handleClickPlot = useCallback(
+    (plotIndex: number) => {
+      applyTransition((prev) => {
+        const plot = prev.plots[plotIndex];
+        if (!plot || plot.zone > prev.unlockedZones) return { next: prev };
+
+        const cropOnTile = plot.cropId ? CROP_MAP[plot.cropId] : null;
+        const effectiveGrowDays = cropOnTile
+          ? getEffectiveGrowDays(plot, cropOnTile)
+          : 0;
+        const isMature = Boolean(
+          cropOnTile && plot.growthDays >= effectiveGrowDays
+        );
+
+        // Smart cozy harvest: clicking a mature crop ALWAYS harvests cleanly (unless in DECOR mode)
+        if (
+          prev.activeTool !== 'DECOR' &&
+          (isMature || prev.activeTool === 'HARVEST')
+        ) {
+          const indices = getAffectedIndices(
+            plotIndex,
+            prev.tools.basket,
+            prev.plots,
+            prev.unlockedZones
+          );
+          const matureIndices = indices.filter((idx) => {
+            const p = prev.plots[idx];
+            const c = p.cropId ? CROP_MAP[p.cropId] : null;
+            return Boolean(c && p.growthDays >= getEffectiveGrowDays(p, c));
+          });
+
+          if (matureIndices.length === 0) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: cropOnTile
+                      ? `รอโตอีก ${Math.max(1, effectiveGrowDays - plot.growthDays)} วัน`
+                      : 'ยังไม่มีผักสุกในแปลงนี้',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+
+          let foundSpecial = false;
+          const nextPlots = [...prev.plots];
+          const nextHarvested = { ...prev.harvested };
+          const nextAlmanac = { ...prev.almanac };
+          let newlyDiscoveredName: string | null = null;
+          const fbList: NonNullable<ActionSideEffects['feedbacks']> = [];
+          const fxList: NonNullable<ActionSideEffects['plotFx']> = [];
+
+          matureIndices.forEach((idx) => {
+            const p = nextPlots[idx];
+            if (!p.cropId) return;
+            const c = CROP_MAP[p.cropId];
+            if (!c) return;
+
+            const prevStock = nextHarvested[p.cropId] ?? { normal: 0, golden: 0 };
+            nextHarvested[p.cropId] = {
+              normal: prevStock.normal + (p.quality === 'normal' ? 1 : 0),
+              golden: prevStock.golden + (p.quality === 'golden' ? 1 : 0),
+            };
+
+            const prevAlm = nextAlmanac[p.cropId] ?? {
+              discovered: false,
+              harvestedCount: 0,
+              bestQuality: null,
+            };
+            if (!prevAlm.discovered) {
+              newlyDiscoveredName = c.nameTh;
+              foundSpecial = true;
+            }
+            if (p.quality === 'golden' || c.isHybrid) {
+              foundSpecial = true;
+            }
+
+            nextAlmanac[p.cropId] = {
+              discovered: true,
+              harvestedCount: prevAlm.harvestedCount + 1,
+              bestQuality:
+                prevAlm.bestQuality === 'golden' || p.quality === 'golden'
+                  ? 'golden'
+                  : 'normal',
+            };
+
+            fxList.push({ plotIndex: idx, kind: 'harvest', cropId: c.id });
+            fbList.push({
+              text:
+                p.quality === 'golden' ? `★ ${c.nameTh} +1` : `${c.nameTh} +1`,
+              tone: p.quality === 'golden' ? 'coin' : 'grow',
+              plotIndex: idx,
+            });
+
+            nextPlots[idx] = {
+              ...p,
+              cropId: null,
+              growthDays: 0,
+              seasonPenalty: 0,
+              fertilized: false,
+              quality: 'normal',
+            };
+          });
+
+          if (newlyDiscoveredName) {
+            fbList.push({
+              text: `บันทึกลงสมุดภาพแล้ว: ${newlyDiscoveredName}!`,
+              tone: 'magic',
+            });
+          }
+
+          return {
+            next: {
+              ...prev,
+              plots: nextPlots,
+              harvested: nextHarvested,
+              almanac: nextAlmanac,
+              tutorialStep: prev.tutorialStep === 0 ? 1 : prev.tutorialStep,
+              todayStats: {
+                ...prev.todayStats,
+                harvestedCount:
+                  prev.todayStats.harvestedCount + matureIndices.length,
+              },
+            },
+            effects: {
+              sounds: [() => soundFX.playHarvest(foundSpecial)],
+              plotFx: fxList,
+              feedbacks: fbList,
+            },
+          };
+        }
+
+        if (prev.activeTool === 'DECOR') {
+          return {
+            next: prev,
+            effects: {
+              sounds: [() => soundFX.playClick()],
+              feedbacks: [
+                {
+                  text: 'คลิกจุดวางโปร่งแสงรอบสวนเพื่อจัดวางของตกแต่งนะ',
+                  tone: 'magic',
+                },
+              ],
+            },
+          };
+        }
+
+        // HOE TOOL
+        if (prev.activeTool === 'HOE') {
+          const indices = getAffectedIndices(
+            plotIndex,
+            prev.tools.hoe,
+            prev.plots,
+            prev.unlockedZones
+          );
+          const untilled = indices.filter((idx) => !prev.plots[idx].tilled);
+
+          if (untilled.length === 0) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  { text: 'แปลงนี้พรวนดินไว้แล้ว', tone: 'warn', plotIndex },
+                ],
+              },
+            };
+          }
+
+          const energyCost = prev.tools.hoe === 3 ? 2 : 1;
+          if (prev.energy < energyCost) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: 'พลังงานหมดแล้ว! กดเข้านอนข้ามวันนะ',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+
+          const nextPlots = [...prev.plots];
+          const fxList: NonNullable<ActionSideEffects['plotFx']> = [];
+          untilled.forEach((idx) => {
+            nextPlots[idx] = {
+              ...nextPlots[idx],
+              tilled: true,
+              watered: prev.weather === 'RAINY',
+            };
+            fxList.push({ plotIndex: idx, kind: 'hoe' });
+          });
+
+          const nextEnergy = Math.max(0, prev.energy - energyCost);
+          return {
+            next: {
+              ...prev,
+              plots: nextPlots,
+              energy: nextEnergy,
+              timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+              tutorialStep: prev.tutorialStep === 1 ? 2 : prev.tutorialStep,
+            },
+            effects: {
+              sounds: [() => soundFX.playTill()],
+              plotFx: fxList,
+              feedbacks: [
+                {
+                  text:
+                    untilled.length > 1
+                      ? `พรวนดิน ${untilled.length} แปลง`
+                      : 'พรวนดินแล้ว',
+                  tone: 'grow',
+                  plotIndex,
+                },
+              ],
+            },
+          };
+        }
+
+        // SEED TOOL
+        if (prev.activeTool === 'SEED') {
+          const seedId = prev.selectedSeedId;
+          const seedCount = prev.seeds[seedId] ?? 0;
+          const cropDef = CROP_MAP[seedId];
+
+          if (!cropDef || seedCount <= 0) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: 'เมล็ดหมดแล้ว ซื้อเพิ่มที่ร้านค้านะ',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+
+          if (plot.cropId) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  { text: 'แปลงนี้มีผักปลูกอยู่แล้ว', tone: 'warn', plotIndex },
+                ],
+              },
+            };
+          }
+
+          const needsTill = !plot.tilled;
+          const energyCost = needsTill ? 1 : 0;
+          if (prev.energy < energyCost) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: 'พลังงานหมดแล้ว! กดเข้านอนข้ามวันนะ',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+
+          const inSeason = isCropInSeason(cropDef, prev.season);
+          const seasonPenalty: 0 | 1 = inSeason ? 0 : 1;
+
+          const nextPlots = [...prev.plots];
+          nextPlots[plotIndex] = {
+            ...plot,
+            tilled: true,
+            watered: plot.watered || prev.weather === 'RAINY',
+            cropId: seedId,
+            growthDays: 0,
+            seasonPenalty,
+            quality: 'normal',
+          };
+
+          const nextSeeds = {
+            ...prev.seeds,
+            [seedId]: seedCount - 1,
+          };
+          let nextSelectedSeed = seedId;
+          if (nextSeeds[seedId] <= 0) {
+            const fallback = CROPS.find((c) => (nextSeeds[c.id] ?? 0) > 0);
+            if (fallback) nextSelectedSeed = fallback.id;
+          }
+
+          const nextEnergy = Math.max(0, prev.energy - energyCost);
+          return {
+            next: {
+              ...prev,
+              plots: nextPlots,
+              seeds: nextSeeds,
+              selectedSeedId: nextSelectedSeed,
+              energy: nextEnergy,
+              timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+              tutorialStep: prev.tutorialStep === 2 ? 3 : prev.tutorialStep,
+            },
+            effects: {
+              sounds: [() => soundFX.playPlant()],
+              plotFx: [{ plotIndex, kind: 'plant' }],
+              feedbacks: [
+                {
+                  text: inSeason
+                    ? `ปลูก${cropDef.nameTh}`
+                    : 'นอกฤดู — โตช้าลง +1 วัน',
+                  tone: inSeason ? 'grow' : 'warn',
+                  plotIndex,
+                },
+              ],
+            },
+          };
+        }
+
+        // WATERING CAN TOOL
+        if (prev.activeTool === 'WATER') {
+          const indices = getAffectedIndices(
+            plotIndex,
+            prev.tools.water,
+            prev.plots,
+            prev.unlockedZones
+          );
+          const dryTilled = indices.filter(
+            (idx) => prev.plots[idx].tilled && !prev.plots[idx].watered
+          );
+
+          if (dryTilled.length === 0) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: plot.tilled
+                      ? 'แปลงนี้ชุ่มน้ำอยู่แล้ว'
+                      : 'ต้องพรวนดินก่อนรดน้ำนะ',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+
+          // C-6: Watering Can Lv.3 — every 3rd use costs 0 energy
+          const isLv3 = prev.tools.water === 3;
+          const nextWaterLv3Uses = isLv3
+            ? prev.waterLv3Uses + 1
+            : prev.waterLv3Uses;
+          const isFreeWater = isLv3 && nextWaterLv3Uses % 3 === 0;
+          const energyCost = isFreeWater ? 0 : 1;
+
+          if (prev.energy < energyCost) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: 'พลังงานหมดแล้ว! กดเข้านอนข้ามวันนะ',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+
+          const nextPlots = [...prev.plots];
+          const fxList: NonNullable<ActionSideEffects['plotFx']> = [];
+          dryTilled.forEach((idx) => {
+            nextPlots[idx] = { ...nextPlots[idx], watered: true };
+            fxList.push({ plotIndex: idx, kind: 'water' });
+          });
+
+          const nextEnergy = Math.max(0, prev.energy - energyCost);
+          return {
+            next: {
+              ...prev,
+              plots: nextPlots,
+              energy: nextEnergy,
+              waterLv3Uses: nextWaterLv3Uses,
+              timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+              tutorialStep: prev.tutorialStep === 3 ? 4 : prev.tutorialStep,
+            },
+            effects: {
+              sounds: [() => soundFX.playWater()],
+              plotFx: fxList,
+              feedbacks: [
+                {
+                  text: isFreeWater
+                    ? 'รดน้ำฟรี! (ประหยัดพลังงาน)'
+                    : dryTilled.length > 1
+                    ? `รดน้ำ ${dryTilled.length} แปลง`
+                    : 'รดน้ำชุ่มฉ่ำ!',
+                  tone: 'water',
+                  plotIndex,
+                },
+              ],
+            },
+          };
+        }
+
+        // FERTILIZER TOOL
+        if (prev.activeTool === 'FERTILIZER') {
+          if (prev.fertilizerCount <= 0) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  {
+                    text: 'ปุ๋ยหมดแล้ว ซื้อเพิ่มที่ร้านค้านะ',
+                    tone: 'warn',
+                    plotIndex,
+                  },
+                ],
+              },
+            };
+          }
+          if (!plot.tilled) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  { text: 'พรวนดินก่อนใส่ปุ๋ยนะ', tone: 'warn', plotIndex },
+                ],
+              },
+            };
+          }
+          if (plot.fertilized) {
+            return {
+              next: prev,
+              effects: {
+                sounds: [() => soundFX.playWarn()],
+                feedbacks: [
+                  { text: 'แปลงนี้ใส่ปุ๋ยวิเศษแล้ว', tone: 'warn', plotIndex },
+                ],
+              },
+            };
+          }
+
+          const nextPlots = [...prev.plots];
+          nextPlots[plotIndex] = { ...plot, fertilized: true };
+          return {
+            next: {
+              ...prev,
+              plots: nextPlots,
+              fertilizerCount: prev.fertilizerCount - 1,
+            },
+            effects: {
+              sounds: [() => soundFX.playPlant()],
+              plotFx: [{ plotIndex, kind: 'fertilizer' }],
+              feedbacks: [
+                { text: 'ใส่ปุ๋ยวิเศษ! โตไว x2', tone: 'magic', plotIndex },
+              ],
+            },
+          };
+        }
+
+        return { next: prev };
+      });
+    },
+    [applyTransition]
+  );
+
+  // Petting adorable farm companions
+  const handlePetClick = useCallback(
+    (petId: 'mochi' | 'pangpond' | 'marmalade') => {
+      applyTransition((prev) => {
+        const petState = prev.pets[petId];
+        const petDef = PETS.find((p) => p.id === petId);
+        if (!petState.owned || !petDef) return { next: prev };
+
+        if (petState.pettedToday) {
+          return {
+            next: prev,
+            effects: {
+              sounds: [() => soundFX.playPetHeart()],
+              feedbacks: [
+                {
+                  text: `${petDef.nameTh} กำลังอารมณ์ดีสุดๆ ♥`,
+                  tone: 'magic',
+                },
+              ],
+            },
+          };
+        }
+
+        const lanternBonus = prev.placedDecors.includes('garden_lantern')
+          ? GAME_ECONOMY.lanternPetEnergyBonus
+          : 0;
+        let bonusCoins = 0;
+        let bonusEnergy = lanternBonus;
+        let bonusFert = 0;
+        let message = '';
+
+        if (petId === 'mochi') {
+          bonusEnergy += GAME_ECONOMY.mochiPetEnergy;
+          message = `ลูบหัวน้องโมจิ ♥ พลังงาน +${bonusEnergy}`;
+        } else if (petId === 'pangpond') {
+          bonusCoins = GAME_ECONOMY.pangpondPetCoins;
+          message = `ลูบหัวน้องปังปอนด์ ♥ รับเหรียญนำโชค +${bonusCoins}${
+            lanternBonus > 0 ? ` · พลังงาน +${lanternBonus}` : ''
+          }`;
+        } else {
+          bonusFert = 1;
+          message = `ลูบหัวน้องมาร์มาเลด ♥ รับปุ๋ยวิเศษ +1${
+            lanternBonus > 0 ? ` · พลังงาน +${lanternBonus}` : ''
+          }`;
+        }
+
+        const nextEnergy = Math.min(prev.maxEnergy, prev.energy + bonusEnergy);
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins + bonusCoins,
+            energy: nextEnergy,
+            timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+            fertilizerCount: prev.fertilizerCount + bonusFert,
+            todayStats: {
+              ...prev.todayStats,
+              coinsEarned: prev.todayStats.coinsEarned + bonusCoins,
+            },
+            pets: {
+              ...prev.pets,
+              [petId]: {
+                ...prev.pets[petId],
+                pettedToday: true,
+                affection: prev.pets[petId].affection + 1,
+              },
+            },
+          },
+          effects: {
+            sounds: [() => soundFX.playPetHeart()],
+            feedbacks: [{ text: message, tone: 'magic' }],
+          },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  // A-6: Assign/remove decoration on a specific scene slot
+  const handleAssignDecorToSlot = useCallback(
+    (slotId: string, decorId: string | null) => {
+      applyTransition((prev) => {
+        const nextSlots = { ...prev.decorSlots };
+        if (decorId === null) {
+          delete nextSlots[slotId];
+        } else {
+          for (const [k, v] of Object.entries(nextSlots)) {
+            if (v === decorId) delete nextSlots[k];
+          }
+          nextSlots[slotId] = decorId;
+        }
+        const nextPlaced = Array.from(new Set(Object.values(nextSlots)));
+        return {
+          next: {
+            ...prev,
+            decorSlots: nextSlots,
+            placedDecors: nextPlaced,
+          },
+          effects: { sounds: [() => soundFX.playClick()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  // Shop Handlers
+  const handleBuySeed = useCallback(
+    (cropId: string, qty: number) => {
+      applyTransition((prev) => {
+        const crop = CROP_MAP[cropId];
+        if (!crop) return { next: prev };
+        const cost = getSeedPrice(crop, prev.season, qty);
+        if (prev.coins < cost) return { next: prev };
+
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins - cost,
+            seeds: {
+              ...prev.seeds,
+              [cropId]: (prev.seeds[cropId] ?? 0) + qty,
+            },
+            selectedSeedId: cropId,
+          },
+          effects: { sounds: [() => soundFX.playCoin()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleBuyFertilizer = useCallback(
+    (qty: number) => {
+      applyTransition((prev) => {
+        const cost =
+          qty === 5
+            ? GAME_ECONOMY.fertilizerPrice5
+            : GAME_ECONOMY.fertilizerPrice1 * qty;
+        if (prev.coins < cost) return { next: prev };
+
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins - cost,
+            fertilizerCount: prev.fertilizerCount + qty,
+          },
+          effects: { sounds: [() => soundFX.playCoin()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleSellCrop = useCallback(
+    (cropId: string, quality: 'normal' | 'golden', qty: number) => {
+      applyTransition((prev) => {
+        const crop = CROP_MAP[cropId];
+        const stock = prev.harvested[cropId];
+        if (!crop || !stock || stock[quality] < qty) return { next: prev };
+
+        const earned = getSellPrice(crop, quality, prev) * qty;
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins + earned,
+            harvested: {
+              ...prev.harvested,
+              [cropId]: {
+                ...prev.harvested[cropId],
+                [quality]: prev.harvested[cropId][quality] - qty,
+              },
+            },
+            todayStats: {
+              ...prev.todayStats,
+              coinsEarned: prev.todayStats.coinsEarned + earned,
+            },
+          },
+          effects: { sounds: [() => soundFX.playCoin()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleSellAllCrops = useCallback(
+    (options: SellAllOptions) => {
+      applyTransition((prev) => {
+        const plan = computeSellAllPlan(prev, options);
+        if (plan.totalEarned <= 0) return { next: prev };
+
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins + plan.totalEarned,
+            harvested: plan.nextHarvested,
+            todayStats: {
+              ...prev.todayStats,
+              coinsEarned: prev.todayStats.coinsEarned + plan.totalEarned,
+            },
+          },
+          effects: { sounds: [() => soundFX.playCoin()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleUpgradeTool = useCallback(
+    (tool: keyof ToolLevels) => {
+      applyTransition((prev) => {
+        const currentLv = prev.tools[tool];
+        if (currentLv >= 3) return { next: prev };
+        const nextTier = TOOL_UPGRADES[tool][currentLv];
+        if (!nextTier || prev.coins < nextTier.price) return { next: prev };
+
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins - nextTier.price,
+            tools: {
+              ...prev.tools,
+              [tool]: nextTier.level,
+            },
+          },
+          effects: { sounds: [() => soundFX.playHybridSuccess()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleUnlockZone = useCallback(
+    (zone: 2 | 3 | 4) => {
+      applyTransition((prev) => {
+        const def = LAND_ZONES.find((z) => z.zone === zone);
+        if (!def || prev.unlockedZones + 1 !== zone || prev.coins < def.price) {
+          return { next: prev };
+        }
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins - def.price,
+            unlockedZones: zone,
+          },
+          effects: { sounds: [() => soundFX.playHybridSuccess()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleBuyOrToggleDecor = useCallback(
+    (decorId: string) => {
+      applyTransition((prev) => {
+        const def = DECORATIONS.find((d) => d.id === decorId);
+        if (!def) return { next: prev };
+
+        const defaultSlotId = getDefaultSlotIdForDecor(decorId);
+        const owned = prev.ownedDecors.includes(decorId);
+
+        if (!owned) {
+          if (prev.coins < def.price) return { next: prev };
+          const extraEnergy =
+            decorId === 'flower_bed' ? GAME_ECONOMY.flowerBedMaxEnergy : 0;
+          const nextSlots = { ...prev.decorSlots, [defaultSlotId]: decorId };
+          return {
+            next: {
+              ...prev,
+              coins: prev.coins - def.price,
+              maxEnergy: prev.maxEnergy + extraEnergy,
+              energy: prev.energy + extraEnergy,
+              ownedDecors: [...prev.ownedDecors, decorId],
+              decorSlots: nextSlots,
+              placedDecors: Array.from(new Set(Object.values(nextSlots))),
+            },
+            effects: { sounds: [() => soundFX.playCoin()] },
+          };
+        }
+
+        const nextSlots = { ...prev.decorSlots };
+        const existingEntry = Object.entries(nextSlots).find(
+          ([, dId]) => dId === decorId
+        );
+        if (existingEntry) {
+          delete nextSlots[existingEntry[0]];
+        } else {
+          nextSlots[defaultSlotId] = decorId;
+        }
+        return {
+          next: {
+            ...prev,
+            decorSlots: nextSlots,
+            placedDecors: Array.from(new Set(Object.values(nextSlots))),
+          },
+          effects: { sounds: [() => soundFX.playClick()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleAdoptPet = useCallback(
+    (petId: 'mochi' | 'pangpond' | 'marmalade') => {
+      applyTransition((prev) => {
+        const def = PETS.find((p) => p.id === petId);
+        if (!def || prev.pets[petId].owned || prev.coins < def.price) {
+          return { next: prev };
+        }
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins - def.price,
+            pets: {
+              ...prev.pets,
+              [petId]: {
+                ...prev.pets[petId],
+                owned: true,
+                affection: 1,
+              },
+            },
+          },
+          effects: { sounds: [() => soundFX.playHybridSuccess()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  // Orders Handlers
+  const handleDeliverOrder = useCallback(
+    (orderId: string) => {
+      applyTransition((prev) => {
+        const order = prev.orders.find((o) => o.id === orderId);
+        if (!order) return { next: prev };
+
+        const canFulfill = order.items.every(
+          (it) => getTotalHarvestedOfCrop(prev.harvested, it.cropId) >= it.count
+        );
+        if (!canFulfill) return { next: prev };
+
+        let nextHarvested = { ...prev.harvested };
+        for (const item of order.items) {
+          const updated = consumeHarvestedCrop(
+            nextHarvested,
+            item.cropId,
+            item.count
+          );
+          if (!updated) return { next: prev };
+          nextHarvested = updated;
+        }
+
+        const hasFenceBonus = prev.placedDecors.includes('white_fence');
+        const earnedCoins = hasFenceBonus
+          ? Math.round(order.rewardCoins * (1 + GAME_ECONOMY.whiteFenceOrderBonus))
+          : order.rewardCoins;
+
+        const discoveredIds = Object.entries(prev.almanac)
+          .filter(([, e]) => e.discovered)
+          .map(([id]) => id);
+
+        const replacement = generateCustomerOrder(
+          prev.season,
+          discoveredIds,
+          prev.ordersCompletedTotal + prev.day + 1
+        );
+
+        const nextSeeds = { ...prev.seeds };
+        if (order.rewardSeedId && order.rewardSeedCount) {
+          nextSeeds[order.rewardSeedId] =
+            (nextSeeds[order.rewardSeedId] ?? 0) + order.rewardSeedCount;
+        }
+
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins + earnedCoins,
+            fertilizerCount: prev.fertilizerCount + order.rewardFertilizer,
+            harvested: nextHarvested,
+            seeds: nextSeeds,
+            orders: prev.orders.map((o) => (o.id === orderId ? replacement : o)),
+            ordersCompletedTotal: prev.ordersCompletedTotal + 1,
+            todayStats: {
+              ...prev.todayStats,
+              coinsEarned: prev.todayStats.coinsEarned + earnedCoins,
+              ordersCompleted: prev.todayStats.ordersCompleted + 1,
+            },
+          },
+          effects: {
+            sounds: [() => soundFX.playHarvest(true)],
+            feedbacks: [
+              { text: `ส่งออเดอร์สำเร็จ! +${earnedCoins} เหรียญ`, tone: 'coin' },
+            ],
+          },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  const handleRefreshOrder = useCallback(
+    (orderId: string) => {
+      applyTransition((prev) => {
+        if (prev.coins < GAME_ECONOMY.orderRefreshCost) return { next: prev };
+        const discoveredIds = Object.entries(prev.almanac)
+          .filter(([, e]) => e.discovered)
+          .map(([id]) => id);
+        const replacement = generateCustomerOrder(
+          prev.season,
+          discoveredIds,
+          Math.floor(Math.random() * 100)
+        );
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins - GAME_ECONOMY.orderRefreshCost,
+            orders: prev.orders.map((o) => (o.id === orderId ? replacement : o)),
+          },
+          effects: { sounds: [() => soundFX.playClick()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  // Hybrid Greenhouse Breeding Handler (C-2: fail counter, tried pairs, optional fertilizer boost)
+  const handleBreed = useCallback(
+    (cropA: string, cropB: string, useFertilizerBoost = false) => {
+      applyTransition((prev) => {
+        const afterA = consumeHarvestedCrop(prev.harvested, cropA, 1);
+        if (!afterA) return { next: prev };
+        const afterB = consumeHarvestedCrop(afterA, cropB, 1);
+        if (!afterB) return { next: prev };
+
+        const match = findHybridRecipe(cropA, cropB);
+        if (!match) {
+          const pairKey = getPairKey(cropA, cropB);
+          return {
+            next: {
+              ...prev,
+              harvested: afterB,
+              fertilizerCount: prev.fertilizerCount + 1,
+              breedFailCount: prev.breedFailCount + 1,
+              triedPairs: prev.triedPairs.includes(pairKey)
+                ? prev.triedPairs
+                : [...prev.triedPairs, pairKey],
+              hybridDiscoveryBanner: null,
+            },
+            effects: {
+              sounds: [() => soundFX.playPlant()],
+              feedbacks: [
+                {
+                  text: 'คู่นี้ยังไม่เกิดพันธุ์ใหม่ ได้ปุ๋ยวิเศษ ×1 คืน — ลองคู่อื่นดูนะ',
+                  tone: 'magic',
+                },
+              ],
+            },
+          };
+        }
+
+        const isNew = !prev.almanac[match.id]?.discovered;
+        const bonusSeed = prev.pets.marmalade.owned;
+        const fertilizerBonus = useFertilizerBoost && prev.fertilizerCount >= 1;
+        const totalSeeds = 2 + (bonusSeed ? 1 : 0) + (fertilizerBonus ? 1 : 0);
+
+        return {
+          next: {
+            ...prev,
+            harvested: afterB,
+            fertilizerCount: fertilizerBonus
+              ? Math.max(0, prev.fertilizerCount - 1)
+              : prev.fertilizerCount,
+            breedFailCount: isNew ? 0 : prev.breedFailCount,
+            seeds: {
+              ...prev.seeds,
+              [match.id]: (prev.seeds[match.id] ?? 0) + totalSeeds,
+            },
+            selectedSeedId: match.id,
+            almanac: {
+              ...prev.almanac,
+              [match.id]: {
+                ...prev.almanac[match.id],
+                discovered: true,
+              },
+            },
+            hybridDiscoveryBanner: {
+              cropId: match.id,
+              isNew,
+              bonusSeed,
+              fertilizerBonus,
+              totalSeeds,
+            },
+          },
+          effects: { sounds: [() => soundFX.playHybridSuccess()] },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  // Almanac Milestone Reward Claim Handler
+  const handleClaimMilestone = useCallback(
+    (milestoneId: string) => {
+      applyTransition((prev) => {
+        const m = ALMANAC_MILESTONES.find((item) => item.id === milestoneId);
+        if (!m) return { next: prev };
+        const discoveredCount = getDiscoveredCount(prev.almanac);
+        if (
+          discoveredCount < m.targetCount ||
+          prev.claimedMilestones.includes(milestoneId)
+        ) {
+          return { next: prev };
+        }
+
+        const nextSeeds = { ...prev.seeds };
+        if (m.rewardSeedId && m.rewardSeedCount) {
+          nextSeeds[m.rewardSeedId] =
+            (nextSeeds[m.rewardSeedId] ?? 0) + m.rewardSeedCount;
+        }
+        const extraEnergy = m.rewardMaxEnergy ?? 0;
+
+        return {
+          next: {
+            ...prev,
+            coins: prev.coins + m.rewardCoins,
+            fertilizerCount: prev.fertilizerCount + (m.rewardFertilizer ?? 0),
+            maxEnergy: prev.maxEnergy + extraEnergy,
+            energy: prev.energy + extraEnergy,
+            seeds: nextSeeds,
+            permanentSellBonus:
+              prev.permanentSellBonus + (m.rewardSellBonus ?? 0),
+            claimedMilestones: [...prev.claimedMilestones, milestoneId],
+            todayStats: {
+              ...prev.todayStats,
+              coinsEarned: prev.todayStats.coinsEarned + m.rewardCoins,
+            },
+          },
+          effects: {
+            sounds: [() => soundFX.playHybridSuccess()],
+            feedbacks: [
+              { text: `รับรางวัลสมุดภาพ: ${m.titleTh}!`, tone: 'coin' },
+            ],
+          },
+        };
+      });
+    },
+    [applyTransition]
+  );
+
+  return {
+    state,
+    savedSnapshot,
+    shopInitialTab,
+    hoveredPlotIndex,
+    setHoveredPlotIndex,
+    feedbacks,
+    actionEffects,
+    mochiWateringBurst,
+    sleepConfirmInfo,
+    actions: {
+      handleToggleSound,
+      handleStartContinue,
+      handleStartNew,
+      handleOpenModal,
+      handleCloseModal,
+      handleClickExpandSign,
+      handleOpenDecorShop,
+      handleBackToTitle,
+      handleSkipTutorial,
+      handleReplayTutorial,
+      handleSelectTool,
+      handleSelectSeed,
+      handleDismissHybridBanner,
+      handleDismissSleepConfirm,
+      executeSleep,
+      requestSleep,
+      handleWakeUp,
+      handleClickPlot,
+      handlePetClick,
+      handleAssignDecorToSlot,
+      handleBuySeed,
+      handleBuyFertilizer,
+      handleSellCrop,
+      handleSellAllCrops,
+      handleUpgradeTool,
+      handleUnlockZone,
+      handleBuyOrToggleDecor,
+      handleAdoptPet,
+      handleDeliverOrder,
+      handleRefreshOrder,
+      handleBreed,
+      handleClaimMilestone,
+    },
+  };
+}

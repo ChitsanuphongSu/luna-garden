@@ -1,0 +1,186 @@
+import { ActionDock } from './components/ActionDock';
+import { AlmanacModal } from './components/AlmanacModal';
+import { DaySummaryModal } from './components/DaySummaryModal';
+import { HybridModal } from './components/HybridModal';
+import { MochiTutorialBubble } from './components/MochiTutorialBubble';
+import { OrdersModal } from './components/OrdersModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ShopModal } from './components/ShopModal';
+import { SleepConfirmModal } from './components/SleepConfirmModal';
+import { TitleScreen } from './components/TitleScreen';
+import { TopHud } from './components/TopHud';
+import { GardenScene } from './components/scene/GardenScene';
+import { ToolId } from './game/types';
+import { useGameActions } from './game/useGameActions';
+
+export default function App() {
+  const {
+    state,
+    savedSnapshot,
+    shopInitialTab,
+    hoveredPlotIndex,
+    setHoveredPlotIndex,
+    feedbacks,
+    actionEffects,
+    mochiWateringBurst,
+    sleepConfirmInfo,
+    actions,
+  } = useGameActions();
+
+  if (state.screen === 'TITLE_MENU') {
+    return (
+      <TitleScreen
+        hasSave={Boolean(savedSnapshot)}
+        savedState={savedSnapshot}
+        soundEnabled={state.soundEnabled}
+        onToggleSound={actions.handleToggleSound}
+        onStartContinue={actions.handleStartContinue}
+        onStartNew={actions.handleStartNew}
+      />
+    );
+  }
+
+  const tutorialHighlightTool: ToolId | null =
+    state.screen === 'PLAYING' && state.activeModal === 'NONE' && !sleepConfirmInfo
+      ? state.tutorialStep === 0
+        ? 'HARVEST'
+        : state.tutorialStep === 1
+        ? 'HOE'
+        : state.tutorialStep === 2
+        ? 'SEED'
+        : state.tutorialStep === 3
+        ? 'WATER'
+        : null
+      : null;
+
+  const tutorialHighlightSleep =
+    state.screen === 'PLAYING' &&
+    state.activeModal === 'NONE' &&
+    !sleepConfirmInfo &&
+    state.tutorialStep === 4;
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
+      {/* Full-Viewport Multi-Layer Living Storybook GardenScene */}
+      <div className="absolute inset-0">
+        <GardenScene
+          state={state}
+          hoveredPlotIndex={hoveredPlotIndex}
+          feedbacks={feedbacks}
+          actionEffects={actionEffects}
+          mochiWateringBurst={mochiWateringBurst}
+          onClickPlot={actions.handleClickPlot}
+          onClickExpandSign={actions.handleClickExpandSign}
+          onHoverPlot={setHoveredPlotIndex}
+          onPetClick={actions.handlePetClick}
+          onAssignDecorToSlot={actions.handleAssignDecorToSlot}
+          onOpenDecorShop={actions.handleOpenDecorShop}
+          onOpenModal={actions.handleOpenModal}
+          onRequestSleep={actions.requestSleep}
+        />
+      </div>
+
+      {/* Translucent Floating Top HUD */}
+      <TopHud
+        state={state}
+        highlightSleep={tutorialHighlightSleep}
+        onRequestSleep={actions.requestSleep}
+        onToggleSound={actions.handleToggleSound}
+        onOpenSettings={() => actions.handleOpenModal('SETTINGS')}
+        onBackToTitle={actions.handleBackToTitle}
+      />
+
+      {/* C-7: Floating Day-1 Mochi Tutorial Bubble */}
+      {state.screen === 'PLAYING' &&
+        state.activeModal === 'NONE' &&
+        !sleepConfirmInfo &&
+        state.tutorialStep !== null && (
+          <MochiTutorialBubble
+            step={state.tutorialStep}
+            onSkip={actions.handleSkipTutorial}
+          />
+        )}
+
+      {/* Floating Bottom Action Dock */}
+      <ActionDock
+        state={state}
+        hoveredPlotIndex={hoveredPlotIndex}
+        highlightTool={tutorialHighlightTool}
+        onSelectTool={actions.handleSelectTool}
+        onSelectSeed={actions.handleSelectSeed}
+        onOpenModal={actions.handleOpenModal}
+      />
+
+      {/* Active Feature Modals */}
+      {state.activeModal === 'SHOP' && (
+        <ShopModal
+          state={state}
+          initialTab={shopInitialTab}
+          onClose={actions.handleCloseModal}
+          onBuySeed={actions.handleBuySeed}
+          onBuyFertilizer={actions.handleBuyFertilizer}
+          onSellCrop={actions.handleSellCrop}
+          onSellAllCrops={actions.handleSellAllCrops}
+          onUpgradeTool={actions.handleUpgradeTool}
+          onUnlockZone={actions.handleUnlockZone}
+          onBuyOrToggleDecor={actions.handleBuyOrToggleDecor}
+          onAdoptPet={actions.handleAdoptPet}
+        />
+      )}
+
+      {state.activeModal === 'ORDERS' && (
+        <OrdersModal
+          state={state}
+          onClose={actions.handleCloseModal}
+          onDeliverOrder={actions.handleDeliverOrder}
+          onRefreshOrder={actions.handleRefreshOrder}
+        />
+      )}
+
+      {state.activeModal === 'HYBRID' && (
+        <HybridModal
+          state={state}
+          onClose={actions.handleCloseModal}
+          onBreed={actions.handleBreed}
+          onDismissBanner={actions.handleDismissHybridBanner}
+        />
+      )}
+
+      {state.activeModal === 'ALMANAC' && (
+        <AlmanacModal
+          state={state}
+          onClose={actions.handleCloseModal}
+          onClaimMilestone={actions.handleClaimMilestone}
+        />
+      )}
+
+      {state.activeModal === 'SETTINGS' && (
+        <SettingsModal
+          soundEnabled={state.soundEnabled}
+          onToggleSound={actions.handleToggleSound}
+          onReplayTutorial={actions.handleReplayTutorial}
+          onResetGame={actions.handleStartNew}
+          onClose={actions.handleCloseModal}
+        />
+      )}
+
+      {/* C-5: Sleep Confirmation Dialog */}
+      {sleepConfirmInfo && (
+        <SleepConfirmModal
+          info={sleepConfirmInfo}
+          energy={state.energy}
+          maxEnergy={state.maxEnergy}
+          onCancel={actions.handleDismissSleepConfirm}
+          onConfirmSleep={actions.executeSleep}
+        />
+      )}
+
+      {state.screen === 'DAY_SUMMARY' && state.lastDaySummary && (
+        <DaySummaryModal
+          summary={state.lastDaySummary}
+          onWakeUp={actions.handleWakeUp}
+        />
+      )}
+    </div>
+  );
+}

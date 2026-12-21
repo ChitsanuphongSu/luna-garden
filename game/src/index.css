@@ -1,0 +1,520 @@
+@import "tailwindcss";
+
+:root {
+  --surface-paper: #fdfbf4;
+  --surface-paper-warm: #f7f1e3;
+  --surface-wood-light: #efe2cc;
+  --border-wood: #d7c1a3;
+  --border-wood-dark: #b99976;
+  --ink-primary: #46362c;
+  --ink-secondary: #756153;
+  --ink-muted: #9a8677;
+  --accent-warm: #df7b4b;
+  --accent-warm-hover: #cc693a;
+  --accent-grow: #549266;
+  --accent-grow-hover: #437c54;
+  --accent-water: #69a8d6;
+  --accent-gold: #d9a03b;
+  --accent-berry: #c96b86;
+  --cell: clamp(44px, min(8.2vw, 11.5vh), 92px);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: 'Prompt', system-ui, -apple-system, sans-serif;
+    color: var(--ink-primary);
+    background-color: #ece6d8;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-story {
+    font-family: 'Mali', 'Prompt', cursive, sans-serif;
+  }
+}
+
+.font-story {
+  font-family: 'Mali', 'Prompt', cursive, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* AA contrast text shadows for translucent HUD over varying sky phases */
+.hud-text-day {
+  text-shadow:
+    0 1px 2px rgba(255, 252, 244, 0.92),
+    0 0 10px rgba(255, 250, 238, 0.78);
+}
+
+.hud-text-night {
+  text-shadow:
+    0 1px 3px rgba(20, 24, 48, 0.9),
+    0 0 12px rgba(20, 24, 48, 0.65);
+}
+
+/* Soft storybook paper card surface */
+.storybook-panel {
+  background-color: var(--surface-paper);
+  border: 1.5px solid var(--border-wood);
+  box-shadow:
+    0 6px 20px -6px rgba(70, 54, 44, 0.16),
+    0 1px 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+.storybook-wood {
+  background-color: var(--surface-paper-warm);
+  border: 1.5px solid var(--border-wood);
+}
+
+/* Compositor-only micro animations (transform & opacity ONLY) */
+@keyframes gentle-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(2deg) translateY(-2px);
+  }
+}
+
+@keyframes gentle-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes duck-bob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1.5deg);
+  }
+}
+
+@keyframes pet-hop {
+  0%,
+  100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  30% {
+    transform: translateY(-7px) scaleY(1.04);
+  }
+  60% {
+    transform: translateY(0px) scaleY(0.96);
+  }
+}
+
+@keyframes float-up-fade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -26px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -38px) scale(0.96);
+  }
+}
+
+@keyframes rain-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(-26px, 105vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes rain-ripple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes drift-particle {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.88;
+  }
+  85% {
+    opacity: 0.82;
+  }
+  100% {
+    transform: translate3d(48px, 102vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cloud-drift {
+  0% {
+    transform: translateX(-180px);
+  }
+  100% {
+    transform: translateX(1780px);
+  }
+}
+
+@keyframes smoke-rise {
+  0% {
+    transform: translate(0px, 0px) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(26px, -68px) scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes meteor-streak {
+  0%,
+  72% {
+    transform: translate3d(0, 0, 0) scaleX(0.4);
+    opacity: 0;
+  }
+  78% {
+    opacity: 0.95;
+  }
+  96% {
+    transform: translate3d(-240px, 130px, 0) scaleX(1.2);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(-240px, 130px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes fert-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tile-squish {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(0.92, 0.88);
+  }
+  75% {
+    transform: scale(1.04, 1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes seed-pop {
+  0% {
+    transform: translateY(8px) scale(0.45);
+    opacity: 0.2;
+  }
+  65% {
+    transform: translateY(-3px) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0px) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes burst-out {
+  0% {
+    transform: scale(0.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes harvest-arc {
+  0% {
+    transform: translate(-50%, 0px) scale(1);
+    opacity: 1;
+  }
+  45% {
+    transform: translate(-15%, -68px) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(40%, -150px) scale(0.55);
+    opacity: 0;
+  }
+}
+
+@keyframes zzz-float {
+  0% {
+    transform: translate(0px, 0px) scale(0.8);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(10px, -24px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes modal-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.animate-sway {
+  animation: gentle-sway 3.6s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: gentle-float 4s ease-in-out infinite;
+}
+
+.animate-duck-bob {
+  animation: duck-bob 2.8s ease-in-out infinite;
+}
+
+.animate-pet-hop {
+  animation: pet-hop 1.4s ease-in-out infinite;
+}
+
+.animate-float-up {
+  animation: float-up-fade 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-rain {
+  animation: rain-fall 1.15s linear infinite;
+}
+
+.animate-rain-ripple {
+  animation: rain-ripple 1.2s ease-out infinite;
+}
+
+.animate-drift {
+  animation: drift-particle 9s linear infinite;
+}
+
+.animate-cloud {
+  animation: cloud-drift 75s linear infinite;
+}
+
+.animate-smoke {
+  animation: smoke-rise 4.8s ease-out infinite;
+}
+
+.animate-meteor {
+  animation: meteor-streak 6.5s ease-in infinite;
+}
+
+.animate-sparkle {
+  animation: sparkle-twinkle 2.1s ease-in-out infinite;
+}
+
+.animate-fert-spin {
+  animation: fert-spin 11s linear infinite;
+}
+
+.animate-tile-squish {
+  animation: tile-squish 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-seed-pop {
+  animation: seed-pop 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-burst-out {
+  animation: burst-out 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-harvest-arc {
+  animation: harvest-arc 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-zzz {
+  animation: zzz-float 2.8s ease-out infinite;
+}
+
+.animate-modal {
+  animation: modal-enter 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Storybook ruled notebook paper surface for Day Summary diary */
+.notebook-paper {
+  background-color: #fdf9ec;
+  background-image:
+    linear-gradient(90deg, transparent 34px, rgba(223, 123, 75, 0.22) 34px, rgba(223, 123, 75, 0.22) 35.5px, transparent 35.5px),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 29px,
+      rgba(186, 160, 128, 0.22) 29px,
+      rgba(186, 160, 128, 0.22) 30px
+    );
+  border: 1.5px solid var(--border-wood);
+  box-shadow:
+    0 10px 28px -8px rgba(70, 54, 44, 0.26),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
+
+@keyframes breed-orbit {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes breed-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes tutorial-pulse {
+  0%,
+  100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.06);
+  }
+}
+
+.animate-breed-orbit {
+  animation: breed-orbit 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-breed-pulse {
+  animation: breed-pulse 0.75s ease-in-out infinite;
+}
+
+.animate-tutorial-pulse {
+  animation: tutorial-pulse 1.5s ease-in-out infinite;
+}
+
+/* Custom warm scrollbar for modals & mobile dock */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(243, 234, 216, 0.6);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbb497;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b59978;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sway,
+  .animate-float,
+  .animate-duck-bob,
+  .animate-pet-hop,
+  .animate-rain,
+  .animate-rain-ripple,
+  .animate-drift,
+  .animate-cloud,
+  .animate-smoke,
+  .animate-meteor,
+  .animate-sparkle,
+  .animate-fert-spin,
+  .animate-zzz,
+  .animate-breed-orbit,
+  .animate-breed-pulse,
+  .animate-tutorial-pulse {
+    animation: none !important;
+  }
+
+  .animate-rain,
+  .animate-rain-ripple,
+  .animate-drift,
+  .animate-meteor,
+  .animate-smoke {
+    opacity: 0 !important;
+  }
+}

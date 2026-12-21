@@ -1,0 +1,1037 @@
+import {
+  ALMANAC_MILESTONES,
+  BASE_CROPS,
+  CROP_MAP,
+  CROPS,
+  CUSTOMERS,
+  DAYS_PER_SEASON,
+  DECORATIONS,
+  GAME_ECONOMY,
+  HYBRID_CROPS,
+  LAND_ZONES,
+  PETS,
+  SEASON_ORDER,
+  TOOL_UPGRADES,
+  createInitialPlots,
+  findHybridRecipe,
+} from './data';
+import {
+  AlmanacEntry,
+  CropDef,
+  CustomerOrder,
+  DaySummaryReport,
+  GameState,
+  PetState,
+  PlotTile,
+  Season,
+  TimePhase,
+  ToolId,
+  WeatherType,
+} from './types';
+
+export const CURRENT_SAVE_VERSION = 2;
+export const SAVE_STORAGE_KEY = 'luna-garden-save-v2';
+export const LEGACY_SAVE_STORAGE_KEY = 'luna_garden_save_v1';
+
+const VALID_SEASONS: Season[] = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'];
+const VALID_TIME_PHASES: TimePhase[] = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT'];
+const VALID_WEATHERS: WeatherType[] = ['SUNNY', 'CLOUDY', 'RAINY', 'STARFALL'];
+const VALID_TOOLS: ToolId[] = ['HOE', 'WATER', 'HARVEST', 'SEED', 'FERTILIZER', 'DECOR'];
+
+export function getDefaultSlotIdForDecor(decorId: string): string {
+  const def = DECORATIONS.find((d) => d.id === decorId);
+  return `slot_${def ? def.slotIndex : 0}`;
+}
+
+export function rollWeather(season: Season): WeatherType {
+  const r = Math.random();
+  if (r < 0.12) return 'STARFALL';
+  if (season === 'SPRING') {
+    if (r < 0.44) return 'RAINY';
+    if (r < 0.72) return 'SUNNY';
+    return 'CLOUDY';
+  }
+  if (season === 'SUMMER') {
+    if (r < 0.3) return 'RAINY';
+    if (r < 0.78) return 'SUNNY';
+    return 'CLOUDY';
+  }
+  if (season === 'AUTUMN') {
+    if (r < 0.36) return 'RAINY';
+    if (r < 0.68) return 'CLOUDY';
+    return 'SUNNY';
+  }
+  // WINTER
+  if (r < 0.34) return 'RAINY';
+  if (r < 0.7) return 'CLOUDY';
+  return 'SUNNY';
+}
+
+export function getTimePhaseFromEnergy(energy: number, maxEnergy: number): TimePhase {
+  const ratio = energy / Math.max(1, maxEnergy);
+  if (ratio > 0.7) return 'MORNING';
+  if (ratio > 0.42) return 'AFTERNOON';
+  if (ratio > 0.16) return 'EVENING';
+  return 'NIGHT';
+}
+
+export function getAffectedIndices(
+  centerIndex: number,
+  level: 1 | 2 | 3,
+  plots: PlotTile[],
+  unlockedZones: number
+): number[] {
+  const center = plots[centerIndex];
+  if (!center || center.zone > unlockedZones) return [];
+
+  if (level === 1) return [centerIndex];
+
+  const result: number[] = [];
+  if (level === 2) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const c = center.col + dc;
+      if (c >= 0 && c < 6) {
+        const idx = center.row * 6 + c;
+        if (plots[idx] && plots[idx].zone <= unlockedZones) {
+          result.push(idx);
+        }
+      }
+    }
+    return result;
+  }
+
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const r = center.row + dr;
+      const c = center.col + dc;
+      if (r >= 0 && r < 4 && c >= 0 && c < 6) {
+        const idx = r * 6 + c;
+        if (plots[idx] && plots[idx].zone <= unlockedZones) {
+          result.push(idx);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+export function isCropInSeason(crop: CropDef, season: Season): boolean {
+  return crop.isHybrid || crop.seasons.includes(season);
+}
+
+/** C-1: Single source of truth for effective grow days (base + off-season penalty locked at planting) */
+export function getEffectiveGrowDays(
+  plot: Pick<PlotTile, 'seasonPenalty'>,
+  crop: Pick<CropDef, 'growDays'>
+): number {
+  return crop.growDays + (plot.seasonPenalty ?? 0);
+}
+
+/** C-1: Single source of truth for seed pricing (off-season x1.35 ceil, 5-pack 5% off) */
+export function getUnitSeedPrice(crop: CropDef, season: Season): number {
+  return isCropInSeason(crop, season)
+    ? crop.seedPrice
+    : Math.ceil(crop.seedPrice * GAME_ECONOMY.offSeasonSeedMultiplier);
+}
+
+export function getSeedPrice(crop: CropDef, season: Season, qty = 1): number {
+  const unit = getUnitSeedPrice(crop, season);
+  return qty === 5
+    ? Math.round(unit * 5 * (1 - GAME_ECONOMY.seedFivePackDiscount))
+    : unit * qty;
+}
+
+/** C-2: Canonical pair key for tracking failed hybrid combinations */
+export function getPairKey(cropA: string, cropB: string): string {
+  return [cropA, cropB].sort().join('|');
+}
+
+/** Phase D-5: Stacked sell price multiplier capped at GAME_ECONOMY.maxSellMultiplier (x2.2) */
+export function getSellPrice(
+  crop: CropDef,
+  quality: 'normal' | 'golden',
+  state: Pick<GameState, 'tools' | 'placedDecors' | 'pets' | 'permanentSellBonus' | 'season'>
+): number {
+  let mult = 1;
+  if (quality === 'golden') mult *= GAME_ECONOMY.goldenSellMultiplier;
+  if (state.tools.basket === 2) mult += GAME_ECONOMY.basketLv2SellBonus;
+  if (state.tools.basket === 3) mult += GAME_ECONOMY.basketLv3SellBonus;
+  if (state.placedDecors.includes('rose_arch')) mult += GAME_ECONOMY.roseArchSellBonus;
+  if (state.pets.pangpond.owned) mult += GAME_ECONOMY.pangpondSellBonus;
+  mult += state.permanentSellBonus;
+  if (!crop.isHybrid && crop.seasons.includes(state.season)) {
+    mult += GAME_ECONOMY.inSeasonSellBonus;
+  }
+  const cappedMult = Math.min(GAME_ECONOMY.maxSellMultiplier, mult);
+  return Math.round(crop.sellPrice * cappedMult);
+}
+
+export function getGoldenChance(state: GameState, fertilized: boolean): number {
+  let chance = GAME_ECONOMY.baseGoldenChance;
+  if (fertilized) chance += GAME_ECONOMY.fertilizerGoldenBonus;
+  if (state.tools.basket === 3) chance += GAME_ECONOMY.basketLv3GoldenBonus;
+  if (state.pets.marmalade.owned) chance += GAME_ECONOMY.marmaladeGoldenBonus;
+  if (state.placedDecors.includes('scarecrow')) chance += GAME_ECONOMY.scarecrowGoldenBonus;
+  if (state.weather === 'STARFALL') chance += GAME_ECONOMY.starfallGoldenBonus;
+  return Math.min(GAME_ECONOMY.maxGoldenChance, chance);
+}
+
+export function getTotalHarvestedOfCrop(
+  harvested: Record<string, { normal: number; golden: number }>,
+  cropId: string
+): number {
+  const entry = harvested[cropId];
+  if (!entry) return 0;
+  return entry.normal + entry.golden;
+}
+
+export function generateCustomerOrder(
+  season: Season,
+  discoveredIds: string[],
+  orderCounter: number
+): CustomerOrder {
+  const customer = CUSTOMERS[orderCounter % CUSTOMERS.length];
+  const greeting =
+    customer.greetings[Math.floor(Math.random() * customer.greetings.length)];
+
+  const seasonalBase = BASE_CROPS.filter((c) => c.seasons.includes(season));
+  const discoveredHybrids = HYBRID_CROPS.filter((c) => discoveredIds.includes(c.id));
+
+  const items: { cropId: string; count: number }[] = [];
+
+  const includeHybrid =
+    discoveredHybrids.length > 0 && (customer.avatarKey === 'pip' || Math.random() < 0.35);
+
+  if (includeHybrid) {
+    const h = discoveredHybrids[Math.floor(Math.random() * discoveredHybrids.length)];
+    items.push({ cropId: h.id, count: 1 + (Math.random() < 0.3 ? 1 : 0) });
+    const b = seasonalBase[Math.floor(Math.random() * seasonalBase.length)];
+    if (b) {
+      items.push({ cropId: b.id, count: 1 + Math.floor(Math.random() * 2) });
+    }
+  } else {
+    const shuffled = [...seasonalBase].sort(() => Math.random() - 0.5);
+    const first = shuffled[0] ?? BASE_CROPS[0];
+    items.push({ cropId: first.id, count: 2 + Math.floor(Math.random() * 2) });
+    if (shuffled[1] && Math.random() < 0.65) {
+      items.push({ cropId: shuffled[1].id, count: 1 + Math.floor(Math.random() * 2) });
+    }
+  }
+
+  const baseValue = items.reduce((sum, it) => {
+    const c = CROP_MAP[it.cropId];
+    return sum + (c ? c.sellPrice * it.count : 30 * it.count);
+  }, 0);
+
+  const orderMult = includeHybrid
+    ? GAME_ECONOMY.orderHybridMultiplier
+    : GAME_ECONOMY.orderBaseMultiplier;
+  const rewardCoins = Math.round(baseValue * orderMult);
+  const rewardFertilizer = Math.random() < 0.45 ? 1 : 0;
+
+  let rewardSeedId: string | undefined;
+  let rewardSeedCount: number | undefined;
+  if (Math.random() < 0.45) {
+    const pick = seasonalBase[Math.floor(Math.random() * seasonalBase.length)];
+    if (pick) {
+      rewardSeedId = pick.id;
+      rewardSeedCount = 2;
+    }
+  }
+
+  return {
+    id: `ord_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    customerName: customer.customerName,
+    customerRole: customer.customerRole,
+    avatarKey: customer.avatarKey,
+    requestText: greeting,
+    items,
+    rewardCoins,
+    rewardFertilizer,
+    rewardSeedId,
+    rewardSeedCount,
+  };
+}
+
+export function createInitialAlmanac(): Record<string, AlmanacEntry> {
+  const almanac: Record<string, AlmanacEntry> = {};
+  CROPS.forEach((c) => {
+    almanac[c.id] = {
+      discovered: false,
+      harvestedCount: 0,
+      bestQuality: null,
+    };
+  });
+  return almanac;
+}
+
+export function createNewGameState(): GameState {
+  const season: Season = 'SPRING';
+  const weather: WeatherType = 'SUNNY';
+  const tomorrowWeather = rollWeather(season);
+  const plots = createInitialPlots();
+
+  plots[6] = {
+    ...plots[6],
+    tilled: true,
+    watered: false,
+    cropId: 'radish',
+    growthDays: CROP_MAP.radish.growDays,
+    seasonPenalty: 0,
+    quality: 'normal',
+  };
+  plots[7] = {
+    ...plots[7],
+    tilled: true,
+    watered: false,
+    cropId: 'carrot',
+    growthDays: 1,
+    seasonPenalty: 0,
+    quality: 'normal',
+  };
+
+  return {
+    saveVersion: CURRENT_SAVE_VERSION,
+    screen: 'TITLE_MENU',
+    day: 1,
+    dayOfSeason: 1,
+    season,
+    timePhase: 'MORNING',
+    weather,
+    tomorrowWeather,
+    coins: GAME_ECONOMY.startingCoins,
+    energy: GAME_ECONOMY.startingEnergy,
+    maxEnergy: GAME_ECONOMY.startingEnergy,
+    unlockedZones: 1,
+    plots,
+    seeds: {
+      radish: 4,
+      carrot: 3,
+      strawberry: 2,
+    },
+    harvested: {},
+    fertilizerCount: 2,
+    tools: {
+      hoe: 1,
+      water: 1,
+      basket: 1,
+    },
+    waterLv3Uses: 0,
+    pets: {
+      mochi: {
+        id: 'mochi',
+        owned: true,
+        pettedToday: false,
+        affection: 1,
+        x: 16,
+        y: 78,
+        facing: 'right',
+      },
+      pangpond: {
+        id: 'pangpond',
+        owned: false,
+        pettedToday: false,
+        affection: 0,
+        x: 82,
+        y: 76,
+        facing: 'left',
+      },
+      marmalade: {
+        id: 'marmalade',
+        owned: false,
+        pettedToday: false,
+        affection: 0,
+        x: 78,
+        y: 22,
+        facing: 'left',
+      },
+    },
+    ownedDecors: [],
+    placedDecors: [],
+    decorSlots: {},
+    orders: [
+      generateCustomerOrder(season, [], 0),
+      generateCustomerOrder(season, [], 1),
+      generateCustomerOrder(season, [], 2),
+    ],
+    ordersCompletedTotal: 0,
+    almanac: createInitialAlmanac(),
+    claimedMilestones: [],
+    permanentSellBonus: 0,
+    breedFailCount: 0,
+    triedPairs: [],
+    tutorialStep: 0,
+    activeTool: 'HARVEST',
+    selectedSeedId: 'radish',
+    activeModal: 'NONE',
+    soundEnabled: true,
+    todayStats: {
+      coinsEarned: 0,
+      ordersCompleted: 0,
+      harvestedCount: 0,
+    },
+    lastDaySummary: null,
+    hybridDiscoveryBanner: null,
+  };
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function toSafeNumber(v: unknown, fallback: number, min = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= min ? v : fallback;
+}
+
+function toSafeToolLevel(v: unknown, fallback: 1 | 2 | 3): 1 | 2 | 3 {
+  return v === 1 || v === 2 || v === 3 ? v : fallback;
+}
+
+/**
+ * A-0: Deep-merges raw saved JSON with fresh defaults, migrates v1 placedDecors
+ * into decorSlots (slotId -> decorId), validates field types, and strips transient UI state.
+ */
+export function migrateSave(raw: unknown): GameState {
+  const defaults = createNewGameState();
+  if (!isPlainObject(raw)) return defaults;
+
+  const rawPlots = raw.plots;
+  if (!Array.isArray(rawPlots) || rawPlots.length !== 24) {
+    return defaults;
+  }
+
+  const mergedPlots: PlotTile[] = defaults.plots.map((defPlot, idx) => {
+    const candidate = rawPlots[idx];
+    if (!isPlainObject(candidate)) return defPlot;
+    const cropId =
+      typeof candidate.cropId === 'string' && CROP_MAP[candidate.cropId]
+        ? candidate.cropId
+        : null;
+    const seasonPenalty: 0 | 1 = cropId && candidate.seasonPenalty === 1 ? 1 : 0;
+    const maxGrowDays = cropId
+      ? getEffectiveGrowDays({ seasonPenalty }, CROP_MAP[cropId])
+      : 0;
+    return {
+      ...defPlot,
+      tilled: typeof candidate.tilled === 'boolean' ? candidate.tilled : defPlot.tilled,
+      watered: typeof candidate.watered === 'boolean' ? candidate.watered : false,
+      fertilized: typeof candidate.fertilized === 'boolean' ? candidate.fertilized : false,
+      cropId,
+      growthDays: cropId
+        ? Math.min(toSafeNumber(candidate.growthDays, 0, 0), maxGrowDays)
+        : 0,
+      seasonPenalty,
+      quality: candidate.quality === 'golden' ? 'golden' : 'normal',
+    };
+  });
+
+  const season: Season = VALID_SEASONS.includes(raw.season as Season)
+    ? (raw.season as Season)
+    : defaults.season;
+
+  const timePhase: TimePhase = VALID_TIME_PHASES.includes(raw.timePhase as TimePhase)
+    ? (raw.timePhase as TimePhase)
+    : defaults.timePhase;
+
+  const weather: WeatherType = VALID_WEATHERS.includes(raw.weather as WeatherType)
+    ? (raw.weather as WeatherType)
+    : defaults.weather;
+
+  const tomorrowWeather: WeatherType = VALID_WEATHERS.includes(
+    raw.tomorrowWeather as WeatherType
+  )
+    ? (raw.tomorrowWeather as WeatherType)
+    : defaults.tomorrowWeather;
+
+  // Almanac merge
+  const mergedAlmanac = createInitialAlmanac();
+  if (isPlainObject(raw.almanac)) {
+    for (const cropId of Object.keys(mergedAlmanac)) {
+      const entry = raw.almanac[cropId];
+      if (isPlainObject(entry)) {
+        mergedAlmanac[cropId] = {
+          discovered: Boolean(entry.discovered),
+          harvestedCount: toSafeNumber(entry.harvestedCount, 0, 0),
+          bestQuality:
+            entry.bestQuality === 'golden' || entry.bestQuality === 'normal'
+              ? entry.bestQuality
+              : null,
+        };
+      }
+    }
+  }
+
+  // Pets merge
+  const rawPets = isPlainObject(raw.pets) ? raw.pets : {};
+  const mergePet = (id: 'mochi' | 'pangpond' | 'marmalade'): PetState => {
+    const defPet = defaults.pets[id];
+    const p = rawPets[id];
+    if (!isPlainObject(p)) return defPet;
+    return {
+      ...defPet,
+      owned: typeof p.owned === 'boolean' ? p.owned : defPet.owned,
+      pettedToday: typeof p.pettedToday === 'boolean' ? p.pettedToday : false,
+      affection: toSafeNumber(p.affection, defPet.affection, 0),
+    };
+  };
+
+  // Tools merge
+  const rawTools = isPlainObject(raw.tools) ? raw.tools : {};
+  const mergedTools = {
+    hoe: toSafeToolLevel(rawTools.hoe, 1),
+    water: toSafeToolLevel(rawTools.water, 1),
+    basket: toSafeToolLevel(rawTools.basket, 1),
+  };
+
+  // Decorations + A-0 slot migration (slotId -> decorId)
+  const validDecorIds = new Set(DECORATIONS.map((d) => d.id));
+  const ownedDecors = Array.isArray(raw.ownedDecors)
+    ? raw.ownedDecors.filter((id): id is string => typeof id === 'string' && validDecorIds.has(id))
+    : [];
+
+  const decorSlots: Record<string, string> = {};
+  if (isPlainObject(raw.decorSlots) && Object.keys(raw.decorSlots).length > 0) {
+    for (const [slotId, decorId] of Object.entries(raw.decorSlots)) {
+      if (
+        typeof decorId === 'string' &&
+        validDecorIds.has(decorId) &&
+        ownedDecors.includes(decorId)
+      ) {
+        decorSlots[slotId] = decorId;
+      }
+    }
+  } else if (Array.isArray(raw.placedDecors)) {
+    // Migrate v1 placedDecors into decorSlots using each decor's canonical slotIndex
+    for (const decorId of raw.placedDecors) {
+      if (typeof decorId === 'string' && validDecorIds.has(decorId)) {
+        const slotId = getDefaultSlotIdForDecor(decorId);
+        decorSlots[slotId] = decorId;
+      }
+    }
+  }
+
+  const placedDecors = Array.from(new Set(Object.values(decorSlots)));
+
+  // Seeds & Harvested merge
+  const seeds: Record<string, number> = {};
+  if (isPlainObject(raw.seeds)) {
+    for (const [k, v] of Object.entries(raw.seeds)) {
+      if (CROP_MAP[k]) {
+        const qty = toSafeNumber(v, 0, 0);
+        if (qty > 0) seeds[k] = qty;
+      }
+    }
+  } else {
+    Object.assign(seeds, defaults.seeds);
+  }
+
+  const harvested: Record<string, { normal: number; golden: number }> = {};
+  if (isPlainObject(raw.harvested)) {
+    for (const [k, v] of Object.entries(raw.harvested)) {
+      if (CROP_MAP[k] && isPlainObject(v)) {
+        const normal = toSafeNumber(v.normal, 0, 0);
+        const golden = toSafeNumber(v.golden, 0, 0);
+        if (normal > 0 || golden > 0) {
+          harvested[k] = { normal, golden };
+        }
+      }
+    }
+  }
+
+  const rawOrders = Array.isArray(raw.orders) && raw.orders.length > 0
+    ? (raw.orders as CustomerOrder[]).filter(
+        (o) => isPlainObject(o) && typeof o.id === 'string' && Array.isArray(o.items)
+      )
+    : defaults.orders;
+
+  const rawStats = isPlainObject(raw.todayStats) ? raw.todayStats : {};
+  const maxEnergy = toSafeNumber(raw.maxEnergy, defaults.maxEnergy, 10);
+  const energy = Math.min(maxEnergy, toSafeNumber(raw.energy, maxEnergy, 0));
+
+  const activeTool: ToolId = VALID_TOOLS.includes(raw.activeTool as ToolId)
+    ? (raw.activeTool as ToolId)
+    : defaults.activeTool;
+
+  const selectedSeedId =
+    typeof raw.selectedSeedId === 'string' && CROP_MAP[raw.selectedSeedId]
+      ? raw.selectedSeedId
+      : defaults.selectedSeedId;
+
+  const dayVal = toSafeNumber(raw.day, defaults.day, 1);
+  const ordersCompletedVal = toSafeNumber(raw.ordersCompletedTotal, 0, 0);
+
+  // C-12: Migrate tutorialStep cleanly (veteran saves skip tutorial, fresh Day 1 keeps it)
+  let tutorialStep: number | null;
+  if (raw.tutorialStep === null) {
+    tutorialStep = null;
+  } else if (
+    typeof raw.tutorialStep === 'number' &&
+    Number.isFinite(raw.tutorialStep) &&
+    raw.tutorialStep >= 0 &&
+    raw.tutorialStep <= 4
+  ) {
+    tutorialStep = Math.floor(raw.tutorialStep);
+  } else {
+    tutorialStep = dayVal > 1 || ordersCompletedVal > 0 ? null : 0;
+  }
+
+  // C-4: Preserve Day Summary across reloads if player closed during DAY_SUMMARY
+  let restoredSummary: DaySummaryReport | null = null;
+  if (raw.screen === 'DAY_SUMMARY' && isPlainObject(raw.lastDaySummary)) {
+    const s = raw.lastDaySummary;
+    const sCompletedSeason = VALID_SEASONS.includes(s.completedSeason as Season)
+      ? (s.completedSeason as Season)
+      : season;
+    const sNewSeason = VALID_SEASONS.includes(s.newSeason as Season)
+      ? (s.newSeason as Season)
+      : season;
+    const sNewWeather = VALID_WEATHERS.includes(s.newWeather as WeatherType)
+      ? (s.newWeather as WeatherType)
+      : weather;
+    const sTomorrowWeather = VALID_WEATHERS.includes(s.nextTomorrowWeather as WeatherType)
+      ? (s.nextTomorrowWeather as WeatherType)
+      : tomorrowWeather;
+
+    restoredSummary = {
+      completedDay: toSafeNumber(s.completedDay, Math.max(1, dayVal - 1), 1),
+      completedSeason: sCompletedSeason,
+      newDay: toSafeNumber(s.newDay, dayVal, 1),
+      newSeason: sNewSeason,
+      seasonChanged: Boolean(s.seasonChanged),
+      newWeather: sNewWeather,
+      nextTomorrowWeather: sTomorrowWeather,
+      cropsMaturedCount: toSafeNumber(s.cropsMaturedCount, 0, 0),
+      cropsGrewCount: toSafeNumber(s.cropsGrewCount, 0, 0),
+      coinsEarnedToday: toSafeNumber(s.coinsEarnedToday, 0, 0),
+      harvestedCountToday: toSafeNumber(s.harvestedCountToday, 0, 0),
+      ordersCompletedToday: toSafeNumber(s.ordersCompletedToday, 0, 0),
+      petNotes: Array.isArray(s.petNotes)
+        ? s.petNotes.filter((n): n is string => typeof n === 'string')
+        : [],
+      weatherNote: typeof s.weatherNote === 'string' ? s.weatherNote : '',
+      mochiWateredPlots: Array.isArray(s.mochiWateredPlots)
+        ? s.mochiWateredPlots.filter((i): i is number => typeof i === 'number')
+        : [],
+      unlockNotes: Array.isArray(s.unlockNotes)
+        ? s.unlockNotes.filter((n): n is string => typeof n === 'string')
+        : [],
+    };
+  }
+
+  return {
+    ...defaults,
+    saveVersion: CURRENT_SAVE_VERSION,
+    screen: restoredSummary ? 'DAY_SUMMARY' : 'TITLE_MENU',
+    day: dayVal,
+    dayOfSeason: Math.min(
+      DAYS_PER_SEASON,
+      Math.max(1, toSafeNumber(raw.dayOfSeason, defaults.dayOfSeason, 1))
+    ),
+    season,
+    timePhase,
+    weather,
+    tomorrowWeather,
+    coins: toSafeNumber(raw.coins, defaults.coins, 0),
+    energy,
+    maxEnergy,
+    unlockedZones: Math.min(
+      4,
+      Math.max(1, Math.floor(toSafeNumber(raw.unlockedZones, 1, 1)))
+    ),
+    plots: mergedPlots,
+    seeds,
+    harvested,
+    fertilizerCount: toSafeNumber(raw.fertilizerCount, defaults.fertilizerCount, 0),
+    tools: mergedTools,
+    waterLv3Uses: toSafeNumber(raw.waterLv3Uses, 0, 0),
+    pets: {
+      mochi: mergePet('mochi'),
+      pangpond: mergePet('pangpond'),
+      marmalade: mergePet('marmalade'),
+    },
+    ownedDecors,
+    placedDecors,
+    decorSlots,
+    orders: rawOrders.length > 0 ? rawOrders : defaults.orders,
+    ordersCompletedTotal: ordersCompletedVal,
+    almanac: mergedAlmanac,
+    claimedMilestones: Array.isArray(raw.claimedMilestones)
+      ? raw.claimedMilestones.filter((m): m is string => typeof m === 'string')
+      : [],
+    permanentSellBonus: toSafeNumber(raw.permanentSellBonus, 0, 0),
+    breedFailCount: toSafeNumber(raw.breedFailCount, 0, 0),
+    triedPairs: Array.isArray(raw.triedPairs)
+      ? raw.triedPairs.filter((p): p is string => typeof p === 'string')
+      : [],
+    tutorialStep,
+    activeTool,
+    selectedSeedId,
+    activeModal: 'NONE', // Transient UI state stripped
+    soundEnabled: typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : true,
+    todayStats: {
+      coinsEarned: toSafeNumber(rawStats.coinsEarned, 0, 0),
+      ordersCompleted: toSafeNumber(rawStats.ordersCompleted, 0, 0),
+      harvestedCount: toSafeNumber(rawStats.harvestedCount, 0, 0),
+    },
+    lastDaySummary: restoredSummary,
+    hybridDiscoveryBanner: null,
+  };
+}
+
+export function loadSavedGame(): GameState | null {
+  try {
+    const rawV2 = localStorage.getItem(SAVE_STORAGE_KEY);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2);
+      if (!isPlainObject(parsed) || !Array.isArray(parsed.plots)) return null;
+      return migrateSave(parsed);
+    }
+
+    // Fallback: migrate legacy v1 save into v2 key automatically
+    const rawV1 = localStorage.getItem(LEGACY_SAVE_STORAGE_KEY);
+    if (rawV1) {
+      const parsedV1 = JSON.parse(rawV1);
+      if (!isPlainObject(parsedV1) || !Array.isArray(parsedV1.plots)) return null;
+      const migrated = migrateSave(parsedV1);
+      saveGame(migrated);
+      return migrated;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGame(state: GameState): void {
+  try {
+    // Strip transient UI state, but preserve DAY_SUMMARY if player is currently reading it (C-4)
+    const isDaySummary = state.screen === 'DAY_SUMMARY' && state.lastDaySummary !== null;
+    const persistable: GameState = {
+      ...state,
+      saveVersion: CURRENT_SAVE_VERSION,
+      screen: isDaySummary ? 'DAY_SUMMARY' : 'TITLE_MENU',
+      activeModal: 'NONE',
+      hybridDiscoveryBanner: null,
+      lastDaySummary: isDaySummary ? state.lastDaySummary : null,
+    };
+    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(persistable));
+  } catch {
+    // Ignore private-mode or storage quota errors safely
+  }
+}
+
+export function clearSavedGame(): void {
+  try {
+    localStorage.removeItem(SAVE_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_SAVE_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function advanceToNextDay(state: GameState): GameState {
+  const newDay = state.day + 1;
+  let newDayOfSeason = state.dayOfSeason + 1;
+  let newSeason = state.season;
+  let seasonChanged = false;
+
+  if (newDayOfSeason > DAYS_PER_SEASON) {
+    newDayOfSeason = 1;
+    const idx = SEASON_ORDER.indexOf(state.season);
+    newSeason = SEASON_ORDER[(idx + 1) % SEASON_ORDER.length];
+    seasonChanged = true;
+  }
+
+  const newWeather = state.tomorrowWeather;
+  const nextTomorrowWeather = rollWeather(newSeason);
+  const hasPond = state.placedDecors.includes('mini_pond');
+
+  let cropsGrewCount = 0;
+  let cropsMaturedCount = 0;
+
+  const nextPlots: PlotTile[] = state.plots.map((plot) => {
+    if (plot.zone > state.unlockedZones) return plot;
+
+    let nextGrowth = plot.growthDays;
+    let nextQuality = plot.quality;
+
+    if (plot.cropId && plot.watered) {
+      const def = CROP_MAP[plot.cropId];
+      if (def) {
+        const effectiveGrowDays = getEffectiveGrowDays(plot, def);
+        if (plot.growthDays < effectiveGrowDays) {
+          const growthBoost = plot.fertilized ? 2 : 1;
+          nextGrowth = Math.min(effectiveGrowDays, plot.growthDays + growthBoost);
+          cropsGrewCount++;
+          if (nextGrowth >= effectiveGrowDays) {
+            cropsMaturedCount++;
+            const goldChance = getGoldenChance(state, plot.fertilized);
+            if (Math.random() < goldChance) {
+              nextQuality = 'golden';
+            }
+          }
+        }
+      }
+    }
+
+    const staysMoist =
+      newWeather === 'RAINY'
+        ? plot.tilled
+        : plot.tilled &&
+          plot.watered &&
+          hasPond &&
+          Math.random() < GAME_ECONOMY.miniPondMoistChance;
+
+    return {
+      ...plot,
+      growthDays: nextGrowth,
+      quality: nextQuality,
+      watered: staysMoist,
+    };
+  });
+
+  const petNotes: string[] = [];
+  let bonusMorningCoins = 0;
+  const mochiWateredPlots: number[] = [];
+
+  // C-6: Mochi ONLY waters planted plots (never empty tilled soil), prioritizing immature crops first
+  if (state.pets.mochi.owned) {
+    const dryPlanted = nextPlots.filter(
+      (p) => p.zone <= state.unlockedZones && p.tilled && !p.watered && Boolean(p.cropId)
+    );
+    const immature = dryPlanted.filter((p) => {
+      const def = p.cropId ? CROP_MAP[p.cropId] : null;
+      return Boolean(def && p.growthDays < getEffectiveGrowDays(p, def));
+    });
+    const matureDry = dryPlanted.filter((p) => !immature.includes(p));
+    const orderedPool = [
+      ...[...immature].sort(() => Math.random() - 0.5),
+      ...[...matureDry].sort(() => Math.random() - 0.5),
+    ];
+    const toWater = orderedPool.slice(0, 2);
+    if (toWater.length > 0) {
+      toWater.forEach((p) => {
+        nextPlots[p.index] = { ...nextPlots[p.index], watered: true };
+        mochiWateredPlots.push(p.index);
+      });
+      petNotes.push(
+        `น้องกระต่ายโมจิแอบช่วยรดน้ำแปลงผักให้ ${toWater.length} แปลงตั้งแต่เช้าตรู่!`
+      );
+    } else if (newWeather === 'RAINY') {
+      petNotes.push('น้องกระต่ายโมจินั่งดูสายฝนอย่างสบายใจที่ระเบียงบ้าน');
+    } else {
+      petNotes.push('น้องกระต่ายโมจิเดินตรวจแปลงผักยามเช้าอย่างอารมณ์ดี');
+    }
+  }
+
+  if (state.pets.pangpond.owned) {
+    bonusMorningCoins += GAME_ECONOMY.pangpondMorningCoins;
+    petNotes.push(
+      `น้องหมาปังปอนด์เดินลาดตระเวนรอบสวนและคาบถุงเหรียญ +${GAME_ECONOMY.pangpondMorningCoins} มาฝาก!`
+    );
+  }
+
+  if (state.pets.marmalade.owned) {
+    petNotes.push('น้องแมวมาร์มาเลดนอนอาบแดดข้างเรือนกระจก เพิ่มโชคผักเกรดดาววันนี้!');
+  }
+
+  const discoveredIds = Object.entries(state.almanac)
+    .filter(([, entry]) => entry.discovered)
+    .map(([id]) => id);
+
+  const nextOrders = seasonChanged
+    ? [
+        generateCustomerOrder(newSeason, discoveredIds, newDay),
+        generateCustomerOrder(newSeason, discoveredIds, newDay + 1),
+        generateCustomerOrder(newSeason, discoveredIds, newDay + 2),
+      ]
+    : state.orders;
+
+  const weatherNote =
+    newWeather === 'RAINY'
+      ? 'ฝนตกพรำๆ ทั่วสวน! ทุกแปลงที่พรวนดินไว้ได้รับน้ำชุ่มฉ่ำอัตโนมัติ'
+      : newWeather === 'STARFALL'
+      ? `ละอองดาวลูน่าโปรยปราย! โอกาสได้ผักเกรดดาวเพิ่มขึ้น +${Math.round(GAME_ECONOMY.starfallGoldenBonus * 100)}% ตลอดวัน`
+      : newWeather === 'CLOUDY'
+      ? 'เมฆสีนวลลอยเอื่อย อากาศเย็นสบาย เหมาะกับการเดินดูแลแปลงผัก'
+      : 'แสงแดดอุ่นสีพาสเทลสาดส่องทั่วสวน ผักทุกต้นดูสดชื่นเป็นพิเศษ';
+
+  // C-4: Helpful unlock notes when player reaches new milestones or can unlock next land/pet
+  const unlockNotes: string[] = [];
+  const unclaimed = getUnclaimedMilestoneCount(state);
+  if (unclaimed > 0) {
+    unlockNotes.push(`มีรางวัลสมุดภาพรอรับ ${unclaimed} รายการ! แวะเปิดสมุดภาพได้เลย`);
+  }
+  const nextCoins = state.coins + bonusMorningCoins;
+  const nextZone = LAND_ZONES.find((z) => z.zone === state.unlockedZones + 1);
+  if (nextZone && nextCoins >= nextZone.price && state.coins < nextZone.price) {
+    unlockNotes.push(`เหรียญพอปลดล็อก "${nextZone.nameTh}" แล้ว!`);
+  }
+  if (seasonChanged) {
+    unlockNotes.push('เมล็ดผักประจำฤดูกาลใหม่พร้อมขายในร้านค้าในราคาพิเศษแล้ว!');
+  }
+
+  const summary: DaySummaryReport = {
+    completedDay: state.day,
+    completedSeason: state.season,
+    newDay,
+    newSeason,
+    seasonChanged,
+    newWeather,
+    nextTomorrowWeather,
+    cropsMaturedCount,
+    cropsGrewCount,
+    coinsEarnedToday: state.todayStats.coinsEarned + bonusMorningCoins,
+    harvestedCountToday: state.todayStats.harvestedCount,
+    ordersCompletedToday: state.todayStats.ordersCompleted,
+    petNotes,
+    weatherNote,
+    mochiWateredPlots,
+    unlockNotes,
+  };
+
+  return {
+    ...state,
+    screen: 'DAY_SUMMARY',
+    day: newDay,
+    dayOfSeason: newDayOfSeason,
+    season: newSeason,
+    timePhase: 'MORNING',
+    weather: newWeather,
+    tomorrowWeather: nextTomorrowWeather,
+    coins: state.coins + bonusMorningCoins,
+    energy: state.maxEnergy,
+    plots: nextPlots,
+    pets: {
+      mochi: { ...state.pets.mochi, pettedToday: false },
+      pangpond: { ...state.pets.pangpond, pettedToday: false },
+      marmalade: { ...state.pets.marmalade, pettedToday: false },
+    },
+    orders: nextOrders,
+    todayStats: {
+      coinsEarned: 0,
+      ordersCompleted: 0,
+      harvestedCount: 0,
+    },
+    lastDaySummary: summary,
+    activeModal: 'NONE',
+  };
+}
+
+export function consumeHarvestedCrop(
+  harvested: Record<string, { normal: number; golden: number }>,
+  cropId: string,
+  count: number
+): Record<string, { normal: number; golden: number }> | null {
+  const entry = harvested[cropId];
+  if (!entry || entry.normal + entry.golden < count) return null;
+
+  let remaining = count;
+  let normal = entry.normal;
+  let golden = entry.golden;
+
+  const useNormal = Math.min(normal, remaining);
+  normal -= useNormal;
+  remaining -= useNormal;
+
+  if (remaining > 0) {
+    golden -= remaining;
+  }
+
+  return {
+    ...harvested,
+    [cropId]: { normal, golden },
+  };
+}
+
+export function getDiscoveredCount(almanac: Record<string, AlmanacEntry>): number {
+  return Object.values(almanac).filter((e) => e.discovered).length;
+}
+
+export function getUnclaimedMilestoneCount(state: GameState): number {
+  const count = getDiscoveredCount(state.almanac);
+  return ALMANAC_MILESTONES.filter(
+    (m) => count >= m.targetCount && !state.claimedMilestones.includes(m.id)
+  ).length;
+}
+
+export function getCompletableOrderCount(state: GameState): number {
+  return state.orders.filter((ord) =>
+    ord.items.every((it) => getTotalHarvestedOfCrop(state.harvested, it.cropId) >= it.count)
+  ).length;
+}
+
+export interface SellAllOptions {
+  keepOneForBreeding: boolean;
+  keepForOrders: boolean;
+}
+
+export interface SellAllPlan {
+  totalEarned: number;
+  soldCount: number;
+  keptCount: number;
+  nextHarvested: Record<string, { normal: number; golden: number }>;
+}
+
+/**
+ * C-6: Computes exact Sell-All proceeds & remaining barn inventory,
+ * optionally reserving crops needed for active orders and/or 1 piece per base crop for breeding.
+ */
+export function computeSellAllPlan(
+  state: GameState,
+  options: SellAllOptions
+): SellAllPlan {
+  const orderNeeds: Record<string, number> = {};
+  if (options.keepForOrders) {
+    state.orders.forEach((order) => {
+      order.items.forEach((it) => {
+        orderNeeds[it.cropId] = (orderNeeds[it.cropId] ?? 0) + it.count;
+      });
+    });
+  }
+
+  let totalEarned = 0;
+  let soldCount = 0;
+  let keptCount = 0;
+  const nextHarvested: Record<string, { normal: number; golden: number }> = {};
+
+  CROPS.forEach((crop) => {
+    const stock = state.harvested[crop.id];
+    if (!stock || stock.normal + stock.golden <= 0) return;
+
+    const reserve =
+      (options.keepForOrders ? orderNeeds[crop.id] ?? 0 : 0) +
+      (options.keepOneForBreeding && !crop.isHybrid ? 1 : 0);
+
+    // Reserve normal pieces first so golden crops can still be sold for bonus coins
+    const keepNormal = Math.min(stock.normal, reserve);
+    const keepGolden = Math.min(stock.golden, Math.max(0, reserve - keepNormal));
+    const sellNormal = stock.normal - keepNormal;
+    const sellGolden = stock.golden - keepGolden;
+
+    if (sellNormal > 0) {
+      totalEarned += getSellPrice(crop, 'normal', state) * sellNormal;
+      soldCount += sellNormal;
+    }
+    if (sellGolden > 0) {
+      totalEarned += getSellPrice(crop, 'golden', state) * sellGolden;
+      soldCount += sellGolden;
+    }
+    if (keepNormal > 0 || keepGolden > 0) {
+      nextHarvested[crop.id] = { normal: keepNormal, golden: keepGolden };
+      keptCount += keepNormal + keepGolden;
+    }
+  });
+
+  return { totalEarned, soldCount, keptCount, nextHarvested };
+}
+
+export {
+  findHybridRecipe,
+  TOOL_UPGRADES,
+  LAND_ZONES,
+  PETS,
+  DECORATIONS,
+  ALMANAC_MILESTONES,
+};

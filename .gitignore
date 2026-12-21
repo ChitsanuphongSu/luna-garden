@@ -1,0 +1,8 @@
+*.zip
+game/.aistudio/
+game/public/assets/aistudio/
+node_modules/
+dist/
+*.log
+.env*
+!.env.example
