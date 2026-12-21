@@ -7,6 +7,7 @@ interface SettingsModalProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onReplayTutorial?: () => void;
+  onExport: () => void;
   onResetGame: () => void;
   onClose: () => void;
 }
@@ -15,7 +16,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   soundEnabled,
   onToggleSound,
   onReplayTutorial,
-  onResetGame,
+  onExport, onResetGame,
   onClose,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
@@ -110,12 +111,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         )}
 
-        {/* Reset Save */}
+        <button className="w-full rounded-xl bg-[#416b51] text-white min-h-11" onClick={onExport}>
+          ดาวน์โหลดเซฟสวนนี้ (.json)
+        </button>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ecc9be] bg-[#fdf5f2] px-4 py-3">
           <div>
             <div className="font-semibold text-[#8c4028]">เริ่มสวนลูน่าใหม่ทั้งหมด</div>
             <div className="text-xs text-[#804838]">
-              ล้างบันทึกปัจจุบันแล้วกลับไปเริ่มต้นวันที่ 1 ใหม่
+              สำรองสวนนี้ไว้ก่อนเริ่มวันที่ 1 กู้คืนได้จากหน้าปก
             </div>
           </div>
           {!confirmReset ? (
@@ -134,7 +137,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={onResetGame}
                 className="min-h-[44px] rounded-xl bg-[#d65d3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#be4d2d] cursor-pointer"
               >
-                ยืนยันล้างข้อมูล
+                ยืนยันเริ่มใหม่
               </button>
               <button
                 type="button"

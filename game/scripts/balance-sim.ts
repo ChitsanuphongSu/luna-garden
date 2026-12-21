@@ -714,13 +714,7 @@ function simulateRun(seed: number): SimMetrics {
   }
 }
 
-function summarizeDays(values: (number | null)[]): string {
-  const reached = values.filter((v): v is number => v !== null).sort((a, b) => a - b);
-  if (reached.length === 0) return `ยังไม่ถึงภายใน ${MAX_DAYS} วัน (0/${values.length})`;
-  const avg = reached.reduce((s, v) => s + v, 0) / reached.length;
-  const med = reached[Math.floor(reached.length / 2)];
-  return `วัน ${avg.toFixed(1)} (ค่ากลาง ${med}, ถึงเป้า ${reached.length}/${values.length} รอบ)`;
-}
+import { summarizeDays } from './progress';
 
 function printReport() {
   console.log('=== LUNA GARDEN BALANCE SIMULATION (60 days x 20 seeds) ===\n');
@@ -807,7 +801,7 @@ function printReport() {
 
   for (const row of rows) {
     console.log(
-      `${row.label.padEnd(36)} | เป้า: ${row.target.padEnd(10)} | ผล: ${summarizeDays(row.values)}`
+      `${row.label.padEnd(36)} | เป้า: ${row.target.padEnd(10)} | ผล: ${summarizeDays(row.values, row.target.match(/[0-9]+/g)?.map(Number))}`
     );
   }
 
@@ -815,7 +809,7 @@ function printReport() {
   const avgCoins = runs.reduce((s, r) => s + r.finalCoins, 0) / runs.length;
   const avgDisc = runs.reduce((s, r) => s + r.finalDiscovered, 0) / runs.length;
   console.log(
-    `\nEnd of Day ${MAX_DAYS} avg: discovered=${avgDisc.toFixed(1)}/22, orders=${avgOrders.toFixed(1)}, coins=${Math.round(avgCoins)}`
+    `\nEnd of Day ${MAX_DAYS} avg: discovered=${avgDisc.toFixed(1)}/${CROPS.length}, orders=${avgOrders.toFixed(1)}, coins=${Math.round(avgCoins)}`
   );
 }
 

@@ -29,8 +29,8 @@ import {
   WeatherType,
 } from './types';
 
-export const CURRENT_SAVE_VERSION = 2;
-export const SAVE_STORAGE_KEY = 'luna-garden-save-v2';
+export const CURRENT_SAVE_VERSION = 3;
+export const SAVE_STORAGE_KEY = 'luna-garden-save-v3';
 export const LEGACY_SAVE_STORAGE_KEY = 'luna_garden_save_v1';
 
 const VALID_SEASONS: Season[] = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'];
@@ -292,6 +292,9 @@ export function createNewGameState(): GameState {
 
   return {
     saveVersion: CURRENT_SAVE_VERSION,
+    avatar: null,
+    locationId: 'garden',
+    spawnId: 'entrance',
     screen: 'TITLE_MENU',
     day: 1,
     dayOfSeason: 1,
@@ -495,7 +498,7 @@ export function migrateSave(raw: unknown): GameState {
       if (
         typeof decorId === 'string' &&
         validDecorIds.has(decorId) &&
-        ownedDecors.includes(decorId)
+        validSlot(slotId) && !Object.values(decorSlots).includes(decorId) && ownedDecors.includes(decorId)
       ) {
         decorSlots[slotId] = decorId;
       }
@@ -503,7 +506,7 @@ export function migrateSave(raw: unknown): GameState {
   } else if (Array.isArray(raw.placedDecors)) {
     // Migrate v1 placedDecors into decorSlots using each decor's canonical slotIndex
     for (const decorId of raw.placedDecors) {
-      if (typeof decorId === 'string' && validDecorIds.has(decorId)) {
+      if (typeof decorId === 'string' && validDecorIds.has(decorId) && ownedDecors.includes(decorId)) {
         const slotId = getDefaultSlotIdForDecor(decorId);
         decorSlots[slotId] = decorId;
       }
@@ -678,56 +681,22 @@ export function migrateSave(raw: unknown): GameState {
   };
 }
 
-export function loadSavedGame(): GameState | null {
-  try {
-    const rawV2 = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2);
-      if (!isPlainObject(parsed) || !Array.isArray(parsed.plots)) return null;
-      return migrateSave(parsed);
-    }
-
-    // Fallback: migrate legacy v1 save into v2 key automatically
-    const rawV1 = localStorage.getItem(LEGACY_SAVE_STORAGE_KEY);
-    if (rawV1) {
-      const parsedV1 = JSON.parse(rawV1);
-      if (!isPlainObject(parsedV1) || !Array.isArray(parsedV1.plots)) return null;
-      const migrated = migrateSave(parsedV1);
-      saveGame(migrated);
-      return migrated;
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
+function validSlot(id: string) {
+  return DECORATIONS.some(d => id === `slot_${d.slotIndex}`);
 }
 
-export function saveGame(state: GameState): void {
-  try {
-    // Strip transient UI state, but preserve DAY_SUMMARY if player is currently reading it (C-4)
-    const isDaySummary = state.screen === 'DAY_SUMMARY' && state.lastDaySummary !== null;
-    const persistable: GameState = {
-      ...state,
-      saveVersion: CURRENT_SAVE_VERSION,
-      screen: isDaySummary ? 'DAY_SUMMARY' : 'TITLE_MENU',
-      activeModal: 'NONE',
-      hybridDiscoveryBanner: null,
-      lastDaySummary: isDaySummary ? state.lastDaySummary : null,
-    };
-    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(persistable));
-  } catch {
-    // Ignore private-mode or storage quota errors safely
+export function placeDecor(state: GameState, slot: string, id: string | null, replaceId?: string): GameState {
+  if (!validSlot(slot)) return state;
+  const slots = { ...state.decorSlots };
+  if (id === null) {
+    delete slots[slot];
+  } else {
+    if (!state.ownedDecors.includes(id) || !DECORATIONS.some(d => d.id === id)) return state;
+    if (slots[slot] && slots[slot] !== id && slots[slot] !== replaceId) return state;
+    for (const key of Object.keys(slots)) if (slots[key] === id) delete slots[key];
+    slots[slot] = id;
   }
-}
-
-export function clearSavedGame(): void {
-  try {
-    localStorage.removeItem(SAVE_STORAGE_KEY);
-    localStorage.removeItem(LEGACY_SAVE_STORAGE_KEY);
-  } catch {
-    // Ignore
-  }
+  return { ...state, decorSlots: slots, placedDecors: [...new Set(Object.values(slots))] };
 }
 
 export function advanceToNextDay(state: GameState): GameState {

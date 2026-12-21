@@ -1,3 +1,5 @@
+import { SavePanel } from './SavePanel';
+import type { Saves } from '../game/storage';
 import React, { useState } from 'react';
 import { BookOpen, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { GAME_ASSETS } from '../game/assets';
@@ -5,6 +7,8 @@ import { SEASON_INFO } from '../game/data';
 import { GameState } from '../game/types';
 
 interface TitleScreenProps {
+  library: Saves;
+  restore: (state: GameState) => string | null;
   hasSave: boolean;
   savedState: GameState | null;
   soundEnabled: boolean;
@@ -14,7 +18,7 @@ interface TitleScreenProps {
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
-  hasSave,
+  library, restore, hasSave,
   savedState,
   soundEnabled,
   onToggleSound,
@@ -25,7 +29,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden flex flex-col justify-between bg-[#e9e3d3]">
+    <div className="relative h-dvh w-full overflow-y-auto flex flex-col justify-between bg-[#e9e3d3]">
       {/* Full-bleed Storybook Illustration Backdrop */}
       {!imgError ? (
         <img
@@ -112,7 +116,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
           )}
 
-          {/* Primary Actions */}
+          {(library.status === 'ok' || library.status === 'empty') && (
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               type="button"
@@ -152,7 +156,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 </button>
               </div>
             )}
-          </div>
+          </div>)}
+          <SavePanel library={library} restore={restore} />
         </div>
       </main>
 

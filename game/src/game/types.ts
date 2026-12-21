@@ -156,6 +156,9 @@ export interface DaySummaryReport {
 }
 
 export interface GameState {
+  avatar: null;
+  locationId: 'garden';
+  spawnId: 'entrance';
   saveVersion: number;
   screen: GameScreen;
   day: number; // 1..∞

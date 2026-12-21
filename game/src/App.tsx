@@ -1,3 +1,4 @@
+import { downloadSave, serialize } from './game/storage';
 import { ActionDock } from './components/ActionDock';
 import { AlmanacModal } from './components/AlmanacModal';
 import { DaySummaryModal } from './components/DaySummaryModal';
@@ -16,7 +17,7 @@ import { useGameActions } from './game/useGameActions';
 export default function App() {
   const {
     state,
-    savedSnapshot,
+    savedSnapshot, library, replaceGarden, saveError, retry,
     shopInitialTab,
     hoveredPlotIndex,
     setHoveredPlotIndex,
@@ -30,6 +31,8 @@ export default function App() {
   if (state.screen === 'TITLE_MENU') {
     return (
       <TitleScreen
+        library={library}
+        restore={replaceGarden}
         hasSave={Boolean(savedSnapshot)}
         savedState={savedSnapshot}
         soundEnabled={state.soundEnabled}
@@ -80,6 +83,13 @@ export default function App() {
         />
       </div>
 
+      {saveError && (
+        <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
+          ยังไม่ได้บันทึก • {saveError}
+          <button className="underline px-2 min-h-11" onClick={retry}>ลองอีกครั้ง</button>
+          <button className="underline px-2 min-h-11" onClick={() => downloadSave(serialize(state))}>ส่งออก</button>
+        </div>
+      )}
       {/* Translucent Floating Top HUD */}
       <TopHud
         state={state}
@@ -159,6 +169,7 @@ export default function App() {
           soundEnabled={state.soundEnabled}
           onToggleSound={actions.handleToggleSound}
           onReplayTutorial={actions.handleReplayTutorial}
+          onExport={() => downloadSave(serialize(state))}
           onResetGame={actions.handleStartNew}
           onClose={actions.handleCloseModal}
         />

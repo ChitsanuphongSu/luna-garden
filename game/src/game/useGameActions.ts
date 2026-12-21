@@ -14,7 +14,7 @@ import {
 import {
   SellAllOptions,
   advanceToNextDay,
-  clearSavedGame,
+  placeDecor,
   computeSellAllPlan,
   consumeHarvestedCrop,
   createNewGameState,
@@ -29,9 +29,8 @@ import {
   getTimePhaseFromEnergy,
   getTotalHarvestedOfCrop,
   isCropInSeason,
-  loadSavedGame,
-  saveGame,
 } from './engine';
+import { readSaves, saveGame } from './storage';
 import { soundFX } from './sound';
 import {
   FloatingFeedback,
@@ -70,17 +69,10 @@ interface TransitionOutcome {
  * while audio/toast/FX side effects execute deterministically once per action.
  */
 export function useGameActions() {
-  const initialSaveRef = useRef<GameState | null | undefined>(undefined);
-  if (initialSaveRef.current === undefined) {
-    initialSaveRef.current = loadSavedGame();
-  }
-
-  const [savedSnapshot, setSavedSnapshot] = useState<GameState | null>(
-    () => initialSaveRef.current ?? null
-  );
-  const [state, setState] = useState<GameState>(
-    () => initialSaveRef.current ?? createNewGameState()
-  );
+  const [library, setLibrary] = useState(() => readSaves());
+  const [savedSnapshot, setSavedSnapshot] = useState(library.state);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [state, setState] = useState(() => library.state ?? createNewGameState());
   const stateRef = useRef<GameState>(state);
 
   const [shopInitialTab, setShopInitialTab] = useState<ShopTab>('SEEDS');
@@ -93,36 +85,44 @@ export function useGameActions() {
 
   const feedbackIdRef = useRef(1);
   const effectIdRef = useRef(1);
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef(new Set<number>());
+  const schedule = useCallback((action: () => void, delay: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      action();
+    }, delay);
+    timersRef.current.add(id);
+  }, []);
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach(id => window.clearTimeout(id));
+    timersRef.current.clear();
+  }, []);
 
   // Sync sound engine with state
   useEffect(() => {
     soundFX.setEnabled(state.soundEnabled);
   }, [state.soundEnabled]);
 
-  // Auto-save whenever playing or reading day summary
-  useEffect(() => {
-    if (state.screen !== 'TITLE_MENU') {
-      saveGame(state);
-      setSavedSnapshot(state);
-    }
-  }, [state]);
-
-  // Clean up timers on unmount
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-    };
+  const persist = useCallback((next: GameState) => {
+    const error = saveGame(next);
+    setSaveError(error);
+    if (!error) setSavedSnapshot(next);
+    return !error;
   }, []);
+
+  useEffect(() => {
+    if (state.screen !== 'TITLE_MENU') persist(state);
+  }, [state, persist]);
+
+  useEffect(() => clearTimers, [clearTimers]);
 
   const pushFeedback = useCallback(
     (text: string, tone: FloatingFeedback['tone'], plotIndex?: number) => {
       const id = feedbackIdRef.current++;
       setFeedbacks((prev) => [...prev.slice(-14), { id, text, tone, plotIndex }]);
-      const timer = window.setTimeout(() => {
+      schedule(() => {
         setFeedbacks((prev) => prev.filter((f) => f.id !== id));
       }, 1300);
-      timersRef.current.push(timer);
     },
     []
   );
@@ -139,10 +139,9 @@ export function useGameActions() {
         { id, plotIndex, kind, cropId },
       ]);
       const duration = kind === 'harvest' ? 650 : 280;
-      const timer = window.setTimeout(() => {
+      schedule(() => {
         setActionEffects((prev) => prev.filter((fx) => fx.id !== id));
       }, duration);
-      timersRef.current.push(timer);
     },
     []
   );
@@ -233,17 +232,31 @@ export function useGameActions() {
     }));
   }, [applyTransition]);
 
+  const replaceGarden = useCallback((next: GameState) => {
+    const error = saveGame(next, true);
+    if (error) return error;
+    clearTimers();
+    setFeedbacks([]);
+    setActionEffects([]);
+    setMochiWateringBurst([]);
+    setHoveredPlotIndex(null);
+    setSleepConfirmInfo(null);
+    setSaveError(null);
+    setSavedSnapshot(next);
+    setLibrary(readSaves());
+    stateRef.current = next;
+    setState(next);
+    soundFX.playMorningChime();
+    return null;
+  }, [clearTimers]);
+
   const handleStartNew = useCallback(() => {
-    clearSavedGame();
     const fresh = createNewGameState();
     fresh.screen = 'PLAYING';
     fresh.soundEnabled = stateRef.current.soundEnabled;
-    stateRef.current = fresh;
-    setSleepConfirmInfo(null);
-    setSavedSnapshot(fresh);
-    setState(() => fresh);
-    soundFX.playMorningChime();
-  }, []);
+    const error = replaceGarden(fresh);
+    if (error) window.alert('ยังไม่ได้เปลี่ยนสวน • ' + error);
+  }, [replaceGarden]);
 
   const handleOpenModal = useCallback(
     (tab: ModalTab) => {
@@ -288,11 +301,17 @@ export function useGameActions() {
   }, [applyTransition]);
 
   const handleBackToTitle = useCallback(() => {
+    if (!persist(stateRef.current)) return;
+    setLibrary(readSaves());
+    clearTimers();
+    setFeedbacks([]);
+    setActionEffects([]);
+    setMochiWateringBurst([]);
     applyTransition((prev) => ({
       next: { ...prev, screen: 'TITLE_MENU' },
       effects: { sounds: [() => soundFX.playClick()] },
     }));
-  }, [applyTransition]);
+  }, [applyTransition, persist, clearTimers]);
 
   const handleSkipTutorial = useCallback(() => {
     applyTransition((prev) => ({
@@ -393,16 +412,14 @@ export function useGameActions() {
     if (watered.length > 0) {
       setMochiWateringBurst(watered);
       watered.forEach((idx, i) => {
-        const t = window.setTimeout(() => {
+        schedule(() => {
           pushPlotFx(idx, 'water');
           soundFX.playWater();
         }, 450 + i * 320);
-        timersRef.current.push(t);
       });
-      const endTimer = window.setTimeout(() => {
+      schedule(() => {
         setMochiWateringBurst([]);
       }, 2800);
-      timersRef.current.push(endTimer);
     }
   }, [applyTransition, pushPlotFx]);
 
@@ -968,30 +985,18 @@ export function useGameActions() {
   );
 
   // A-6: Assign/remove decoration on a specific scene slot
+  const confirmReplacement = (old: string | undefined, id: string | null) =>
+    !old || !id || old === id || window.confirm('ช่องนี้มีของอยู่แล้ว เก็บชิ้นเดิมเข้าคลังแล้ววางชิ้นใหม่ไหม?');
+
   const handleAssignDecorToSlot = useCallback(
     (slotId: string, decorId: string | null) => {
-      applyTransition((prev) => {
-        const nextSlots = { ...prev.decorSlots };
-        if (decorId === null) {
-          delete nextSlots[slotId];
-        } else {
-          for (const [k, v] of Object.entries(nextSlots)) {
-            if (v === decorId) delete nextSlots[k];
-          }
-          nextSlots[slotId] = decorId;
-        }
-        const nextPlaced = Array.from(new Set(Object.values(nextSlots)));
-        return {
-          next: {
-            ...prev,
-            decorSlots: nextSlots,
-            placedDecors: nextPlaced,
-          },
-          effects: { sounds: [() => soundFX.playClick()] },
-        };
-      });
-    },
-    [applyTransition]
+      const old = stateRef.current.decorSlots[slotId];
+      if (!confirmReplacement(old, decorId)) return;
+      applyTransition(prev => ({
+        next: placeDecor(prev, slotId, decorId, old),
+        effects: { sounds: [() => soundFX.playClick()] },
+      }));
+    }, [applyTransition]
   );
 
   // Shop Handlers
@@ -1142,52 +1147,28 @@ export function useGameActions() {
 
   const handleBuyOrToggleDecor = useCallback(
     (decorId: string) => {
-      applyTransition((prev) => {
-        const def = DECORATIONS.find((d) => d.id === decorId);
-        if (!def) return { next: prev };
-
-        const defaultSlotId = getDefaultSlotIdForDecor(decorId);
-        const owned = prev.ownedDecors.includes(decorId);
-
-        if (!owned) {
-          if (prev.coins < def.price) return { next: prev };
-          const extraEnergy =
-            decorId === 'flower_bed' ? GAME_ECONOMY.flowerBedMaxEnergy : 0;
-          const nextSlots = { ...prev.decorSlots, [defaultSlotId]: decorId };
-          return {
-            next: {
-              ...prev,
-              coins: prev.coins - def.price,
-              maxEnergy: prev.maxEnergy + extraEnergy,
-              energy: prev.energy + extraEnergy,
-              ownedDecors: [...prev.ownedDecors, decorId],
-              decorSlots: nextSlots,
-              placedDecors: Array.from(new Set(Object.values(nextSlots))),
-            },
-            effects: { sounds: [() => soundFX.playCoin()] },
-          };
-        }
-
-        const nextSlots = { ...prev.decorSlots };
-        const existingEntry = Object.entries(nextSlots).find(
-          ([, dId]) => dId === decorId
-        );
-        if (existingEntry) {
-          delete nextSlots[existingEntry[0]];
-        } else {
-          nextSlots[defaultSlotId] = decorId;
-        }
-        return {
-          next: {
-            ...prev,
-            decorSlots: nextSlots,
-            placedDecors: Array.from(new Set(Object.values(nextSlots))),
-          },
-          effects: { sounds: [() => soundFX.playClick()] },
-        };
+      const def = DECORATIONS.find(d => d.id === decorId);
+      if (!def) return;
+      const slot = getDefaultSlotIdForDecor(decorId);
+      const current = stateRef.current;
+      const old = current.decorSlots[slot];
+      const existing = Object.keys(current.decorSlots).find(k => current.decorSlots[k] === decorId);
+      if (!existing && !confirmReplacement(old, decorId)) return;
+      applyTransition(prev => {
+        if (existing) return { next: placeDecor(prev, existing, null), effects: { sounds: [() => soundFX.playClick()] } };
+        const buy = !prev.ownedDecors.includes(decorId);
+        if (buy && prev.coins < def.price) return { next: prev };
+        const extra = decorId === 'flower_bed' ? GAME_ECONOMY.flowerBedMaxEnergy : 0;
+        const purchased = buy ? {
+          ...prev, coins: prev.coins - def.price,
+          maxEnergy: prev.maxEnergy + extra, energy: prev.energy + extra,
+          ownedDecors: [...prev.ownedDecors, decorId],
+        } : prev;
+        const next = placeDecor(purchased, slot, decorId, old);
+        if (next === purchased) return { next: prev };
+        return { next, effects: { sounds: [() => buy ? soundFX.playCoin() : soundFX.playClick()] } };
       });
-    },
-    [applyTransition]
+    }, [applyTransition]
   );
 
   const handleAdoptPet = useCallback(
@@ -1439,7 +1420,8 @@ export function useGameActions() {
 
   return {
     state,
-    savedSnapshot,
+    savedSnapshot: savedSnapshot ?? null,
+    library, replaceGarden, saveError, retry: () => persist(stateRef.current),
     shopInitialTab,
     hoveredPlotIndex,
     setHoveredPlotIndex,
