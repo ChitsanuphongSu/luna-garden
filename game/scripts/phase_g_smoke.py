@@ -72,6 +72,24 @@ with sync_playwright() as pw:
         page.get_by_label("จำลองฝน",exact=True).click()
         page.wait_for_timeout(250)
         assert save()==original
+    # A manual key cancels an uncommitted harvest, then the stick takes over.
+    page.locator('[data-plot="6"] span').click()
+    page.keyboard.down("d")
+    page.wait_for_timeout(340)
+    page.keyboard.up("d")
+    page.wait_for_timeout(500)
+    assert save()==original
+    stick=page.locator('[data-stick]')
+    bounds=stick.bounding_box()
+    x,y=bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x-55,y-20)
+    assert 'translate' in stick.locator('span').last.evaluate('el=>el.style.transform')
+    page.wait_for_timeout(350)
+    page.mouse.up()
+    assert not stick.locator('span').last.evaluate('el=>el.style.transform')
+    assert save()==original
     # The crop hit target must leave the centre of the previous row accessible.
     for button in page.locator('[data-plot]').all():
         assert button.evaluate("""el=>{

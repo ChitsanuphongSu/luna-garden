@@ -113,3 +113,43 @@ it('replaces a pending destination, survives resize and cancels without acting',
   for(let i=0;i<180;i++)assert.equal(walk.frame(1/60,true),null);
   dispose();
 });
+
+it('manual input cancels the trip, stops on release and permits auto-walk again',()=>{
+  const {player,mochi,plots,dispose}=scene();
+  const walk=gardenWalk(player,mochi);
+  walk.go(plots[2]);
+  for(let i=0;i<15;i++)assert.equal(walk.frame(.016,false),null);
+  for(let i=0;i<60;i++)assert.equal(walk.frame(1/60,false,{x:1,z:1},plots),null);
+  const stop=player.base.position.clone();
+  for(let i=0;i<180;i++)assert.equal(walk.frame(1/60,false),null);
+  assert.ok(stop.distanceTo(player.base.position)<.001);
+  walk.go(plots[6]);
+  const arrived=[];
+  for(let i=0;i<150;i++){
+    const target=walk.frame(1/60,false);
+    if(target!==null)arrived.push(target);
+  }
+  assert.deepEqual(arrived,[6]);
+  dispose();
+});
+
+it('analog speed is proportional, diagonals normalized, plants protected',()=>{
+  function travel(x:number,z:number){
+    const {player,mochi,plots,dispose}=scene();
+    const walk=gardenWalk(player,mochi);
+    walk.frame(0,false);
+    const start=player.base.position.clone();
+    for(let i=0;i<10;i++)walk.frame(1/60,false,{x,z},plots);
+    const length=start.distanceTo(player.base.position);
+    dispose();
+    return length;
+  }
+  assert.ok(Math.abs(travel(1,0)-2*travel(.5,0))<.001);
+  assert.ok(Math.abs(travel(1,0)-travel(1,1))<.001);
+  const {player,mochi,plots,dispose}=scene();
+  const walk=gardenWalk(player,mochi);
+  for(let i=0;i<24;i++)walk.frame(1/60,false,{x:0,z:-1},plots);
+  for(let i=0;i<80;i++)walk.frame(1/60,false,{x:1,z:0},plots);
+  assert.ok(player.base.position.x<center(plots[6],false)[0]-.5);
+  dispose();
+});

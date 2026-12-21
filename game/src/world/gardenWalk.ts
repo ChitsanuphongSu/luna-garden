@@ -16,6 +16,7 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
   const home={x:-1.48,z:1.91};
   const pos={...home};
   const path:Point[]=[];
+  let manual=false;
   let goal:number|null=null;
   let atHome=true, waiting=0, step=0, stride=0, petStep=0;
   let blend=0, heading=.38, petHeading=.35;
@@ -43,6 +44,7 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
     add(dest.x,dest.z);
   }
   function go(tile:PlotTile){
+    manual=false;
     goal=tile.index;
     atHome=false;
     waiting=0;
@@ -61,11 +63,28 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       atHome=true;
     }
   }
-  function frame(delta:number,mobile:boolean){
+  function frame(delta:number,mobile:boolean,input?:Point,plots:PlotTile[]=[],reduced=false){
     const dt=Math.min(delta,.06);
+    let moved=0;
+    if(input && (input.x || input.z)){
+      manual=true;
+      atHome=false;
+      waiting=0;
+      goal=null;
+      path.length=0;
+      const speed=dt*2.25/Math.max(1,Math.hypot(input.x,input.z));
+      const oldX=pos.x,oldZ=pos.z;
+      const clear=(x:number,z:number)=>!plots.some(p=>p.zone===1 && p.cropId &&
+        (x-p.col)**2+(z-p.row)**2<.36**2);
+      const x=T.MathUtils.clamp(oldX+input.x*speed,mobile?-1.54:-1.76,mobile?2.76:3.06);
+      const z=T.MathUtils.clamp(oldZ+input.z*speed,-.58,3.04);
+      if(clear(x,oldZ))pos.x=x;
+      if(clear(pos.x,z))pos.z=z;
+      moved=Math.hypot(pos.x-oldX,pos.z-oldZ);
+      heading=turn(heading,Math.atan2(input.x,input.z),dt);
+    }
     if(waiting>0 && (waiting-=dt)<=0)cancel();
     let remaining=dt*3.45;
-    let moved=0;
     while(path.length && remaining>0){
       const next=path[0], d=distance(pos,next);
       if(d<.0001){path.shift();continue;}
@@ -78,17 +97,18 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       remaining-=amount;
       if(d<=amount)path.shift();
     }
-    const walking=path.length>0;
+    const walking=path.length>0 || (manual && moved>0);
     const rest=atHome && !walking;
-    if(!walking)heading=turn(heading,atHome?.38:workingYaw,dt);
+    if(!walking && !manual)heading=turn(heading,atHome?.38:workingYaw,dt);
     const approach=(value:number,target:number,speed:number)=>T.MathUtils.damp(value,target,speed,dt);
     blend=approach(blend,rest?0:1,6);
-    stride=approach(stride,walking?1:0,18);
+    stride=reduced?0:approach(stride,walking?1:0,18);
     step+=moved*6.1;
     const d=mobile?1.26:1.81;
     const ox=(mobile?.6:.643)-d,oz=2.73-d;
     const elevation=(x:number,z:number)=>.26*T.MathUtils.smoothstep(x,-.79,-.39)
-      *(1-T.MathUtils.smoothstep(z,2.42,2.65));
+      *(1-T.MathUtils.smoothstep(z,2.42,2.65))
+      *(1-T.MathUtils.smoothstep(x,2.43,2.7));
     const size=mobile?.855:1.216;
     const scale=size*(1-.264*blend);
     const base=player.base;
@@ -129,8 +149,9 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       pet.x=pos.x+.57*Math.sin(away);
       pet.z=pos.z+.57*Math.cos(away);
     }
+    pet.x=Math.max(pet.x,mobile?-2.18:-2.43);
     petStep+=amount*7.1;
-    const follow=T.MathUtils.smoothstep(gap,.02,.42);
+    const follow=reduced?0:T.MathUtils.smoothstep(gap,.02,.42);
     const look=gap>.26?Math.atan2(pos.x-pet.x,pos.z-pet.z):rest?.35:.53;
     petHeading=turn(petHeading,look,dt);
     mochi.base.rotation.y=petHeading;

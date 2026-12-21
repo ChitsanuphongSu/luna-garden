@@ -1,3 +1,4 @@
+import { Direction, GardenStick } from './GardenStick';
 import { gardenWalk } from './gardenWalk';
 import { gardenActions } from './gardenActions';
 import { RunningWater } from './RunningWater';
@@ -28,7 +29,8 @@ function framing(w:number,h:number){
 }
 
 type Destination={index:number;tool:GameState['activeTool'];seed:string};
-function World({state,actionEffects,night,rain,exit,measure,request,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+function World({state,actionEffects,night,rain,exit,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+  input:Direction;
   request:React.MutableRefObject<Destination|null>;
   night:boolean; rain:boolean; measure:(s:string)=>void;
 }){
@@ -86,6 +88,12 @@ function World({state,actionEffects,night,rain,exit,measure,request,onClickPlot,
   const stats=useRef({frames:0,start:0});
   useFrame(({clock},delta)=>{
     const t=clock.elapsedTime;
+    const steering=!paused && !!(input.x || input.z);
+    if(steering){
+      request.current=null;
+      activeTrip.current=null;
+      chores.reset();
+    }
     const trip=request.current;
     if(trip && (paused || trip.tool!==state.activeTool || (trip.tool==='SEED' && trip.seed!==state.selectedSeedId))){
       request.current=null;
@@ -112,13 +120,15 @@ function World({state,actionEffects,night,rain,exit,measure,request,onClickPlot,
         const flick=Math.pow(Math.max(0,Math.sin(t*1.68+i*.52)),8);
         ear.rotation.z=(i?1:-1)*(.43+.22*Math.sin(10*t+i)*flick+.035*Math.sin(t*3.42));
       });
-      const arrived=walk.frame(delta,mobile);
+    }
+    if(!paused){
+      const arrived=walk.frame(delta,mobile,input,state.plots,reduced);
       if(arrived!==null && request.current?.index===arrived){
         request.current=null;
         activeTrip.current=null;
         onClickPlot(arrived);
       }
-      chores.frame(delta,mobile,ears.current);
+      if(wind && !steering)chores.frame(delta,mobile,ears.current);
     }
     if(drifting.current && !reduced){
       for(let i=0;i<24;i++){
@@ -186,6 +196,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
   const [stats,setStats]=useState('');
   const [size,setSize]=useState([innerWidth,innerHeight]);
+  const input=useMemo(()=>new Direction(),[]);
   const request=useRef<Destination|null>(null);
   const container=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
@@ -201,7 +212,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic dpr={[1,1.25]} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
-      <World request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
+      <World input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night
@@ -223,6 +234,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
       return <button key={p.index} data-plot={p.index} disabled={paused}
         aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh:'ว่าง'}`}
         onClick={()=>{
+          input.stop();
           request.current={index:p.index,tool:state.activeTool,seed:state.selectedSeedId};
         }}
         onPointerEnter={()=>onHoverPlot(p.index)} onPointerLeave={()=>onHoverPlot(null)}
@@ -239,8 +251,9 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         <button onClick={exit} className="font-bold p-2 cursor-pointer" title="กลับสวน 2D">2D</button>
       </div>
     </div>
+    {!paused && <GardenStick input={input}/>}
     <output data-stats={stats} className="pointer-events-none absolute left-2 top-[136px] md:top-[78px] rounded-full bg-[#342717c9] px-3 py-1 text-xs text-white">
-      {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}
+      {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}<span className="hidden lg:inline [@media(any-pointer:coarse)]:hidden"> · WASD เดิน</span>
     </output>
     {state.tutorialStep !== null && !paused && !last && state.activeTool !== 'SEED' && (
       <div className="absolute bottom-[99px] md:bottom-[110px] pointer-events-none inset-x-0 text-center">
