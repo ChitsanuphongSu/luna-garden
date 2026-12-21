@@ -1,3 +1,4 @@
+import { gardenWalk } from './gardenWalk';
 import { gardenActions } from './gardenActions';
 import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
@@ -26,7 +27,9 @@ function framing(w:number,h:number){
   return {mobile,angle:mobile?.68:.52,zoom:Math.min(w/(mobile?7.65:14.8),h/(mobile?12:11.18))};
 }
 
-function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|'exit'|'actionEffects'> & {
+type Destination={index:number;tool:GameState['activeTool'];seed:string};
+function World({state,actionEffects,night,rain,exit,measure,request,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+  request:React.MutableRefObject<Destination|null>;
   night:boolean; rain:boolean; measure:(s:string)=>void;
 }){
   const {camera,size,gl}=useThree();
@@ -52,6 +55,13 @@ function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|
   const player=useMemo(farmer,[]);
   const mochi=useMemo(bunny,[]);
   const chores=useMemo(()=>gardenActions(player,mochi),[player,mochi]);
+  const walk=useMemo(()=>gardenWalk(player,mochi),[player,mochi]);
+  const activeTrip=useRef<Destination|null>(null);
+  const warmed=useRef(false);
+  useLayoutEffect(()=>{
+    if(!reduced)chores.prepare(state.plots);
+    warmed.current=false;
+  },[chores,reduced]);
   const lastEffect=useRef(-1);
   useLayoutEffect(()=>{
     const fresh=actionEffects.filter(e=>e.id>lastEffect.current);
@@ -69,14 +79,31 @@ function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|
     gl.shadowMap.autoUpdate=false;
     gl.shadowMap.needsUpdate=true;
     return ()=>{gl.shadowMap.autoUpdate=true};
-  },[gl,ground,house,greenhouse,crops,rain,mobile]);
+  },[gl,ground,house,greenhouse,rain,mobile]);
   const drifting=useRef<InstancedMesh>(null);
   const petal=useMemo(()=>new Object3D(),[]);
   const ears=useRef<(Mesh|null)[]>([]);
   const stats=useRef({frames:0,start:0});
   useFrame(({clock},delta)=>{
     const t=clock.elapsedTime;
+    const trip=request.current;
+    if(trip && (paused || trip.tool!==state.activeTool || (trip.tool==='SEED' && trip.seed!==state.selectedSeedId))){
+      request.current=null;
+      activeTrip.current=null;
+      walk.cancel();
+    }else if(trip && trip!==activeTrip.current){
+      activeTrip.current=trip;
+      if(reduced){
+        request.current=null;
+        onClickPlot(trip.index);
+      }else{
+        chores.reset();
+        walk.go(state.plots[trip.index]);
+      }
+    }
     if(wind){
+      if(warmed.current)chores.finishWarmup();
+      warmed.current=true;
       wind.value=t;
       player.update(t);
       mochi.update(t);
@@ -85,6 +112,12 @@ function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|
         const flick=Math.pow(Math.max(0,Math.sin(t*1.68+i*.52)),8);
         ear.rotation.z=(i?1:-1)*(.43+.22*Math.sin(10*t+i)*flick+.035*Math.sin(t*3.42));
       });
+      const arrived=walk.frame(delta,mobile);
+      if(arrived!==null && request.current?.index===arrived){
+        request.current=null;
+        activeTrip.current=null;
+        onClickPlot(arrived);
+      }
       chores.frame(delta,mobile,ears.current);
     }
     if(drifting.current && !reduced){
@@ -114,7 +147,7 @@ function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|
   const z=mobile?-2.34:-2.16;
   return <>
     <RunningWater night={night} rain={rain} reduced={reduced}/>
-    <GardenLight night={night} geometry={crops}/>
+    <GardenLight night={night} geometry={ground}/>
     {!reduced && !rain && <instancedMesh ref={drifting} args={[undefined,undefined,24]} frustumCulled={false} layers-mask={2}>
       <sphereGeometry args={[1,7,5]}/><meshStandardMaterial color="#ffafba"/>
     </instancedMesh>}
@@ -137,8 +170,8 @@ function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|
     <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
     <primitive object={crops}/>
     <primitive object={player.base} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
-    <group position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}>
-      <primitive object={mochi.base}/>
+    <group>
+      <primitive object={mochi.base} position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}/>
       {createPortal([-1,1].map((v,i)=><mesh layers-mask={2} key={v} ref={el=>{ears.current[i]=el}} position={[.425*v,.694,.105]} scale={[.257,.686,.28]} rotation-z={v*.43}>
         <sphereGeometry args={[.5,18,14]}/><meshStandardMaterial color="#ffe2bc"/>
         <mesh layers-mask={2} position={[0,-.045,.275]} scale={[.63,.76,.52]}>
@@ -153,6 +186,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
   const [stats,setStats]=useState('');
   const [size,setSize]=useState([innerWidth,innerHeight]);
+  const request=useRef<Destination|null>(null);
   const container=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const observer=new ResizeObserver(([entry])=>setSize([entry.contentRect.width,entry.contentRect.height]));
@@ -167,7 +201,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic dpr={[1,1.25]} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
-      <World actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
+      <World request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night
@@ -188,11 +222,13 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
       const d=(mobile?1.26:1.81)*zoom;
       return <button key={p.index} data-plot={p.index} disabled={paused}
         aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh:'ว่าง'}`}
-        onClick={()=>onClickPlot(p.index)}
+        onClick={()=>{
+          request.current={index:p.index,tool:state.activeTool,seed:state.selectedSeedId};
+        }}
         onPointerEnter={()=>onHoverPlot(p.index)} onPointerLeave={()=>onHoverPlot(null)}
         className="absolute cursor-pointer rounded-xl hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
         style={{left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
-        {p.cropId && <span className="absolute left-1/4 bottom-full w-1/2 h-1/2 rounded-t-full" />}
+        {p.cropId && <span className="absolute left-1/4 bottom-full w-1/2 h-[40%] rounded-t-full" />}
       </button>;
     })}
     <div className="absolute top-[128px] right-2 md:top-[78px] z-[29] flex items-center gap-1 text-sm text-[#523925]">

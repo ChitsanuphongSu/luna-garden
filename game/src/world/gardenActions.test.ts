@@ -3,6 +3,8 @@ import { it } from 'node:test';
 import { InstancedMesh } from 'three';
 import { createNewGameState } from '../game/engine';
 import { farmer, bunny, release } from './models';
+import { gardenWalk } from './gardenWalk';
+import { center } from './models';
 import { gardenActions } from './gardenActions';
 
 function scene(){
@@ -60,5 +62,54 @@ it('ignores automatic watering and interrupts a harvest for a multi-tile hoe',()
   tick(32);
   assert.equal(actions.group.children[1].visible,false);
   assert.equal(dots.count,30);
+  dispose();
+});
+
+
+for(const mobile of [false,true]){
+  it('walks to every visible plot once with Mochi following '+(mobile?'portrait':'landscape'),()=>{
+    const {player,mochi,plots,dispose}=scene();
+    const walk=gardenWalk(player,mochi);
+    walk.frame(0,mobile);
+    const start=player.base.position.clone();
+    const pet=mochi.base.position.clone();
+    for(const plot of plots.filter(p=>p.zone===1)){
+      walk.go(plot);
+      assert.equal(walk.frame(.016,mobile),null);
+      const hits:number[]=[];
+      for(let step=0;step<120;step++){
+        const target=walk.frame(1/60,mobile);
+        if(target!==null)hits.push(target);
+      }
+      assert.deepEqual(hits,[plot.index]);
+      const [x,z]=center(plot,mobile);
+      const distance=Math.hypot(player.base.position.x-x,player.base.position.z-z);
+      assert.ok(distance>.75 && distance<1.78);
+      assert.ok(mochi.base.position.distanceTo(player.base.position)<1.8);
+      assert.ok(mochi.base.position.distanceTo(pet)>.3);
+    }
+    for(let i=0;i<300;i++)assert.equal(walk.frame(1/60,mobile),null);
+    assert.ok(player.base.position.distanceTo(start)<.01);
+    assert.ok(mochi.base.position.distanceTo(pet)<.01);
+    dispose();
+  });
+}
+
+it('replaces a pending destination, survives resize and cancels without acting',()=>{
+  const {player,mochi,plots,dispose}=scene();
+  const walk=gardenWalk(player,mochi);
+  walk.go(plots[2]);
+  for(let i=0;i<20;i++)assert.equal(walk.frame(.016,false),null);
+  walk.go(plots[14]);
+  const hits=[];
+  for(let i=0;i<155;i++){
+    const index=walk.frame(1/60,i>8);
+    if(index!==null)hits.push(index);
+  }
+  assert.deepEqual(hits,[14]);
+  walk.go(plots[0]);
+  walk.frame(.05,true);
+  walk.cancel();
+  for(let i=0;i<180;i++)assert.equal(walk.frame(1/60,true),null);
   dispose();
 });

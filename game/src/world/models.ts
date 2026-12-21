@@ -536,6 +536,7 @@ function eyes(b:Batch,i:number,x:number,y:number,z:number,r:number){
 export function farmer(){
   const b=new Batch(), skin='#ffcfac', hair='#743b2b', cloth='#72925d', straw='#ffca73', bow='#f76657';
   const base=new Batch(), body=new Batch(), gaze=new Batch();
+  const legs:T.Group[]=[];
   const hands=new Batch(), can=new Batch(), hoe=new Batch(), pouch=new Batch();
   base.shade(0,.08,1.94,1.02,.053);
   // Head and hat are constructed together before adding the torso.
@@ -569,11 +570,17 @@ export function farmer(){
     for(let k=0;k<5;k++)b.add('round',k%2?'#87432e':hair,i*(.59+k*.055+.035*Math.cos(k*3)),1.65-.15*k,.021+k*.05,.331-.02*k,.329,.314,-i*(k%2?.81:-.49));
     for(const j of [-1,1])b.add('round',bow,i*.831+j*.105,1.013,.272,.239,.151,.119,-j*.29);
     b.add('round',hair,i*.909,.896,.25,.16,.205,.175,-i*.63);
-    base.add('soft',cloth,i*.222,.44,0,.404,.519,.46);
-    base.add('soft','#8daa69',i*.222,.36,0,.415,.118,.476);
-    base.add('soft','#ffb238',i*.231,.19,.111,.435,.369,.62);
-    base.add('round','#ffb335',i*.231,.208,.302,.432,.29,.389);
-    base.add('soft','#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+    const leg=new Batch();
+    leg.add('soft',cloth,i*.222,.44,0,.404,.519,.46);
+    leg.add('soft','#8daa69',i*.222,.36,0,.415,.118,.476);
+    leg.add('soft','#ffb238',i*.231,.19,.111,.435,.369,.62);
+    leg.add('round','#ffb335',i*.231,.208,.302,.432,.29,.389);
+    leg.add('soft','#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+    const pivot=new T.Group(), foot=leg.build();
+    pivot.position.y=.53;
+    foot.position.y=-.53;
+    pivot.add(foot);
+    legs.push(pivot);
     body.add('round','#fff2c9',i*.471,1,.18,.361,.439,.421,i*.15);
     body.add('soft',cloth,i*.225,1.075,.293,.123,.438,.086);
     body.add('round',gold,i*.225,1.039,.352,.089,.089,.074);
@@ -634,7 +641,10 @@ export function farmer(){
     pair.instanceMatrix.needsUpdate=true;
   }
   followHands();
-  return {...characterRig(base.build(),upper,b.build(),gaze.build(),false),tools,grip,followHands};
+  const rig=characterRig(base.build(),upper,b.build(),gaze.build(),false);
+  rig.base.add(...legs);
+  liveGeometry(rig.base);
+  return {...rig,legs,tools,grip,followHands};
 }
 
 export function bunny(){
@@ -658,7 +668,21 @@ export function bunny(){
   paws.traverse(o=>o.layers.set(1));
   hop.add(paws,rig.torso);
   rig.base.add(hop);
+  liveGeometry(rig.base);
   return {...rig,hop};
+}
+
+// Moving actors and editable plots use their own soft contact shadows. They
+// must not leave a silhouette in the cached background when they move.
+function liveGeometry(group:T.Group){
+  group.traverse(o=>{
+    if(o instanceof T.Mesh){
+      o.layers.set(1);
+      o.castShadow=false;
+      o.material.toneMapped=false;
+    }
+  });
+  return group;
 }
 
 export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
@@ -696,7 +720,7 @@ export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
       for(const angle of [0,pi/2]) b.add('ball','#fff58d',x+.46,y+.515,z,.093,.36,.096,angle,0,0,glow);
     }
   }
-  return b.build();
+  return liveGeometry(b.build());
 }
 export function center(p:PlotTile,mobile:boolean){
   const d=mobile?1.26:1.81;
@@ -733,6 +757,5 @@ export function pickedCrop(id:string){
   const b=new Batch();
   produce(b,id,false,1,false,0,0,true);
   const group=b.build();
-  group.traverse(o=>o.layers.set(1));
-  return group;
+  return liveGeometry(group);
 }

@@ -72,8 +72,15 @@ with sync_playwright() as pw:
         page.get_by_label("จำลองฝน",exact=True).click()
         page.wait_for_timeout(250)
         assert save()==original
+    # The crop hit target must leave the centre of the previous row accessible.
+    for button in page.locator('[data-plot]').all():
+        assert button.evaluate("""el=>{
+          const r=el.getBoundingClientRect()
+          return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-plot]')===el
+        }""")
     # Hit the visible plant extending above its soil tile, not the row behind it.
     page.locator('[data-plot="6"] span').click()
+    assert json.loads(save())["todayStats"]["harvestedCount"]==0
     page.get_by_text("เก็บแล้ว 1",exact=False).wait_for()
     click("2D")
     page.locator("canvas").wait_for(state="detached")

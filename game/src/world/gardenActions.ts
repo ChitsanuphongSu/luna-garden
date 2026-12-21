@@ -16,11 +16,15 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     new T.MeshBasicMaterial({toneMapped:false}),9*32);
   particles.layers.set(1);
   particles.frustumCulled=false;
+  // Prime the coloured particle shader on the first render, below the lawn.
+  particles.setColorAt(0,new T.Color());
+  particles.setMatrixAt(0,new T.Matrix4().makeTranslation(0,-20,0));
   particles.count=0;
   group.add(particles);
   const point=new T.Object3D(), color=new T.Color(), start=new T.Vector3();
   const fruit=new Map<string,T.Group>();
   let picked:T.Group|undefined;
+  let warming=false;
   let elapsed=0;
   let kind:Kind|undefined;
   let targets:PlotTile[]=[];
@@ -36,6 +40,25 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     picked=undefined;
     particles.count=0;
     kind=undefined;
+  }
+  function prepare(plots:PlotTile[]){
+    warming=true;
+    particles.count=1;
+    for(const {cropId,zone} of plots){
+      if(zone!==1 || !cropId || fruit.has(cropId))continue;
+      const model=pickedCrop(cropId);
+      model.position.y=-20;
+      model.children.forEach(m=>m.frustumCulled=false);
+      fruit.set(cropId,model);
+      group.add(model);
+    }
+  }
+  function finishWarmup(){
+    if(!warming)return;
+    warming=false;
+    if(kind)return;
+    particles.count=0;
+    fruit.forEach(model=>{model.visible=false});
   }
   function begin(events:PlotActionEffect[],plots:PlotTile[]){
     const event=events.filter(e=>!e.automatic && plots[e.plotIndex]?.zone===1).at(-1);
@@ -82,9 +105,9 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     player.neck.rotation.x+=.14*ready+.28*lean;
     player.neck.rotation.y+=.19*ready;
     grip.position.x=.08+.045*ready;
-    grip.position.y=.95+(hoe?.12*lift-.10*strike:plant?.095*work:water?.135*work:.145*work-.14*lift);
+    grip.position.y=.95+(hoe?.12*lift-.10*strike:plant?.095*work:water?.215*work:.145*work-.14*lift);
     grip.position.z=.54+.14*ready;
-    grip.rotation.z=hoe?.78*lift-.36*strike:plant?-.63*work+.105*work*Math.sin(30*t):water?-.84*work:.08*work;
+    grip.rotation.z=hoe?.78*lift-.36*strike:plant?-.63*work+.105*work*Math.sin(30*t):water?-.72*work:.08*work;
     player.followHands();
     tools.can.visible=water || t<.035 || t>.945;
     tools.hoe.visible=!tools.can.visible && hoe;
@@ -110,7 +133,7 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     if(picked){
       const u=smooth(t,.09,.54);
       picked.visible=t<.92;
-      const size=(mobile?.48:.69)*(1-smooth(t,.72,.92));
+      const size=(mobile?.39:.53)*(1-smooth(t,.72,.92));
       picked.scale.setScalar(size);
       picked.position.set(T.MathUtils.lerp(tx,start.x,u),
         T.MathUtils.lerp(.07,start.y-.4*size,u)+arc(u)*1.01,T.MathUtils.lerp(tz,start.z,u));
@@ -147,5 +170,5 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     particles.dispose();
     fruit.forEach(release);
   }
-  return {group,begin,frame,dispose};
+  return {group,begin,frame,dispose,reset,prepare,finishWarmup};
 }
