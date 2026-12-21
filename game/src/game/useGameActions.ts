@@ -131,12 +131,13 @@ export function useGameActions() {
     (
       plotIndex: number,
       kind: PlotActionEffect['kind'],
-      cropId?: string
+      cropId?: string,
+      automatic = false
     ) => {
       const id = effectIdRef.current++;
       setActionEffects((prev) => [
         ...prev.slice(-16),
-        { id, plotIndex, kind, cropId },
+        { id, plotIndex, kind, cropId, automatic },
       ]);
       const duration = kind === 'harvest' ? 650 : 280;
       schedule(() => {
@@ -413,7 +414,7 @@ export function useGameActions() {
       setMochiWateringBurst(watered);
       watered.forEach((idx, i) => {
         schedule(() => {
-          pushPlotFx(idx, 'water');
+          pushPlotFx(idx, 'water', undefined, true);
           soundFX.playWater();
         }, 450 + i * 320);
       });

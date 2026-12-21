@@ -536,6 +536,7 @@ function eyes(b:Batch,i:number,x:number,y:number,z:number,r:number){
 export function farmer(){
   const b=new Batch(), skin='#ffcfac', hair='#743b2b', cloth='#72925d', straw='#ffca73', bow='#f76657';
   const base=new Batch(), body=new Batch(), gaze=new Batch();
+  const hands=new Batch(), can=new Batch(), hoe=new Batch(), pouch=new Batch();
   base.shade(0,.08,1.94,1.02,.053);
   // Head and hat are constructed together before adding the torso.
   b.add('round',hair,0,1.94,-.065,1.72,1.57,1.53);
@@ -576,39 +577,88 @@ export function farmer(){
     body.add('round','#fff2c9',i*.471,1,.18,.361,.439,.421,i*.15);
     body.add('soft',cloth,i*.225,1.075,.293,.123,.438,.086);
     body.add('round',gold,i*.225,1.039,.352,.089,.089,.074);
-    body.add('round',skin,i*.372+.06,.946,.488,.256,.255,.283);
-    if(i===-1)body.add('round',skin,-.249,.978,.577,.221,.213,.178);
+    hands.add('round',skin,i*.337+.08,.954,.598,.268,.271,.279);
+    if(i===-1)hands.add('round',skin,-.23,.978,.657,.21,.207,.178);
   }
   body.add('round','#fff2ca',0,1.016,0,.976,.86,.766);
   body.add('round',cloth,0,.789,.02,1.018,.786,.803);
   body.add('soft',cloth,0,.967,.326,.526,.341,.107);
   const teal='#279b8f';
-  body.add('ring',teal,.06,.931,.623,.772,.62,1.55);
-  body.add('tube',teal,.247,.65,.72,.573,.537,.573);
-  body.add('tube','#0d5052',.247,.927,.72,.484,.024,.484);
-  body.add('ring','#82ddbe',.247,.93,.72,.536,.536,1,0,pi/2);
-  body.add('tube',teal,.727,.787,.711,.138,.753,.138,-.977);
-  body.add('pot','#6bc9a7',1.04,1.005,.71,.34,.19,.335,-.977);
-  body.add('crescent',gold,.197,.663,1.014,.129,.129,.12);
-  return characterRig(base.build(),body.build(),b.build(),gaze.build(),false);
+  can.add('ring',teal,.06,.931,.623,.772,.62,1.55);
+  can.add('tube',teal,.247,.65,.72,.573,.537,.573);
+  can.add('tube','#0d5052',.247,.927,.72,.484,.024,.484);
+  can.add('ring','#82ddbe',.247,.93,.72,.536,.536,1,0,pi/2);
+  can.add('tube',teal,.727,.787,.711,.138,.753,.138,-.977);
+  can.add('pot','#6bc9a7',1.04,1.005,.71,.34,.19,.335,-.977);
+  can.add('crescent',gold,.197,.663,1.014,.129,.129,.12);
+  // Tool coordinates share the grip at the centre of the two hands.
+  hoe.add('tube','#a96230',.33,.99,.66,.098,1.87,.098,-1.43);
+  hoe.add('tube','#f6ba56',1.11,1.10,.66,.142,.15,.142,-1.43);
+  hoe.add('soft','#456178',1.19,.947,.66,.15,.39,.39,-.16);
+  hoe.add('soft','#b6dbdf',1.16,.755,.66,.155,.084,.414,-.16);
+  pouch.add('soft','#f3b558',.09,.92,.66,.58,.59,.16,-.1);
+  pouch.add('soft','#fff0c1',.09,.93,.747,.48,.36,.023,-.1);
+  pouch.add('tuft','#69a545',.028,.94,.775,.109,.213,.041,.82);
+  pouch.add('tuft','#86be46',.158,.969,.775,.121,.223,.041,-.76);
+  const grip=new T.Group();
+  grip.position.set(.08,.95,.54);
+  const tools={can:can.build(),hoe:hoe.build(),pouch:pouch.build()};
+  for(const part of [hands.build(),tools.can,tools.hoe,tools.pouch]){
+    part.position.copy(grip.position).negate();
+    grip.add(part);
+  }
+  tools.hoe.visible=tools.pouch.visible=false;
+  const upper=body.build();
+  upper.add(grip);
+  // Connect each cuff to its moving hand in torso space.
+  const forearms=new Batch();
+  for(let i=0;i<2;i++)forearms.add('round',skin,0,0,0,1,1,1);
+  const arms=forearms.build();
+  upper.add(arms);
+  const pair=arms.children[0] as T.InstancedMesh;
+  pair.frustumCulled=false;
+  const arm=new T.Object3D(), up=new T.Vector3(0,1,0);
+  const wrist=new T.Vector3(), cuff=new T.Vector3(), direction=new T.Vector3();
+  function followHands(){
+    for(let j=0;j<2;j++){
+      const side=j?1:-1;
+      wrist.set(side*.337,.004,.058).applyQuaternion(grip.quaternion).add(grip.position);
+      cuff.set(side*.471,.977,.258);
+      direction.subVectors(wrist,cuff);
+      arm.position.lerpVectors(cuff,wrist,.5);
+      arm.scale.set(.209,direction.length()+.138,.208);
+      arm.quaternion.setFromUnitVectors(up,direction.normalize());
+      arm.updateMatrix();
+      pair.setMatrixAt(j,arm.matrix);
+    }
+    pair.instanceMatrix.needsUpdate=true;
+  }
+  followHands();
+  return {...characterRig(base.build(),upper,b.build(),gaze.build(),false),tools,grip,followHands};
 }
 
 export function bunny(){
   const b=new Batch(), fur='#fff1cf';
   const base=new Batch(), body=new Batch(), gaze=new Batch();
+  const feet=new Batch();
   base.shade(0,.05,1.28,.81,.061);
   body.add('round',fur,0,.34,0,.61,.68,.58);
   body.add('round','#fffcdf',0,.32,.17,.415,.49,.32);
   b.add('face',fur,0,.789,.08,.89,.785,.776);
   for(const i of [-1,1]){
-    base.add('round',fur,i*.17,.105,.2,.225,.191,.273);
+    feet.add('round',fur,i*.17,.105,.2,.225,.191,.273);
     body.add('round',fur,i*.237,.336,.222,.178,.263,.179,-i*.42);
     eyes(gaze,i,.164,.884,.421,.098);
 
   }
   b.add('smile','#6d2534',0,.781,.47,.109,.096,.03);
   b.add('round','#ff9781',0,.766,.488,.052,.03,.019);
-  return characterRig(base.build(),body.build(),b.build(),gaze.build(),true);
+  const rig=characterRig(base.build(),body.build(),b.build(),gaze.build(),true);
+  const hop=new T.Group(), paws=feet.build();
+  paws.traverse(o=>o.layers.set(1));
+  hop.add(paws,rig.torso);
+  rig.base.add(hop);
+  return {...rig,hop};
 }
 
 export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
@@ -641,27 +691,7 @@ export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
     b.shade(x,z,1.42,1.11,.338);
     const c=CROP_MAP[p.cropId];
     const progress=p.growthDays/getEffectiveGrowDays(p,c);
-    const size=(mobile?.83:1.13)*(.42+progress*.58);
-    let y=.31;
-    if(progress>0){
-      const carrot=c.id==='carrot',berry=c.id==='strawberry';
-      const col=p.quality==='golden'?gold:carrot?'#ff730e':berry?'#f8324f':c.id==='radish'?'#fff5df':c.palette.primary;
-      const h=(carrot?.61:.596)*size;
-      if(carrot || c.id==='radish') b.add('ball','#935632',x,.307,z,.844*size,.06,.845*size);
-      b.add(carrot?'carrot':berry?'ball':'round',col,x,.31+h*.46,z,(carrot?.688:.83)*size,h*1.23,(carrot?.66:.77)*size);
-      if(berry) for(let k=0;k<5;k++)b.add('ball','#ffe379',x+Math.sin(k*1.21)*size*.22,.34+h*(k%2?.3:.65),z+.31*size,.058,.069,.08);
-      y+=h*.83;
-    }
-    b.wind='leaf';
-    const count=progress>0?5:2;
-    for(let j=0;j<count;j++){
-      const angle=(j-(count-1)/2)/(count-1);
-      const length=(c.id==='strawberry'?.47:.84)*size*(1-.36*Math.abs(angle));
-      b.add('blade',['#65992b','#90ba36','#82b336','#558829','#78aa33'][j],
-        x,y-.068*size,z+.045*Math.cos(j*3),length*.54,length,length,
-        -angle*1.92,-.35+.24*Math.cos(j*2),angle*.45);
-    }
-    b.wind=undefined;
+    const y=produce(b,c.id,p.quality==='golden',progress,mobile,x,z);
     if(progress>=1){
       for(const angle of [0,pi/2]) b.add('ball','#fff58d',x+.46,y+.515,z,.093,.36,.096,angle,0,0,glow);
     }
@@ -671,4 +701,38 @@ export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
 export function center(p:PlotTile,mobile:boolean){
   const d=mobile?1.26:1.81;
   return [(p.col-1)*d+(mobile?.6:.643), (p.row-1)*d+2.73];
+}
+
+// A picked crop uses the same silhouette and palette as its planted counterpart.
+function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean,x:number,z:number,picked=false){
+  const c=CROP_MAP[id];
+  const size=(mobile?.83:1.13)*(.42+progress*.58);
+  let y=.31;
+  if(progress>0){
+    const carrot=c.id==='carrot',berry=c.id==='strawberry';
+    const col=golden?gold:carrot?'#ff730e':berry?'#f8324f':c.id==='radish'?'#fff5df':c.palette.primary;
+    const h=(carrot?.61:.596)*size;
+    if(!picked && (carrot || c.id==='radish')) b.add('ball','#935632',x,.307,z,.844*size,.06,.845*size);
+    b.add(carrot?'carrot':berry?'ball':'round',col,x,.31+h*.46,z,(carrot?.688:.83)*size,h*1.23,(carrot?.66:.77)*size);
+    if(berry) for(let k=0;k<5;k++)b.add('ball','#ffe379',x+Math.sin(k*1.21)*size*.22,.34+h*(k%2?.3:.65),z+.31*size,.058,.069,.08);
+    y+=h*.83;
+  }
+  b.wind='leaf';
+  const count=progress>0?5:2;
+  for(let j=0;j<count;j++){
+    const angle=(j-(count-1)/2)/(count-1);
+    const length=(c.id==='strawberry'?.47:.84)*size*(1-.36*Math.abs(angle));
+    b.add('blade',['#65992b','#90ba36','#82b336','#558829','#78aa33'][j],
+      x,y-.068*size,z+.045*Math.cos(j*3),length*.54,length,length,
+      -angle*1.92,-.35+.24*Math.cos(j*2),angle*.45);
+  }
+  b.wind=undefined;
+  return y;
+}
+export function pickedCrop(id:string){
+  const b=new Batch();
+  produce(b,id,false,1,false,0,0,true);
+  const group=b.build();
+  group.traverse(o=>o.layers.set(1));
+  return group;
 }

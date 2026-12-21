@@ -96,7 +96,7 @@ export default function App() {
       <div className="absolute inset-0">
         {world ? <SceneBoundary exit={exit}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
-            <Garden3D state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
+            <Garden3D actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
               onHoverPlot={setHoveredPlotIndex} exit={exit}
               paused={state.activeModal !== 'NONE' || !!sleepConfirmInfo || state.screen !== 'PLAYING'}/>
           </Suspense>

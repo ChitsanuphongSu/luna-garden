@@ -1,3 +1,4 @@
+import { gardenActions } from './gardenActions';
 import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
@@ -6,12 +7,13 @@ import { CloudRain, Moon, Sun } from 'lucide-react';
 import { InstancedMesh, Object3D, type Mesh } from 'three';
 import { PCFShadowMap } from 'three';
 import { WeatherParticles } from '../components/scene/WeatherParticles';
-import type { GameState, FloatingFeedback } from '../game/types';
+import type { GameState, PlotActionEffect, FloatingFeedback } from '../game/types';
 import { CROP_MAP } from '../game/data';
 import { beds, building, bunny, center, farmer, landscape, release } from './models';
 
 interface Props {
   state:GameState;
+  actionEffects:PlotActionEffect[];
   feedbacks:FloatingFeedback[];
   onClickPlot:(index:number)=>void;
   onHoverPlot:(index:number|null)=>void;
@@ -24,7 +26,7 @@ function framing(w:number,h:number){
   return {mobile,angle:mobile?.68:.52,zoom:Math.min(w/(mobile?7.65:14.8),h/(mobile?12:11.18))};
 }
 
-function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
+function World({state,actionEffects,night,rain,exit,measure}:Pick<Props,'state'|'exit'|'actionEffects'> & {
   night:boolean; rain:boolean; measure:(s:string)=>void;
 }){
   const {camera,size,gl}=useThree();
@@ -49,6 +51,15 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   const crops=useMemo(()=>beds(state.plots.filter(p=>p.zone===1),mobile,wind),[state.plots,mobile,wind]);
   const player=useMemo(farmer,[]);
   const mochi=useMemo(bunny,[]);
+  const chores=useMemo(()=>gardenActions(player,mochi),[player,mochi]);
+  const lastEffect=useRef(-1);
+  useLayoutEffect(()=>{
+    const fresh=actionEffects.filter(e=>e.id>lastEffect.current);
+    if(!fresh.length)return;
+    lastEffect.current=fresh[fresh.length-1].id;
+    if(!reduced)chores.begin(fresh,state.plots);
+  },[actionEffects,state.plots,reduced,chores]);
+  useEffect(()=>()=>chores.dispose(),[chores]);
   useEffect(()=>()=>release(ground),[ground]);
   useEffect(()=>()=>{release(house);release(greenhouse)},[house,greenhouse]);
   useEffect(()=>()=>release(crops),[crops]);
@@ -63,7 +74,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   const petal=useMemo(()=>new Object3D(),[]);
   const ears=useRef<(Mesh|null)[]>([]);
   const stats=useRef({frames:0,start:0});
-  useFrame(({clock})=>{
+  useFrame(({clock},delta)=>{
     const t=clock.elapsedTime;
     if(wind){
       wind.value=t;
@@ -74,6 +85,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
         const flick=Math.pow(Math.max(0,Math.sin(t*1.68+i*.52)),8);
         ear.rotation.z=(i?1:-1)*(.43+.22*Math.sin(10*t+i)*flick+.035*Math.sin(t*3.42));
       });
+      chores.frame(delta,mobile,ears.current);
     }
     if(drifting.current && !reduced){
       for(let i=0;i<24;i++){
@@ -119,6 +131,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
       <pointLight position={[x,1.46,z+2.92]} args={['#ffae4e',7,5]}/>
       <pointLight position={[.55,3.6,2.8]} args={['#c5caff',17,7]}/>
     </>}
+    <primitive object={chores.group}/>
     <primitive object={ground}/>
     <primitive object={house} position={[-x,0,z]} rotation-y={.27} scale={scale}/>
     <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
@@ -136,7 +149,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   </>;
 }
 
-export default function Garden3D({state,feedbacks,onClickPlot,onHoverPlot,exit,paused}:Props){
+export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,paused}:Props){
   const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
   const [stats,setStats]=useState('');
   const [size,setSize]=useState([innerWidth,innerHeight]);
@@ -154,7 +167,7 @@ export default function Garden3D({state,feedbacks,onClickPlot,onHoverPlot,exit,p
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic dpr={[1,1.25]} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
-      <World state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
+      <World actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night

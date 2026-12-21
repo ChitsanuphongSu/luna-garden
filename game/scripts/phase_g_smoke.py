@@ -1,6 +1,8 @@
-"""Run from game/ after npm run build with Chrome and Python Playwright."""
+"""Run from game/ after npm run build with Chrome, Playwright and Pillow."""
 from pathlib import Path
 import json
+from io import BytesIO
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 out = Path('../docs/Phase Reports')
@@ -45,13 +47,14 @@ with sync_playwright() as pw:
             'cherry': (1170,150,94,90), 'flowers': (998,548,82,83),
             'carrot leaves': (744,510,53,32),
         }
-        def frame(rect):
-            x,y,w,h=rect
-            return page.screenshot(clip=dict(x=x,y=y,width=w,height=h))
-        before={name:frame(rect) for name,rect in clips.items()}
-        page.wait_for_timeout(360)
-        for name,rect in clips.items():
-            assert (frame(rect)!=before[name]) == moving, (name,moving)
+        # Capture all regions in the same frame. Compare decoded pixels, not PNG encoding.
+        before=Image.open(BytesIO(page.screenshot()))
+        page.wait_for_timeout(540)
+        after=Image.open(BytesIO(page.screenshot()))
+        diff=ImageChops.difference(before,after)
+        for name,(x,y,w,h) in clips.items():
+            area=diff.crop((x,y,x+w,y+h))
+            assert bool(area.getbbox()) == moving, (name,moving,area.getbbox(),area.getextrema())
         print('Motion',moving,'OK',list(clips))
     key="luna-garden-save-v3"
     def save():
@@ -86,7 +89,8 @@ with sync_playwright() as pw:
     page.goto(url+"?world=3d")
     click("เข้าสวนต่อจากเดิม")
     page.get_by_label("จำลองเช้า",exact=True).click()
-    page.wait_for_timeout(2500)
+    page.wait_for_function("document.querySelector('[data-stats]')?.dataset.stats.includes('FPS')")
+    page.wait_for_timeout(1800)
     check_motion(False)
     page.add_init_script("""const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){

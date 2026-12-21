@@ -87,10 +87,11 @@ export function characterRig(base:T.Group,body:T.Group,head:T.Group,eyes:T.Group
     const close=1-T.MathUtils.smoothstep(Math.abs(blink-.14),.024,.125);
     lids.scale.y=1-.935*close;
     torso.scale.y=1+breath*(bunny?.042:.018);
+    torso.rotation.x=torso.rotation.y=0;
     torso.rotation.z=(bunny?.021:.014)*Math.sin(t*1.28);
     neck.rotation.set(.024*breath-.046*glance,
       (bunny?.17:-.115)*glance+.024*Math.sin(t*1.1),
       (bunny?-.116:.052)*glance+.014*breath);
   }
-  return {base,head,update};
+  return {base,head,torso,neck,lids,update};
 }
