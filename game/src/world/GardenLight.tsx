@@ -44,8 +44,8 @@ void main(){
 }
 `;
 
-// The Phase G camera is fixed. Cache static colour and depth while the ears and
-// windblown petals animate. Restore depth for correct occlusion by the canopy.
+// The Phase G camera is fixed. Cache static colour and depth while the characters,
+// vegetation and stream animate. Restore depth for correct occlusion by the canopy.
 export function GardenLight({night,geometry}:{night:boolean;geometry:T.Group}){
   const dirty=useRef(true);
   useLayoutEffect(()=>{dirty.current=true},[night,geometry]);

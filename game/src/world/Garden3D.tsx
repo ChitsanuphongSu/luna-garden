@@ -1,6 +1,6 @@
 import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudRain, Moon, Sun } from 'lucide-react';
 import { InstancedMesh, Object3D, type Mesh } from 'three';
@@ -41,18 +41,19 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
     gl.domElement.addEventListener('webglcontextlost',exit);
     return ()=>gl.domElement.removeEventListener('webglcontextlost',exit);
   },[gl,exit]);
-  const ground=useMemo(()=>landscape(mobile,night),[mobile,night]);
-  const house=useMemo(()=>building(true,night),[night]);
-  const greenhouse=useMemo(()=>building(false,night),[night]);
-  const crops=useMemo(()=>beds(state.plots.filter(p=>p.zone===1),mobile),[state.plots,mobile]);
+  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
+  const wind=useMemo(()=>reduced?undefined:{value:0},[reduced]);
+  const ground=useMemo(()=>landscape(mobile,night,wind),[mobile,night,wind]);
+  const house=useMemo(()=>building(true,night,wind),[night,wind]);
+  const greenhouse=useMemo(()=>building(false,night,wind),[night,wind]);
+  const crops=useMemo(()=>beds(state.plots.filter(p=>p.zone===1),mobile,wind),[state.plots,mobile,wind]);
   const player=useMemo(farmer,[]);
   const mochi=useMemo(bunny,[]);
   useEffect(()=>()=>release(ground),[ground]);
   useEffect(()=>()=>{release(house);release(greenhouse)},[house,greenhouse]);
   useEffect(()=>()=>release(crops),[crops]);
-  useEffect(()=>()=>{release(player);release(mochi)},[player,mochi]);
-  // Water, petals and ears render on layer 1. Reuse the static garden
-  // shadow until the geometry or lighting changes instead of drawing it every frame.
+  useEffect(()=>()=>{release(player.base);release(mochi.base)},[player,mochi]);
+  // Both layers cast into the cached shadow map. Only layer 1 redraws each frame.
   useLayoutEffect(()=>{
     gl.shadowMap.autoUpdate=false;
     gl.shadowMap.needsUpdate=true;
@@ -61,11 +62,19 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   const drifting=useRef<InstancedMesh>(null);
   const petal=useMemo(()=>new Object3D(),[]);
   const ears=useRef<(Mesh|null)[]>([]);
-  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   const stats=useRef({frames:0,start:0});
   useFrame(({clock})=>{
     const t=clock.elapsedTime;
-    if(!reduced) ears.current.forEach((e,i)=>{if(e)e.rotation.z=(i?1:-1)*(.43+.19*Math.sin(5*t)*Math.pow(Math.max(0,Math.cos(2*t)),3))});
+    if(wind){
+      wind.value=t;
+      player.update(t);
+      mochi.update(t);
+      ears.current.forEach((ear,i)=>{
+        if(!ear)return;
+        const flick=Math.pow(Math.max(0,Math.sin(t*1.68+i*.52)),8);
+        ear.rotation.z=(i?1:-1)*(.43+.22*Math.sin(10*t+i)*flick+.035*Math.sin(t*3.42));
+      });
+    }
     if(drifting.current && !reduced){
       for(let i=0;i<24;i++){
         const phase=t*(.09+.015*(i%5))+i*1.618;
@@ -100,7 +109,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
     <hemisphereLight args={[night?'#a49aff':'#fff7ed',night?'#ac85d2':'#ffd7bc',night?1.34:rain?1.62:1.68]}/>
     <directionalLight position={[-5,8,5]} intensity={night?1.14:rain?.9:1.86}
       color={night?'#b2a1ff':rain?'#c4deff':'#ffefd7'} castShadow
-      shadow-radius={mobile?3.7:6.4} shadow-mapSize={mobile?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
+      shadow-camera-layers-mask={3} shadow-radius={mobile?3.7:6.4} shadow-mapSize={mobile?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
       shadow-camera-top={10} shadow-camera-bottom={-10} shadow-intensity={.8} shadow-normalBias={.022} shadow-bias={-.00012}/>
     <directionalLight position={[4,4,-6]} intensity={night?1.31:1.04} color={night?'#aaa3ff':'#ffdc9e'}/>
     {night && <>
@@ -114,15 +123,15 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
     <primitive object={house} position={[-x,0,z]} rotation-y={.27} scale={scale}/>
     <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
     <primitive object={crops}/>
-    <primitive object={player} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
+    <primitive object={player.base} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
     <group position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}>
-      <primitive object={mochi}/>
-      {[-1,1].map((v,i)=><mesh layers-mask={2} key={v} ref={el=>{ears.current[i]=el}} position={[.425*v,.694,.105]} scale={[.257,.686,.28]} rotation-z={v*.43}>
+      <primitive object={mochi.base}/>
+      {createPortal([-1,1].map((v,i)=><mesh layers-mask={2} key={v} ref={el=>{ears.current[i]=el}} position={[.425*v,.694,.105]} scale={[.257,.686,.28]} rotation-z={v*.43}>
         <sphereGeometry args={[.5,18,14]}/><meshStandardMaterial color="#ffe2bc"/>
         <mesh layers-mask={2} position={[0,-.045,.275]} scale={[.63,.76,.52]}>
           <sphereGeometry args={[.5,16,12]}/><meshStandardMaterial color="#ffb6a2"/>
         </mesh>
-      </mesh>)}
+      </mesh>),mochi.head)}
     </group>
   </>;
 }

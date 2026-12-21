@@ -13,6 +13,7 @@ Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", headless=True)
     page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.emulate_media(reduced_motion="no-preference")
     page.set_default_timeout(5000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -35,15 +36,23 @@ with sync_playwright() as pw:
       const gl=document.querySelector('canvas').getContext('webgl2')
       return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
     }"""))
-    # Sample only water, away from ears, falling petals, HUD and feedback.
-    def check_water(moving):
-        clips = [dict(x=858, y=130, width=55, height=46),
-                 dict(x=802, y=222, width=48, height=25)]
-        before = [page.screenshot(clip=rect) for rect in clips]
+    # Check independent regions. The carrot remains planted after harvesting
+    # the radish, and neither character sample includes the moving ears.
+    def check_motion(moving):
+        clips = {
+            'waterfall': (858,130,55,46), 'river': (802,222,48,25),
+            'farmer': (385,475,87,51), 'mochi': (295,637,47,30),
+            'cherry': (1170,150,94,90), 'flowers': (998,548,82,83),
+            'carrot leaves': (744,510,53,32),
+        }
+        def frame(rect):
+            x,y,w,h=rect
+            return page.screenshot(clip=dict(x=x,y=y,width=w,height=h))
+        before={name:frame(rect) for name,rect in clips.items()}
         page.wait_for_timeout(360)
-        for rect, frame in zip(clips, before):
-            assert (page.screenshot(clip=rect) != frame) == moving, (rect, moving)
-        print("Cascade and stream motion", moving, "OK")
+        for name,rect in clips.items():
+            assert (frame(rect)!=before[name]) == moving, (name,moving)
+        print('Motion',moving,'OK',list(clips))
     key="luna-garden-save-v3"
     def save():
         return page.evaluate("k=>localStorage.getItem(k)",key)
@@ -55,7 +64,7 @@ with sync_playwright() as pw:
             page.wait_for_timeout(4500)
             capture("G-"+name+"-"+light)
             if name=="desktop" and light=="day":
-                check_water(True)
+                check_motion(True)
             print(name,light,page.locator("[data-stats]").get_attribute("data-stats"))
         page.get_by_label("จำลองฝน",exact=True).click()
         page.wait_for_timeout(250)
@@ -78,7 +87,7 @@ with sync_playwright() as pw:
     click("เข้าสวนต่อจากเดิม")
     page.get_by_label("จำลองเช้า",exact=True).click()
     page.wait_for_timeout(2500)
-    check_water(False)
+    check_motion(False)
     page.add_init_script("""const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){
         if(type.includes("webgl"))return null;

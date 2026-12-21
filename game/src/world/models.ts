@@ -1,3 +1,4 @@
+import { characterRig, windMaterial, type Breeze, type WindKind } from './gardenMotion';
 import { cherryCluster, blade, mound, shingle } from './gardenForms';
 import { finish } from './gardenSurfaces';
 import { organic, blossom, face, hatBrim } from './softForms';
@@ -91,21 +92,20 @@ const pi=Math.PI;
 
 // Group repeated shapes by geometry and material, keeping individual instance colours.
 class Batch {
+  wind?:WindKind;
+  private materials=new Map<string,T.Material>();
+  constructor(private time?:Breeze){}
   parts=new Map<string,{shape:Form,material:T.Material,items:[T.Matrix4,string][]}>();
   add(shape:Form,color:string,x:number,y:number,z:number,w:number,h:number,d:number,rz=0,rx=0,ry=0,material:T.Material=surface[shape]??matte){
+    if(this.wind && this.time){
+      const id=this.wind+material.id;
+      if(!this.materials.has(id))this.materials.set(id,windMaterial(material,this.wind,this.time));
+      material=this.materials.get(id)!;
+    }
     const key=shape+material.id;
     if(!this.parts.has(key)) this.parts.set(key,{shape,material,items:[]});
     const rotation=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'));
     this.parts.get(key)!.items.push([new T.Matrix4().compose(new T.Vector3(x,y,z),rotation,new T.Vector3(w,h,d)),color]);
-  }
-  // Tilt the entire face as one assembly so the expression reads from above.
-  tiltHead(first:number,pivotY:number,pitch:number){
-    const t=new T.Matrix4().makeTranslation(0,pivotY,0)
-      .multiply(new T.Matrix4().makeRotationX(pitch))
-      .multiply(new T.Matrix4().makeTranslation(0,-pivotY,0));
-    for(const part of this.parts.values()) for(const [matrix] of part.items){
-      if(matrix.elements[13]>=first)matrix.premultiply(t);
-    }
   }
   shade(x:number,z:number,w:number,d:number,y=.013){
     this.add('plane','#44243a',x,y,z,w,d,1,0,-pi/2,0,shadow);
@@ -115,17 +115,29 @@ class Batch {
   }
   build(){
     const group=new T.Group();
+    const moving=new Set(this.materials.values());
     for(const {shape,material,items} of this.parts.values()){
       const mesh=new T.InstancedMesh(forms[shape],material,items.length);
       items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
       mesh.castShadow=mesh.receiveShadow=!material.transparent && material!==glow;
+      if(moving.has(material)){
+        mesh.layers.set(1);
+        mesh.userData.ownedMaterial=true;
+      }
       group.add(mesh);
     }
     return group;
   }
 }
 export function release(group:T.Group){
-  group.children.forEach(m=>{if(m instanceof T.InstancedMesh)m.dispose()});
+  const owned=new Set<T.Material>();
+  group.traverse(m=>{
+    if(m instanceof T.InstancedMesh){
+      if(m.userData.ownedMaterial)owned.add(m.material);
+      m.dispose();
+    }
+  });
+  owned.forEach(material=>material.dispose());
 }
 function bloom(b:Batch,x:number,y:number,z:number,c:string,r:number){
   const spin=Math.sin(13*x+7*z)*1.4;
@@ -145,8 +157,8 @@ function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
   for(const i of [-1,1])b.add('block',bronze,x+i*.099,y,z+.124,.023,.355,.036);
   if(night)b.light(x,y+.04,z+.199,1.56);
 }
-export function building(house:boolean,night:boolean){
-  const b=new Batch();
+export function building(house:boolean,night:boolean,time?:Breeze){
+  const b=new Batch(time);
   const light=night?'#ffc153':'#649793';
   b.add('soft','#b68d73',0,.13,0,4.05,.29,3.1);
   b.shade(0,0,7.7,6.1,.075);
@@ -183,7 +195,9 @@ export function building(house:boolean,night:boolean){
       for(let k=0;k<8;k++){
         const px=x+(k-3.5)*.116;
         b.add('ball',k%2?'#57833e':'#71993f',px,.95,1.86,.25,.3,.29);
+        b.wind='planter';
         bloom(b,px,1.06+.07*Math.sin(k*3.6),1.97,k%2?'#fff6ce':'#ff8986',.066);
+        b.wind=undefined;
       }
       if(night)b.light(x,1.48,1.83,2.15);
     }
@@ -259,7 +273,9 @@ export function building(house:boolean,night:boolean){
       for(let j=0;j<6;j++){
         const px=i*(.82+j*.204);
         b.add('ball','#6aa342',px,.79,1.86,.37,.47,.42);
+        b.wind='planter';
         bloom(b,px,.94+.12*Math.cos(j*4),2.029,j%2?'#ff6e63':'#ffcc49',.102);
+        b.wind=undefined;
       }
       if(night)b.light(i*1.3,1.38,1.871,2.78);
     }
@@ -288,8 +304,8 @@ export function building(house:boolean,night:boolean){
   return b.build();
 }
 
-export function landscape(mobile:boolean,night:boolean){
-  const b=new Batch();
+export function landscape(mobile:boolean,night:boolean,time?:Breeze){
+  const b=new Batch(time);
   // Start at the G.4 bank layout, independent of the old random water glints.
   let seed=1853286637;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
@@ -329,6 +345,7 @@ export function landscape(mobile:boolean,night:boolean){
       b.add('tube','#84472e',x+.71*s*Math.cos(a),1.96*s,z-.71*s*Math.sin(a),.184*s,1.88*s,.158*s,-.95,0,a);
     }
     for(const i of [-1,1]) b.add('tube','#884b35',x+i*.47*s,1.97*s,z,.245*s,1.64*s,.255*s,-i*.66);
+    b.wind='tree';
     for(let k=0;k<15;k++){
       const a=k*2.4+.17*Math.sin(x+z), radius=(k<10?1.19:.62)+.18*Math.sin(k*7.73+x);
       const px=x+Math.cos(a)*radius*s, py=(k<10?2.56:3.38)*s+rand()*.49, pz=z+Math.sin(a)*radius*s;
@@ -368,9 +385,11 @@ export function landscape(mobile:boolean,night:boolean){
         }
       }
     }
+    b.wind=undefined;
     shrub(x,z+.175,.77);
   }
   function flowers(x:number,z:number,s:number,count:number,c:string){
+    b.wind='flower';
     for(let j=0;j<count;j++){
       const pz=z+(rand()-.5)*s,h=.28+rand()*.36;
       let px=x+(rand()-.5)*s;
@@ -384,6 +403,7 @@ export function landscape(mobile:boolean,night:boolean){
         for(const v of [-1,1]) b.add('tuft','#ff7485',px+.071*v,h+.066,pz,.122,.217,.2,-v*.24);
       }else bloom(b,px,h,pz,c||pick(petals),.078+rand()*.056);
     }
+    b.wind=undefined;
     b.shade(x,z,s*1.47,s*1.2);
   }
   // Curved stream banks with an arched plank bridge.
@@ -515,12 +535,13 @@ function eyes(b:Batch,i:number,x:number,y:number,z:number,r:number){
 }
 export function farmer(){
   const b=new Batch(), skin='#ffcfac', hair='#743b2b', cloth='#72925d', straw='#ffca73', bow='#f76657';
-  b.shade(0,.08,1.94,1.02,.053);
+  const base=new Batch(), body=new Batch(), gaze=new Batch();
+  base.shade(0,.08,1.94,1.02,.053);
   // Head and hat are constructed together before adding the torso.
   b.add('round',hair,0,1.94,-.065,1.72,1.57,1.53);
   b.add('face',skin,0,1.803,.163,1.57,1.36,1.38);
   for(const i of [-1,1]){
-    eyes(b,i,.307,1.804,.795,.219);
+    eyes(gaze,i,.307,1.804,.795,.219);
     b.add('round','#51252a',i*.313,2.001,.752,.143,.024,.036,-i*.17);
 
     for(let j=-1;j<=1;j++)b.add('round','#ff5a46',i*(.471+j*.043),1.623,.696-j*.03,.011,.049,.011,-.32);
@@ -528,7 +549,7 @@ export function farmer(){
     b.add('round',hair,i*.355,2.224,.511,.966,.431,.491,-i*.51);
     b.add('round','#82402a',i*.161,2.234,.617,.562,.314,.393,-i*.58);
     b.add('round','#985532',i*.296,2.273,.76,.26,.04,.073,-i*.61);
-    b.add('round','#40202a',i*.413,1.884,.814,.084,.022,.033,i*.68);
+    gaze.add('round','#40202a',i*.413,1.884,.814,.084,.022,.033,i*.68);
     b.add('round',hair,i*.696,2.001,.308,.262,.642,.325,i*.22);
     b.add('round','#843e29',i*.53,2.24,.59,.58,.128,.21,-i*.58);
     b.add('round',bow,-.92+i*.191,2.568,.649,.478,.331,.276,-i*.36);
@@ -543,55 +564,55 @@ export function farmer(){
   b.add('tube',bow,0,2.568,-.06,1.72,.167,1.72,0,0,0,smooth);
   b.add('ring','#ff9971',0,2.641,-.06,1.702,1.702,.44,0,pi/2);
   b.add('ring','#e49d4a',0,2.489,-.06,1.781,1.781,.32,0,pi/2);
-  b.tiltHead(0,1.84,-.60);
   for(const i of [-1,1]){
     for(let k=0;k<5;k++)b.add('round',k%2?'#87432e':hair,i*(.59+k*.055+.035*Math.cos(k*3)),1.65-.15*k,.021+k*.05,.331-.02*k,.329,.314,-i*(k%2?.81:-.49));
     for(const j of [-1,1])b.add('round',bow,i*.831+j*.105,1.013,.272,.239,.151,.119,-j*.29);
     b.add('round',hair,i*.909,.896,.25,.16,.205,.175,-i*.63);
-    b.add('soft',cloth,i*.222,.44,0,.404,.519,.46);
-    b.add('soft','#8daa69',i*.222,.36,0,.415,.118,.476);
-    b.add('soft','#ffb238',i*.231,.19,.111,.435,.369,.62);
-    b.add('round','#ffb335',i*.231,.208,.302,.432,.29,.389);
-    b.add('soft','#ab5d2b',i*.231,.074,.111,.427,.114,.625);
-    b.add('round','#fff2c9',i*.471,1,.18,.361,.439,.421,i*.15);
-    b.add('soft',cloth,i*.225,1.075,.293,.123,.438,.086);
-    b.add('round',gold,i*.225,1.039,.352,.089,.089,.074);
-    b.add('round',skin,i*.372+.06,.946,.488,.256,.255,.283);
-    if(i===-1)b.add('round',skin,-.249,.978,.577,.221,.213,.178);
+    base.add('soft',cloth,i*.222,.44,0,.404,.519,.46);
+    base.add('soft','#8daa69',i*.222,.36,0,.415,.118,.476);
+    base.add('soft','#ffb238',i*.231,.19,.111,.435,.369,.62);
+    base.add('round','#ffb335',i*.231,.208,.302,.432,.29,.389);
+    base.add('soft','#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+    body.add('round','#fff2c9',i*.471,1,.18,.361,.439,.421,i*.15);
+    body.add('soft',cloth,i*.225,1.075,.293,.123,.438,.086);
+    body.add('round',gold,i*.225,1.039,.352,.089,.089,.074);
+    body.add('round',skin,i*.372+.06,.946,.488,.256,.255,.283);
+    if(i===-1)body.add('round',skin,-.249,.978,.577,.221,.213,.178);
   }
-  b.add('round','#fff2ca',0,1.016,0,.976,.86,.766);
-  b.add('round',cloth,0,.789,.02,1.018,.786,.803);
-  b.add('soft',cloth,0,.967,.326,.526,.341,.107);
+  body.add('round','#fff2ca',0,1.016,0,.976,.86,.766);
+  body.add('round',cloth,0,.789,.02,1.018,.786,.803);
+  body.add('soft',cloth,0,.967,.326,.526,.341,.107);
   const teal='#279b8f';
-  b.add('ring',teal,.06,.931,.623,.772,.62,1.55);
-  b.add('tube',teal,.247,.65,.72,.573,.537,.573);
-  b.add('tube','#0d5052',.247,.927,.72,.484,.024,.484);
-  b.add('ring','#82ddbe',.247,.93,.72,.536,.536,1,0,pi/2);
-  b.add('tube',teal,.727,.787,.711,.138,.753,.138,-.977);
-  b.add('pot','#6bc9a7',1.04,1.005,.71,.34,.19,.335,-.977);
-  b.add('crescent',gold,.197,.663,1.014,.129,.129,.12);
-  return b.build();
+  body.add('ring',teal,.06,.931,.623,.772,.62,1.55);
+  body.add('tube',teal,.247,.65,.72,.573,.537,.573);
+  body.add('tube','#0d5052',.247,.927,.72,.484,.024,.484);
+  body.add('ring','#82ddbe',.247,.93,.72,.536,.536,1,0,pi/2);
+  body.add('tube',teal,.727,.787,.711,.138,.753,.138,-.977);
+  body.add('pot','#6bc9a7',1.04,1.005,.71,.34,.19,.335,-.977);
+  body.add('crescent',gold,.197,.663,1.014,.129,.129,.12);
+  return characterRig(base.build(),body.build(),b.build(),gaze.build(),false);
 }
 
 export function bunny(){
   const b=new Batch(), fur='#fff1cf';
-  b.shade(0,.05,1.28,.81,.061);
-  b.add('round',fur,0,.34,0,.61,.68,.58);
-  b.add('round','#fffcdf',0,.32,.17,.415,.49,.32);
+  const base=new Batch(), body=new Batch(), gaze=new Batch();
+  base.shade(0,.05,1.28,.81,.061);
+  body.add('round',fur,0,.34,0,.61,.68,.58);
+  body.add('round','#fffcdf',0,.32,.17,.415,.49,.32);
   b.add('face',fur,0,.789,.08,.89,.785,.776);
   for(const i of [-1,1]){
-    b.add('round',fur,i*.17,.105,.2,.225,.191,.273);
-    b.add('round',fur,i*.237,.336,.222,.178,.263,.179,-i*.42);
-    eyes(b,i,.164,.884,.421,.098);
+    base.add('round',fur,i*.17,.105,.2,.225,.191,.273);
+    body.add('round',fur,i*.237,.336,.222,.178,.263,.179,-i*.42);
+    eyes(gaze,i,.164,.884,.421,.098);
 
   }
   b.add('smile','#6d2534',0,.781,.47,.109,.096,.03);
   b.add('round','#ff9781',0,.766,.488,.052,.03,.019);
-  return b.build();
+  return characterRig(base.build(),body.build(),b.build(),gaze.build(),true);
 }
 
-export function beds(plots:PlotTile[],mobile:boolean){
-  const b=new Batch();
+export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
+  const b=new Batch(time);
   for(const p of plots){
     const [x,z]=center(p,mobile);
     const d=mobile?1.17:1.695;
@@ -631,6 +652,7 @@ export function beds(plots:PlotTile[],mobile:boolean){
       if(berry) for(let k=0;k<5;k++)b.add('ball','#ffe379',x+Math.sin(k*1.21)*size*.22,.34+h*(k%2?.3:.65),z+.31*size,.058,.069,.08);
       y+=h*.83;
     }
+    b.wind='leaf';
     const count=progress>0?5:2;
     for(let j=0;j<count;j++){
       const angle=(j-(count-1)/2)/(count-1);
@@ -639,6 +661,7 @@ export function beds(plots:PlotTile[],mobile:boolean){
         x,y-.068*size,z+.045*Math.cos(j*3),length*.54,length,length,
         -angle*1.92,-.35+.24*Math.cos(j*2),angle*.45);
     }
+    b.wind=undefined;
     if(progress>=1){
       for(const angle of [0,pi/2]) b.add('ball','#fff58d',x+.46,y+.515,z,.093,.36,.096,angle,0,0,glow);
     }

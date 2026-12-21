@@ -18,11 +18,13 @@ button{background:#393552;color:inherit;border:0;border-radius:20px;font:inherit
 button:hover,button:focus-visible{background:#664867}
 </style>
 <main>
-<h1>Luna Garden · G.4 → G.5</h1>
-<figure><img src="G-desktop-day.jpg" alt="ภาพหลังปรับ"><img id="day" src="G-fourth-day.jpg" alt="ภาพก่อนปรับ"></figure>
+<h1>Luna Garden · G.5 → G.6</h1>
+<figure><img src="G-desktop-day.jpg" alt="ภาพหลังปรับ"><img id="day" src="G-fifth-day.jpg" alt="ภาพก่อนปรับ"></figure>
 <input aria-label="สัดส่วนภาพก่อนปรับ" type="range" min="0" max="100" value="50">
 <nav><button data-p="0">หลังปรับ</button><button data-p="50">เทียบสองภาพ</button><button data-p="100">ก่อนปรับ</button></nav>
 <p><button id="light">สลับเป็นภาพกลางคืน</button></p>
+<h2>ท่ายืนและลมในสวน</h2>
+<video style="width:100%;border-radius:16px" controls muted playsinline loop preload="metadata" src="G-idle.webm" aria-label="ชาวสวนและโมจิขยับตัวท่ามกลางลมในสวน"></video>
 </main>
 <script>
 const slider=document.querySelector('input')
@@ -34,7 +36,7 @@ let night=false
 document.querySelector('#light').onclick=e=>{
   night=!night
   const suffix=night?'night':'day'
-  document.querySelector('#day').src='G-fourth-'+suffix+'.jpg'
+  document.querySelector('#day').src='G-fifth-'+suffix+'.jpg'
   document.querySelector('figure img').src='G-desktop-'+suffix+'.jpg'
   e.target.textContent=night?'สลับเป็นภาพกลางวัน':'สลับเป็นภาพกลางคืน'
 }
