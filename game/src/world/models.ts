@@ -1,4 +1,4 @@
-import { blade, mound, shingle } from './gardenForms';
+import { cherryCluster, blade, mound, shingle } from './gardenForms';
 import { finish } from './gardenSurfaces';
 import { organic, blossom, face, hatBrim } from './softForms';
 import * as T from 'three';
@@ -50,7 +50,7 @@ const forms = {
     [0,-.6],[.29,-.47],[.44,-.08],[.424,-.057],[.45,-.045],
     [.478,.16],[.453,.182],[.465,.191],[.383,.337],[.215,.438],[0,.439],
   ].map(([r,y])=>new T.Vector2(r,y)),12),
-  blade:blade(), mound:mound(), shingle:shingle(),
+  crown:cherryCluster(),blade:blade(), mound:mound(), shingle:shingle(),
   face:face(), brim:hatBrim(), bloom:blossom(),
   tuft:organic(1,.82),bud:organic(0,.86),
   smile:profile(smile,.015),
@@ -75,7 +75,7 @@ foliage.onBeforeCompile=shader=>{
   `);
 };
 const surface:Partial<Record<Form,T.Material>>={
-  blade:leafSurface,mound:finish('loam'),shingle:clay,gable:clay,
+  crown:skinMaterial,blade:leafSurface,mound:finish('loam'),shingle:clay,gable:clay,
   round:smooth,brim:strawWeave,face:skinMaterial,bloom:petalsMaterial,tuft:foliage,bud:foliage,soft:smooth,
 };
 // Lightly shade the base of each faceted piece to keep overlapping petals and tiles distinct.
@@ -290,7 +290,8 @@ export function building(house:boolean,night:boolean){
 
 export function landscape(mobile:boolean,night:boolean){
   const b=new Batch();
-  let seed=77;
+  // Start at the G.4 bank layout, independent of the old random water glints.
+  let seed=1853286637;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   const pick=(colors:string[])=>colors[Math.floor(rand()*colors.length)];
   const leaves=['#548341','#81a934','#92b443','#609236'];
@@ -329,9 +330,24 @@ export function landscape(mobile:boolean,night:boolean){
     }
     for(const i of [-1,1]) b.add('tube','#884b35',x+i*.47*s,1.97*s,z,.245*s,1.64*s,.255*s,-i*.66);
     for(let k=0;k<15;k++){
-      const a=k*2.4, radius=k<10?1.25:.66;
+      const a=k*2.4+.17*Math.sin(x+z), radius=(k<10?1.19:.62)+.18*Math.sin(k*7.73+x);
       const px=x+Math.cos(a)*radius*s, py=(k<10?2.56:3.38)*s+rand()*.49, pz=z+Math.sin(a)*radius*s;
-      b.add('tuft',pick(pink),px,py,pz,1.39*s,1.19*s,1.49*s,rand());
+      b.add('crown',pick(pink),px,py,pz,1.41*s,1.16*s,1.44*s,rand(),a*.42,a);
+      // Tapered twigs emerge from the lower edge, with clusters at their tips.
+      if(k<10){
+        const reach=radius+.69;
+        const rise=py/s-2.34;
+        const len=Math.hypot(reach,rise);
+        const tx=x+reach*s*Math.cos(a),tz=z+reach*s*Math.sin(a);
+        b.add('pot','#814238',(x+tx)/2,(1.72+rise*.5)*s,(z+tz)/2,.116*s,len*s,.116*s,
+          -Math.atan2(reach,rise),0,-a);
+        for(let n=0;n<4;n++){
+          const u=(n-1.5)*.124*s;
+          const fx=tx+u*Math.sin(a),fy=py-(.53+.12*Math.cos(n*4))*s,fz=tz+u*Math.cos(a);
+          b.add('bud',pink[(k+n)%4],fx,fy,fz,.23*s,.2*s,.19*s);
+          bloom(b,fx,fy+.043*s,fz+.092*s,pink[(n+1)%4],s*(.072+.03*(n%2)));
+        }
+      }
       for(let j=0;j<16;j++){
         const az=rand()*pi*2, h=rand()*1.91-.95,dx=Math.cos(az)*Math.sqrt(1-h*h),dz=Math.sin(az)*Math.sqrt(1-h*h);
         const r=(.273+rand()*.261)*s;
@@ -339,10 +355,16 @@ export function landscape(mobile:boolean,night:boolean){
         b.add('bud',pick(pink),bx,by,bz,r,r*.92,r,az);
         if(dz>-.36 && h>-.69){
           const color=night?pink[(j+2*k)%pink.length]:['#fff0dd','#ffd4ce','#ffbfc3','#ff9caa'][(j+2*k)%4];
+          const fx=bx+dx*r*.41,fy=by+h*r*.47,fz=bz+dz*r*.49;
           if(j%3===0){
-            b.add('blade',pink[k%4],bx,by,bz,.23*s,.39*s,.26*s,az,-.4);
+            b.add('blade',k%2?'#9aab50':'#718948',bx,by,bz,.138*s,.285*s,.17*s,az,-.45);
           }
-          bloom(b,bx+dx*r*.41,by+h*r*.47,bz+dz*r*.49,color,s*(.117+.047*Math.sin(j)));
+          bloom(b,fx,fy,fz,color,s*(.103+.039*Math.sin(j)));
+          if(j%2===0){
+            const side=j%4?1:-1;
+            bloom(b,fx+side*.164*s,fy-.104*s,fz+.028*s,pink[(k+j)%4],.065*s);
+            b.add('bud',pink[(k+3)%4],fx+side*.192*s,fy+.087*s,fz,.124*s,.164*s,.137*s,az);
+          }
         }
       }
     }
@@ -366,10 +388,6 @@ export function landscape(mobile:boolean,night:boolean){
   }
   // Curved stream banks with an arched plank bridge.
   b.add('block',night?'#326cb2':'#58bdcc',0,.013,-6.52,60,.026,2.91);
-  for(let j=0;j<84;j++){
-    const x=rand()*18-9,z=-5.27-rand()*2.47;
-    b.add('soft',night?'#539ff6':'#98e0da',x,.033,z,rand()*.47+.11,.01,.028+rand()*.043);
-  }
   for(let k=0;k<13;k++){
     const z=-8.48+k*.31,y=.094+.387*Math.sin(k*pi/12);
     b.add('soft',k%2?'#c57b47':'#ce925b',0,y,z,1.87,.16,.31,0,-.31*Math.cos(k*pi/12),0,woodGrain);
@@ -437,26 +455,11 @@ export function landscape(mobile:boolean,night:boolean){
   // Water tumbles over a rocky shelf in overlapping ribbons.
   for(let j=-4;j<=4;j++){
     const x=2.21+j*.379,y=.512+.12*Math.cos(1.23*j);
-    b.add('ball','#938e87',x,y,-8.67,1.18,1.27,1.32,.36*j);
+    b.add('ball','#938e87',x,j===0?.31:y,-8.67,1.18,1.27,1.32,.36*j);
     if(Math.abs(j)>1){
       b.add('ball','#90a849',x,y+.61,-8.71,1.11,.424,1.21);
       b.add('ball','#8e8b80',x,.394,-7.68,1.033,.889,.825,j);
     }
-  }
-  const water=night?['#78a4f5','#90b6ff','#6697e6']:['#71bdce','#8bd2da','#73c7dc'];
-  const foam=night?'#c6ddff':'#f1f9ec';
-  const luminous=night?glow:matte;
-  for(let k=0;k<12;k++){
-    const x=1.58+k*.111, h=.967+.029*Math.cos(k*1.76);
-    const c=water[k%3];
-    b.add('soft',c,x,h,-8.284,.152,.101,1.69,0,0,0,luminous);
-    b.add('soft',c,x,h-.119,-7.403,.144,.117,.363,0,.782,0,luminous);
-    b.add('soft',c,x,.442,-7.237,.152,.929,.156,.042*Math.sin(k),-.245,0,luminous);
-    b.add('round',foam,x,h-.103,-7.303,.113,.063,.142,0,.953,0,luminous);
-    b.add('round',foam,x,.12,-7.014+rand()*.21,.38,.152+rand()*.189,.374,0,0,0,luminous);
-    b.add('ball',foam,x,.046,-6.66+rand()*.2,.235,.029,.084,0,0,0,luminous);
-    b.add('round',foam,x,.214+rand()*.24,-6.936,.052,.051,.049,0,0,0,luminous);
-    if(k%3!==0)b.add('round',foam,x,.66+rand()*.14,-7.204,.032,.14+rand()*.24,.071,0,-.243,0,luminous);
   }
   for(const i of [-1,1]){
     for(let j=0;j<5;j++){

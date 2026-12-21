@@ -35,6 +35,15 @@ with sync_playwright() as pw:
       const gl=document.querySelector('canvas').getContext('webgl2')
       return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
     }"""))
+    # Sample only water, away from ears, falling petals, HUD and feedback.
+    def check_water(moving):
+        clips = [dict(x=858, y=130, width=55, height=46),
+                 dict(x=802, y=222, width=48, height=25)]
+        before = [page.screenshot(clip=rect) for rect in clips]
+        page.wait_for_timeout(360)
+        for rect, frame in zip(clips, before):
+            assert (page.screenshot(clip=rect) != frame) == moving, (rect, moving)
+        print("Cascade and stream motion", moving, "OK")
     key="luna-garden-save-v3"
     def save():
         return page.evaluate("k=>localStorage.getItem(k)",key)
@@ -45,6 +54,8 @@ with sync_playwright() as pw:
             page.get_by_label("จำลอง"+label,exact=True).click()
             page.wait_for_timeout(4500)
             capture("G-"+name+"-"+light)
+            if name=="desktop" and light=="day":
+                check_water(True)
             print(name,light,page.locator("[data-stats]").get_attribute("data-stats"))
         page.get_by_label("จำลองฝน",exact=True).click()
         page.wait_for_timeout(250)
@@ -61,6 +72,13 @@ with sync_playwright() as pw:
     assert game["todayStats"]["harvestedCount"]==1
     assert sum(game["harvested"]["radish"].values())==1
     assert game["plots"][6]["cropId"] is None and game["plots"][7]["cropId"]=="carrot"
+    page.emulate_media(reduced_motion="reduce")
+    page.set_viewport_size(dict(width=1440,height=900))
+    page.goto(url+"?world=3d")
+    click("เข้าสวนต่อจากเดิม")
+    page.get_by_label("จำลองเช้า",exact=True).click()
+    page.wait_for_timeout(2500)
+    check_water(False)
     page.add_init_script("""const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){
         if(type.includes("webgl"))return null;

@@ -56,3 +56,33 @@ export function shingle(){
   const geo=new T.ExtrudeGeometry(outline,{depth:.14,bevelSize:.023,bevelThickness:.028,bevelSegments:2,curveSegments:6});
   return geo.center().rotateX(-Math.PI/2);
 }
+
+// A lobed crown: break up the round base and tint the lower folds rose.
+export function cherryCluster(){
+  const geo=new T.IcosahedronGeometry(.5,3);
+  const pos=geo.attributes.position;
+  const colors:number[]=[];
+  const v=new T.Vector3();
+  for(let j=0;j<pos.count;j++){
+    v.fromBufferAttribute(pos,j);
+    const folds=Math.sin(12*v.x+3*v.y)*Math.cos(11*v.z-4*v.y)+.46*Math.sin(15*v.y+7*v.z);
+    const scale=.94+.105*folds;
+    const light=.91+.24*v.y+.068*folds;
+    colors.push(light+.085,light*(.89+.41*v.y),light*(.94+.28*v.y));
+    pos.setXYZ(j,v.x*scale,v.y*scale,v.z*scale);
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  // Blend facet normals with the original radial ones for soft transitions.
+  const radial=geo.attributes.normal.clone();
+  geo.computeVertexNormals();
+  const n=geo.attributes.normal;
+  for(let i=0;i<n.count;i++){
+    v.fromBufferAttribute(n,i).multiplyScalar(.38);
+    v.x+=.62*radial.getX(i);
+    v.y+=.62*radial.getY(i);
+    v.z+=.62*radial.getZ(i);
+    v.normalize();
+    n.setXYZ(i,v.x,v.y,v.z);
+  }
+  return geo;
+}

@@ -1,3 +1,4 @@
+import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -50,7 +51,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   useEffect(()=>()=>{release(house);release(greenhouse)},[house,greenhouse]);
   useEffect(()=>()=>release(crops),[crops]);
   useEffect(()=>()=>{release(player);release(mochi)},[player,mochi]);
-  // The only animated silhouette is Mochi's tiny ears. Reuse the static garden
+  // Water, petals and ears render on layer 1. Reuse the static garden
   // shadow until the geometry or lighting changes instead of drawing it every frame.
   useLayoutEffect(()=>{
     gl.shadowMap.autoUpdate=false;
@@ -91,6 +92,7 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   const x=mobile?1.98:3.88;
   const z=mobile?-2.34:-2.16;
   return <>
+    <RunningWater night={night} rain={rain} reduced={reduced}/>
     <GardenLight night={night} geometry={crops}/>
     {!reduced && !rain && <instancedMesh ref={drifting} args={[undefined,undefined,24]} frustumCulled={false} layers-mask={2}>
       <sphereGeometry args={[1,7,5]}/><meshStandardMaterial color="#ffafba"/>
