@@ -1,7 +1,8 @@
+import { GardenLight } from './GardenLight';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudRain, Moon, Sun } from 'lucide-react';
-import type { Mesh } from 'three';
+import { InstancedMesh, Object3D, type Mesh } from 'three';
 import { PCFShadowMap } from 'three';
 import { WeatherParticles } from '../components/scene/WeatherParticles';
 import type { GameState, FloatingFeedback } from '../game/types';
@@ -30,6 +31,8 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   useLayoutEffect(()=>{
     camera.position.set(0,.94+24*Math.sin(angle),.75+24*Math.cos(angle));
     camera.lookAt(0,.94,.75);
+    camera.near=.1;
+    camera.far=65;
     camera.zoom=zoom;
     camera.updateProjectionMatrix();
   },[camera,angle,zoom]);
@@ -54,12 +57,27 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
     gl.shadowMap.needsUpdate=true;
     return ()=>{gl.shadowMap.autoUpdate=true};
   },[gl,ground,house,greenhouse,crops,rain,mobile]);
+  const drifting=useRef<InstancedMesh>(null);
+  const petal=useMemo(()=>new Object3D(),[]);
   const ears=useRef<(Mesh|null)[]>([]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   const stats=useRef({frames:0,start:0});
   useFrame(({clock})=>{
     const t=clock.elapsedTime;
     if(!reduced) ears.current.forEach((e,i)=>{if(e)e.rotation.z=(i?1:-1)*(.43+.19*Math.sin(5*t)*Math.pow(Math.max(0,Math.cos(2*t)),3))});
+    if(drifting.current && !reduced){
+      for(let i=0;i<24;i++){
+        const phase=t*(.09+.015*(i%5))+i*1.618;
+        const y=4.5*(1-phase%1);
+        const x=(i%2?-1:1)*((mobile?3:5.7)+1.14*Math.sin(phase*5+i));
+        petal.position.set(x,y,(i*13%11)-2.7);
+        petal.rotation.set(phase*4,i+phase*6,phase*8);
+        petal.scale.set(.051,.014,.087);
+        petal.updateMatrix();
+        drifting.current.setMatrixAt(i,petal.matrix);
+      }
+      drifting.current.instanceMatrix.needsUpdate=true;
+    }
     const s=stats.current;
     if(!s.start)s.start=t;
     if(t-s.start>=2){
@@ -73,12 +91,16 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
   const x=mobile?1.98:3.88;
   const z=mobile?-2.34:-2.16;
   return <>
-    <hemisphereLight args={[night?'#a590f8':'#fff9ef',night?'#997ec5':'#ffcfaf',night?1.21:rain?1.5:1.48]}/>
-    <directionalLight position={[-5,8,5]} intensity={night?1.33:rain?1:2.09}
+    <GardenLight night={night} geometry={crops}/>
+    {!reduced && !rain && <instancedMesh ref={drifting} args={[undefined,undefined,24]} frustumCulled={false} layers-mask={2}>
+      <sphereGeometry args={[1,7,5]}/><meshStandardMaterial color="#ffafba"/>
+    </instancedMesh>}
+    <hemisphereLight args={[night?'#a49aff':'#fff7ed',night?'#ac85d2':'#ffd7bc',night?1.34:rain?1.62:1.68]}/>
+    <directionalLight position={[-5,8,5]} intensity={night?1.14:rain?.9:1.86}
       color={night?'#b2a1ff':rain?'#c4deff':'#ffefd7'} castShadow
-      shadow-radius={3} shadow-mapSize={mobile?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
-      shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={.018} shadow-bias={-.00012}/>
-    <directionalLight position={[4,4,-6]} intensity={night?1.42:.86} color={night?'#948aff':'#ffda91'}/>
+      shadow-radius={mobile?3.7:6.4} shadow-mapSize={mobile?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
+      shadow-camera-top={10} shadow-camera-bottom={-10} shadow-intensity={.8} shadow-normalBias={.022} shadow-bias={-.00012}/>
+    <directionalLight position={[4,4,-6]} intensity={night?1.31:1.04} color={night?'#aaa3ff':'#ffdc9e'}/>
     {night && <>
       <pointLight position={[-x+.88,1.59,z+2.83]} args={['#ffad44',6.6,5]}/>
       <pointLight position={[x,1.4,z+.5]} args={['#ffc15e',12,5]}/>
@@ -93,8 +115,11 @@ function World({state,night,rain,exit,measure}:Pick<Props,'state'|'exit'> & {
     <primitive object={player} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
     <group position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}>
       <primitive object={mochi}/>
-      {[-1,1].map((v,i)=><mesh key={v} ref={el=>{ears.current[i]=el}} position={[.416*v,.676,.105]} scale={[.237,.705,.252]} rotation-z={v*.43}>
-        <sphereGeometry args={[.5,12,10]}/><meshStandardMaterial color="#ffdaaf"/>
+      {[-1,1].map((v,i)=><mesh layers-mask={2} key={v} ref={el=>{ears.current[i]=el}} position={[.425*v,.694,.105]} scale={[.257,.686,.28]} rotation-z={v*.43}>
+        <sphereGeometry args={[.5,18,14]}/><meshStandardMaterial color="#ffe2bc"/>
+        <mesh layers-mask={2} position={[0,-.045,.275]} scale={[.63,.76,.52]}>
+          <sphereGeometry args={[.5,16,12]}/><meshStandardMaterial color="#ffb6a2"/>
+        </mesh>
       </mesh>)}
     </group>
   </>;

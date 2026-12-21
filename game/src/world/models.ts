@@ -1,3 +1,4 @@
+import { organic, blossom, face, hatBrim } from './softForms';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { PlotTile } from '../game/types';
@@ -52,18 +53,32 @@ const smile=new T.Shape();
 smile.moveTo(-.5,.34); smile.quadraticCurveTo(0,.55,.5,.34);
 smile.bezierCurveTo(.39,-.64,-.39,-.64,-.5,.34);
 const forms = {
+  face:face(), brim:hatBrim(), bloom:blossom(),
+  tuft:organic(1,.82),bud:organic(0,.86),
   smile:profile(smile,.015),
   ring:new T.TorusGeometry(.5,.034,6,32),
   arch:profile(arch), gable:profile(facade), plane:new T.PlaneGeometry(),
   block: new T.BoxGeometry(), soft: new RoundedBoxGeometry(1,1,1,1,.13),
-  ball: new T.DodecahedronGeometry(.5,0), round:new T.SphereGeometry(.5,16,12),
+  ball: new T.DodecahedronGeometry(.5,0), round:new T.SphereGeometry(.5,28,20),
   pot:new T.CylinderGeometry(.5,.36,1,10), tube:new T.CylinderGeometry(.5,.5,1,16),
   tip:new T.ConeGeometry(.5,1,8), crescent:new T.ExtrudeGeometry(moon,{depth:.18,bevelSize:.05,bevelThickness:.04,bevelSegments:2}),
 };
 type Form=keyof typeof forms;
 const wood='#965338', cream='#ffdea0', mint='#94d8b3', gold='#ffb22d', green='#588738';
 const matte=new T.MeshStandardMaterial({roughness:1,flatShading:true});
-const smooth=new T.MeshStandardMaterial({roughness:.87});
+const smooth=new T.MeshStandardMaterial({roughness:.88});
+const skinMaterial=new T.MeshStandardMaterial({roughness:.96,vertexColors:true});
+const petalsMaterial=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.95});
+const foliage=new T.MeshStandardMaterial({roughness:1});
+foliage.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+    #include <color_vertex>
+    vColor.rgb *= mix(vec3(.80,.61,.70),vec3(1.10,1.06,1.01),smoothstep(-.52,.3,position.y));
+  `);
+};
+const surface:Partial<Record<Form,T.Material>>={
+  round:smooth,brim:smooth,face:skinMaterial,bloom:petalsMaterial,tuft:foliage,bud:foliage,soft:smooth,
+};
 // Lightly shade the base of each faceted piece to keep overlapping petals and tiles distinct.
 matte.onBeforeCompile=shader=>{
   shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
@@ -78,7 +93,7 @@ const pi=Math.PI;
 // Group repeated shapes by geometry and material, keeping individual instance colours.
 class Batch {
   parts=new Map<string,{shape:Form,material:T.Material,items:[T.Matrix4,string][]}>();
-  add(shape:Form,color:string,x:number,y:number,z:number,w:number,h:number,d:number,rz=0,rx=0,ry=0,material:T.Material=shape==='round'?smooth:matte){
+  add(shape:Form,color:string,x:number,y:number,z:number,w:number,h:number,d:number,rz=0,rx=0,ry=0,material:T.Material=surface[shape]??matte){
     const key=shape+material.id;
     if(!this.parts.has(key)) this.parts.set(key,{shape,material,items:[]});
     const rotation=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'));
@@ -114,11 +129,12 @@ export function release(group:T.Group){
   group.children.forEach(m=>{if(m instanceof T.InstancedMesh)m.dispose()});
 }
 function bloom(b:Batch,x:number,y:number,z:number,c:string,r:number){
-  for(let j=0;j<5;j++){
-    const a=j*1.25664;
-    b.add('ball',c,x+r*Math.cos(a),y+r*.791*Math.sin(a),z-r*.61*Math.sin(a),r*1.65,r*1.65,r*1.65);
-  }
-  b.add('ball','#ffb729',x,y+r*.45,z+r*.61,r*1.16,r*1.16,r*1.16);
+  const spin=Math.sin(13*x+7*z)*1.4;
+  const tilt=-.65+.31*Math.sin(5*x-13*z);
+  const size=2.05*r;
+  b.add('bloom',c,x,y,z,size,size,size,spin,tilt,.25*Math.cos(z*21));
+  b.add('bud','#ffbb39',x,y-.32*r*Math.sin(tilt),z+.32*r*Math.cos(tilt),r*.93,r*.89,r*.87);
+
 }
 
 function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
@@ -269,14 +285,14 @@ export function landscape(mobile:boolean,night:boolean){
   const pick=(colors:string[])=>colors[Math.floor(rand()*colors.length)];
   const leaves=['#548341','#81a934','#92b443','#609236'];
   const petals=['#fff4d3','#ff9a64','#ffb524','#fff6e9','#ff7486'];
-  const pink=night?['#9d7bd5','#fd93ee','#f694b5','#f9b0fb']:['#ff9aab','#ffb3ae','#ff8093','#ffc7b9'];
+  const pink=night?['#9785ed','#e4a2ff','#c787f0','#ffb3ef']:['#ff9a9e','#ffb5b0','#ff959c','#ffc2be'];
   b.add('block',night?'#648773':'#b3c75d',0,-.2,0,70,.4,60,0,0,0,grass);
   function shrub(x:number,z:number,r:number){
     // Preserve the foreground silhouette of Mochi on both aspect ratios.
     if(x<0 && z>4.72 && z<6.75)x=Math.min(x,mobile?-3.97:-6.15);
     b.shade(x,z,r*2.2,r*1.7);
-    b.add('ball',pick(leaves),x,r*.33,z,r*1.39,r,r*1.2);
-    for(let k=0;k<6;k++) b.add('ball',pick(leaves),x+Math.cos(k)*r*.52,r*(.52+.29*rand()),z+Math.sin(k)*r*.48,r*.51,r*.57,r*.55);
+    b.add('tuft',pick(leaves),x,r*.33,z,r*1.39,r,r*1.2);
+    for(let k=0;k<6;k++) b.add('tuft',pick(leaves),x+Math.cos(k)*r*.52,r*(.52+.29*rand()),z+Math.sin(k)*r*.48,r*.51,r*.57,r*.55);
   }
   function tree(x:number,z:number,s:number){
     b.shade(x,z,4.8*s,3.65*s);
@@ -285,13 +301,16 @@ export function landscape(mobile:boolean,night:boolean){
     for(let k=0;k<15;k++){
       const a=k*2.4, radius=k<10?1.25:.66;
       const px=x+Math.cos(a)*radius*s, py=(k<10?2.56:3.38)*s+rand()*.49, pz=z+Math.sin(a)*radius*s;
-      b.add('ball',pick(pink),px,py,pz,1.55*s,1.46*s,1.67*s,rand());
+      b.add('tuft',pick(pink),px,py,pz,1.55*s,1.46*s,1.67*s,rand());
       for(let j=0;j<16;j++){
         const az=rand()*pi*2, h=rand()*1.91-.95,dx=Math.cos(az)*Math.sqrt(1-h*h),dz=Math.sin(az)*Math.sqrt(1-h*h);
-        const r=(.159+rand()*.39)*s;
+        const r=(.282+rand()*.272)*s;
         const bx=px+dx*.72*s, by=py+h*.67*s, bz=pz+dz*.75*s;
-        b.add('ball',pick(pink),bx,by,bz,r,r*.95,r,az);
-        if(j%3===0)bloom(b,bx,by+.13*s,bz+.17*s,pick(pink),s*.091);
+        b.add('bud',pick(pink),bx,by,bz,r,r*.92,r,az);
+        if(dz>-.36 && h>-.69){
+          const color=pink[(j+2*k)%pink.length];
+          bloom(b,bx+dx*r*.41,by+h*r*.47,bz+dz*r*.49,color,s*(.135+.037*Math.sin(j)));
+        }
       }
     }
     shrub(x,z+.175,.77);
@@ -302,13 +321,13 @@ export function landscape(mobile:boolean,night:boolean){
       let px=x+(rand()-.5)*s;
       if(px<0 && pz>4.85 && pz<6.43)px=Math.min(px,mobile?-3.71:-5.95);
       b.add('tube',green,px,h/2,pz,.026,h,.026);
-      for(const sign of [-1,1])b.add('ball',pick(leaves),px+.112*sign,h*.36,pz,.16,h*.77,.173,-sign*.7);
+      for(const sign of [-1,1])b.add('tuft',pick(leaves),px+.112*sign,h*.36,pz,.16,h*.77,.173,-sign*.7);
       if(c==='purple'){
-        for(let n=0;n<5;n++)b.add('ball',n<3?'#9971da':'#d09df7',px,h+n*.117,pz,.232-.023*n,.18,.217-.022*n);
+        for(let n=0;n<5;n++)b.add('tuft',n<3?'#9971da':'#d09df7',px,h+n*.117,pz,.232-.023*n,.18,.217-.022*n);
       }else if(c==='tulip'){
-        b.add('pot',pick(['#fd6875','#ff9963','#ff9ab3']),px,h,pz,.245,.26,.242);
-        for(const v of [-1,1]) b.add('ball','#ff7485',px+.071*v,h+.066,pz,.122,.217,.2,-v*.24);
-      }else bloom(b,px,h,pz,c||pick(petals),.065+rand()*.052);
+        b.add('tuft',pick(['#fd6875','#ff9963','#ff9ab3']),px,h,pz,.245,.26,.242);
+        for(const v of [-1,1]) b.add('tuft','#ff7485',px+.071*v,h+.066,pz,.122,.217,.2,-v*.24);
+      }else bloom(b,px,h,pz,c||pick(petals),.078+rand()*.056);
     }
     b.shade(x,z,s*1.47,s*1.2);
   }
@@ -441,36 +460,38 @@ function eyes(b:Batch,i:number,x:number,y:number,z:number,r:number){
   b.add('round','#ffe9bd',i*x+r*.18,y-r*.22,z+r*.313,r*.15,r*.15,r*.1,0,0,0,glow);
 }
 export function farmer(){
-  const b=new Batch(), skin='#ffc296', hair='#6f3226', cloth='#638858', straw='#ffbe5e', bow='#fb5254';
+  const b=new Batch(), skin='#ffcfac', hair='#743b2b', cloth='#72925d', straw='#ffca73', bow='#f76657';
   b.shade(0,.08,1.94,1.02,.053);
   // Head and hat are constructed together before adding the torso.
   b.add('round',hair,0,1.94,-.065,1.72,1.57,1.53);
-  b.add('round',skin,0,1.803,.163,1.57,1.36,1.38);
+  b.add('face',skin,0,1.803,.163,1.57,1.36,1.38);
   for(const i of [-1,1]){
-    eyes(b,i,.305,1.804,.795,.202);
-    b.add('round','#51252a',i*.313,1.996,.752,.145,.027,.036,-i*.21);
-    b.add('round','#ff8568',i*.478,1.621,.686,.235,.119,.073,0,0,i*.61);
-    for(let j=-1;j<=1;j++)b.add('round','#ff5a46',i*(.471+j*.043),1.623,.727-j*.028,.013,.068,.011,-.32);
+    eyes(b,i,.307,1.804,.795,.219);
+    b.add('round','#51252a',i*.313,2.001,.752,.143,.024,.036,-i*.17);
+
+    for(let j=-1;j<=1;j++)b.add('round','#ff5a46',i*(.471+j*.043),1.623,.696-j*.03,.011,.049,.011,-.32);
     b.add('round',skin,i*.753,1.71,.111,.212,.305,.211);
-    b.add('round',hair,i*.38,2.236,.526,.98,.417,.44,-i*.51);
+    b.add('round',hair,i*.355,2.224,.511,.966,.431,.491,-i*.51);
+    b.add('round','#82402a',i*.161,2.234,.617,.562,.314,.393,-i*.58);
+    b.add('round','#985532',i*.296,2.273,.76,.26,.04,.073,-i*.61);
+    b.add('round','#40202a',i*.413,1.884,.814,.084,.022,.033,i*.68);
     b.add('round',hair,i*.696,2.001,.308,.262,.642,.325,i*.22);
     b.add('round','#843e29',i*.53,2.24,.59,.58,.128,.21,-i*.58);
-    b.add('round',bow,-.96+i*.185,2.51,.524,.465,.337,.28,-i*.32);
+    b.add('round',bow,-.92+i*.191,2.568,.649,.478,.331,.276,-i*.36);
     b.add('soft',bow,-1.11,2.389+i*.067,.559,.638,.149,.104,.45+i*.25);
-    b.add('round','#ffcf68',-.94,2.51,.661,.16,.16,.15);
+    b.add('round','#ffcf68',-.91,2.56,.802,.16,.16,.15);
   }
   b.add('smile','#842630',0,1.606,.835,.275,.209,.041);
   b.add('round','#ff806e',0,1.57,.859,.146,.063,.012);
   b.add('round','#fff8e3',0,1.675,.86,.193,.032,.018);
   b.add('round',straw,0,2.535,-.06,1.69,1.075,1.69);
-  b.add('tube',straw,0,2.421,-.08,2.36,.104,2.36);
-  b.add('tube','#ffd789',0,2.471,-.08,2.32,.035,2.32);
-  b.add('ring','#f9a444',0,2.421,-.08,2.31,2.31,1.79,0,pi/2);
-  b.add('tube',bow,0,2.566,-.06,1.755,.192,1.755);
-  for(let j=0;j<5;j++)b.add('ring','#e6983e',0,2.482,-.08,1.82+j*.109,1.82+j*.109,.49,0,pi/2);
-  b.tiltHead(0,1.84,-.41);
+  b.add('brim',straw,0,2.364,-.045,1,1,1);
+  b.add('tube',bow,0,2.568,-.06,1.72,.167,1.72,0,0,0,smooth);
+  b.add('ring','#ff9971',0,2.641,-.06,1.702,1.702,.44,0,pi/2);
+  b.add('ring','#e49d4a',0,2.489,-.06,1.781,1.781,.32,0,pi/2);
+  b.tiltHead(0,1.84,-.468);
   for(const i of [-1,1]){
-    for(let k=0;k<5;k++)b.add('round',k%2?'#803823':hair,i*(.567+k*.063),1.65-.15*k,.021+k*.05,.317-.017*k,.319,.303,-i*.37);
+    for(let k=0;k<5;k++)b.add('round',k%2?'#87432e':hair,i*(.59+k*.055+.035*Math.cos(k*3)),1.65-.15*k,.021+k*.05,.331-.02*k,.329,.314,-i*(k%2?.81:-.49));
     for(const j of [-1,1])b.add('round',bow,i*.831+j*.105,1.013,.272,.239,.151,.119,-j*.29);
     b.add('round',hair,i*.909,.896,.25,.16,.205,.175,-i*.63);
     b.add('soft',cloth,i*.222,.44,0,.404,.519,.46);
@@ -503,12 +524,12 @@ export function bunny(){
   b.shade(0,.05,1.28,.81,.061);
   b.add('round',fur,0,.34,0,.61,.68,.58);
   b.add('round','#fffcdf',0,.32,.17,.415,.49,.32);
-  b.add('round',fur,0,.789,.08,.89,.785,.776);
+  b.add('face',fur,0,.789,.08,.89,.785,.776);
   for(const i of [-1,1]){
     b.add('round',fur,i*.17,.105,.2,.225,.191,.273);
     b.add('round',fur,i*.237,.336,.222,.178,.263,.179,-i*.42);
     eyes(b,i,.164,.884,.421,.098);
-    b.add('round','#ff9b89',i*.255,.791,.376,.121,.074,.055);
+
   }
   b.add('smile','#6d2534',0,.781,.47,.109,.096,.03);
   b.add('round','#ff9781',0,.766,.488,.052,.03,.019);
