@@ -73,7 +73,7 @@ it('checks 9/15/20/24 fixed beds, every tool footprint, 88 growth models and six
       }
     }
   }
-  assert.equal(CROPS.length,22);
+  assert.equal(CROPS.length,40);
   for(const c of CROPS)for(const ratio of [0,.25,.65,1]){
     const g=beds([{...state.plots[0],cropId:c.id,growthDays:c.growDays*ratio,tilled:true}],false);
     assert.ok(g.children.length>0);release(g);

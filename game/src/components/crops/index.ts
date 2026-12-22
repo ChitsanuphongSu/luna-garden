@@ -33,7 +33,9 @@ import type { CropArtSet } from './shared';
 export type { ArtProps, CropArtSet } from './shared';
 export { CROP_STROKE } from './shared';
 
+import {marketArt} from './marketCrops';
 export const CROP_ART: Record<string, CropArtSet> = {
+  ...marketArt,
   // 10 Base Crops
   radish: RADISH_ART,
   carrot: CARROT_ART,

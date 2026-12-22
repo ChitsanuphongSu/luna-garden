@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CROPS } from '../../game/data';
+import { CROPS,BASE_CROPS,HYBRID_CROPS } from '../../game/data';
 import { CropIllustration } from '../StorybookArt';
 import { CROP_ART } from './index';
 
@@ -32,15 +32,15 @@ export const CropGallery: React.FC = () => {
               แกลเลอรีตรวจภาพผัก สวนผักลูน่า
             </h1>
             <p className="mt-0.5 text-sm text-[#8a6a55]">
-              แสดงครบ 22 ชนิด × 4 ระยะการเติบโต + เงาสมุดสะสม × 3 ขนาด (18 / 42 / 58px)
+              แสดงครบ {CROPS.length} ชนิด × 4 ระยะการเติบโต + เงาสมุดสะสม × 3 ขนาด (18 / 42 / 58px)
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
                 ['all', `ทั้งหมด (${CROPS.length})`],
-                ['base', 'ผักพื้นฐาน (10)'],
-                ['hybrid', 'พันธุ์ผสมหายาก (12)'],
+                ['base', `ผักพื้นฐาน (${BASE_CROPS.length})`],
+                ['hybrid', `พันธุ์ผสมหายาก (${HYBRID_CROPS.length})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -69,7 +69,7 @@ export const CropGallery: React.FC = () => {
         {/* Silhouette comparison strip */}
         <section className="rounded-2xl border-2 border-[#e5d5bf] bg-[#fffcf7] p-5 shadow-sm">
           <h2 className="font-display text-lg font-bold text-[#5c4738]">
-            ตรวจรูปทรงเงา (Silhouette Check — 22 ชนิด)
+            ตรวจรูปทรงเงา (Silhouette Check — {CROPS.length} ชนิด)
           </h2>
           <p className="mt-0.5 text-xs text-[#8a6a55]">
             ใช้ตรวจว่าไม่มีผัก 2 ชนิดที่มีโครงร่างเหมือนกันจนแยกไม่ออก

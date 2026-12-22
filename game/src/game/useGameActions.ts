@@ -1,3 +1,4 @@
+import {trade,recordPlant} from './market';
 import {progress,lesson,saleProof,jobAction,reserved,count,type Job,type Step} from './lessons';
 import {credit,socialize,type Gift,type Villager,type Location} from './village';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,7 +24,7 @@ import {
   generateCustomerOrder,
   getAffectedIndices,
   getDefaultSlotIdForDecor,
-  getDiscoveredCount,
+  milestoneCount,
   getEffectiveGrowDays,
   getPairKey,
   getSeedPrice,
@@ -43,7 +44,13 @@ import {
   ToolLevels,
 } from './types';
 
-export type ShopTab = 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
+// Eating bread restores stamina without rewinding the village clock.
+function afterWork(prev:GameState,energy:number){
+  const phases=['MORNING','AFTERNOON','EVENING','NIGHT'];
+  const phase=getTimePhaseFromEnergy(energy,prev.maxEnergy);
+  return phases.indexOf(phase)<phases.indexOf(prev.timePhase)?prev.timePhase:phase;
+}
+export type ShopTab = 'MARKET' | 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
 
 interface ActionSideEffects {
   sounds?: (() => void)[];
@@ -635,7 +642,7 @@ export function useGameActions() {
               ...prev,
               plots: nextPlots,
               energy: nextEnergy,
-              timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+              timePhase: afterWork(prev,nextEnergy),
             },
             effects: {
               sounds: [() => soundFX.playTill()],
@@ -736,9 +743,10 @@ export function useGameActions() {
               ...prev,
               plots: nextPlots,
               seeds: nextSeeds,
+              market:recordPlant(prev.market,prev.season,seedId),
               selectedSeedId: nextSelectedSeed,
               energy: nextEnergy,
-              timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+              timePhase: afterWork(prev,nextEnergy),
             },
             effects: {
               sounds: [() => soundFX.playPlant()],
@@ -824,7 +832,7 @@ export function useGameActions() {
               plots: nextPlots,
               energy: nextEnergy,
               waterLv3Uses: nextWaterLv3Uses,
-              timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+              timePhase: afterWork(prev,nextEnergy),
             },
             effects: {
               sounds: [() => soundFX.playWater()],
@@ -960,7 +968,7 @@ export function useGameActions() {
             ...prev,
             coins: prev.coins + bonusCoins,
             energy: nextEnergy,
-            timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
+            timePhase: afterWork(prev,nextEnergy),
             fertilizerCount: prev.fertilizerCount + bonusFert,
             todayStats: {
               ...prev.todayStats,
@@ -1005,7 +1013,7 @@ export function useGameActions() {
     (cropId: string, qty: number) => {
       applyTransition((prev) => {
         const crop = CROP_MAP[cropId];
-        if (!crop) return { next: prev };
+        if (!crop || (qty!==1 && qty!==5) || (crop.unlockRule==='discovery'&&!prev.almanac[cropId]?.discovered))return {next:prev};
         const cost = getSeedPrice(crop, prev.season, qty);
         if (prev.coins < cost) return { next: prev };
 
@@ -1029,6 +1037,7 @@ export function useGameActions() {
   const handleBuyFertilizer = useCallback(
     (qty: number) => {
       applyTransition((prev) => {
+        if(qty!==1 && qty!==5)return {next:prev};
         const cost =
           qty === 5
             ? GAME_ECONOMY.fertilizerPrice5
@@ -1379,7 +1388,7 @@ export function useGameActions() {
       applyTransition((prev) => {
         const m = ALMANAC_MILESTONES.find((item) => item.id === milestoneId);
         if (!m) return { next: prev };
-        const discoveredCount = getDiscoveredCount(prev.almanac);
+        const discoveredCount = milestoneCount(prev.almanac,m.targetCount);
         if (
           discoveredCount < m.targetCount ||
           prev.claimedMilestones.includes(milestoneId)
@@ -1460,6 +1469,14 @@ export function useGameActions() {
       handleClickPlot,
       handlePetClick,
       handleAssignDecorToSlot,
+      openMarket:()=>{
+        setShopInitialTab('MARKET');
+        applyTransition(prev=>({next:{...prev,activeModal:'SHOP'}}));
+      },
+      trade:(key:string,day:number)=>applyTransition(prev=>{
+        const next=trade(prev,key,day);
+        return next===prev?{next}:{next,effects:{sounds:[()=>soundFX.playCoin()]}};
+      }),
       handleBuySeed,
       handleBuyFertilizer,
       handleSellCrop,

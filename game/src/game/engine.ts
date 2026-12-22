@@ -1,8 +1,9 @@
+import {marketFor} from './market';
 import {lesson,restoreLesson,restoreBoard,reserved,pair} from './lessons';
 import {bonds,restoreLocation} from './village';
 import {normalizeAvatar} from './avatar';
 import {
-  ALMANAC_MILESTONES,
+  ALMANAC_MILESTONES,originalIds,
   BASE_CROPS,
   CROP_MAP,
   CROPS,
@@ -141,9 +142,7 @@ export function getSeedPrice(crop: CropDef, season: Season, qty = 1): number {
 }
 
 /** C-2: Canonical pair key for tracking failed hybrid combinations */
-export function getPairKey(cropA: string, cropB: string): string {
-  return [cropA, cropB].sort().join('|');
-}
+export {getPairKey} from './data';
 
 /** Phase D-5: Stacked sell price multiplier capped at GAME_ECONOMY.maxSellMultiplier (x2.2) */
 export function getSellPrice(
@@ -363,7 +362,7 @@ export function createNewGameState(): GameState {
     permanentSellBonus: 0,
     breedFailCount: 0,
     triedPairs: [],
-    lesson:lesson(),board:{},
+    market:marketFor(1),lesson:lesson(),board:{},
     activeTool: 'HARVEST',
     selectedSeedId: 'radish',
     activeModal: 'NONE',
@@ -653,6 +652,7 @@ export function migrateSave(raw: unknown): GameState {
     triedPairs: Array.isArray(raw.triedPairs)
       ? raw.triedPairs.filter((p): p is string => typeof p === 'string')
       : [],
+    market:marketFor(dayVal,raw.market as GameState['market'],mergedAlmanac),
     lesson:restoreLesson(raw.lesson,raw.tutorialStep),board:restoreBoard(raw.board,dayVal),
     activeTool,
     selectedSeedId,
@@ -852,6 +852,7 @@ export function advanceToNextDay(state: GameState): GameState {
     ...state,
     screen: 'DAY_SUMMARY',
     day: newDay,
+    market:marketFor(newDay,state.market,state.almanac),
     dayOfSeason: newDayOfSeason,
     season: newSeason,
     timePhase: 'MORNING',
@@ -903,13 +904,15 @@ export function consumeHarvestedCrop(
 }
 
 export function getDiscoveredCount(almanac: Record<string, AlmanacEntry>): number {
-  return Object.values(almanac).filter((e) => e.discovered).length;
+  return CROPS.filter(c=>almanac[c.id]?.discovered).length;
+}
+export function milestoneCount(almanac:GameState['almanac'],target:number){
+  return target<=originalIds.size?[...originalIds].filter(id=>almanac[id]?.discovered).length:getDiscoveredCount(almanac);
 }
 
 export function getUnclaimedMilestoneCount(state: GameState): number {
-  const count = getDiscoveredCount(state.almanac);
   return ALMANAC_MILESTONES.filter(
-    (m) => count >= m.targetCount && !state.claimedMilestones.includes(m.id)
+    (m) => milestoneCount(state.almanac,m.targetCount) >= m.targetCount && !state.claimedMilestones.includes(m.id)
   ).length;
 }
 

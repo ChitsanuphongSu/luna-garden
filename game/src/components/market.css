@@ -1,0 +1,24 @@
+.bazaar{color:#573923;font-size:14px;line-height:1.55}
+.bazaar header,.bazaar aside,.bazaar h4,.bazaar footer,.bazaar nav,.goods{display:flex;align-items:center;gap:9px}
+.bazaar header,.bazaar aside{padding:15px 18px;border-radius:18px;color:#fffae5;background:linear-gradient(115deg,#295c4a,#56824e)}
+.bazaar aside,.bazaar[data-night=true] header{margin-top:12px;background:linear-gradient(115deg,#34315e,#605688)}
+.bazaar h3{font-size:20px;font-weight:800}
+.bazaar nav{flex-wrap:wrap;margin:12px 0}
+.bazaar button{background:#386648;color:#fff9ea;padding:8px 13px;border-radius:13px;font-weight:bold;cursor:pointer;min-height:42px;flex-shrink:0}
+.bazaar nav button[aria-pressed=false],.bazaar button:disabled{background:#f3e6ca;color:#79593d}
+.bazaar button:disabled{cursor:default}
+.bazaar button:hover:enabled{box-shadow:0 2px 8px #61432955}
+.bazaar [role=status]{margin:10px 0;color:#785020}
+.stalls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,284px),1fr));gap:14px}
+.stalls:empty:before{content:'ยังไม่มีสินค้าที่ซื้อได้ในขณะนี้'}
+.stalls article{--awning:#b65847;display:flex;flex-direction:column;border:1px solid #e4cda4;border-radius:18px;overflow:hidden;background:#fffdf4;box-shadow:0 3px 0 #a87b3724;padding:0 14px 12px;gap:5px}
+.stalls article:before{content:'';height:13px;margin:0 -14px 6px;background:repeating-linear-gradient(90deg,var(--awning) 0 24px,#ffe9ba 24px 48px)}
+.stalls [data-stall=flowers]{--awning:#cf7290}
+.stalls [data-stall=ton],.stalls [data-stall=travel]{--awning:#508969}
+.stalls [data-stall=night],.stalls [data-stall=moon]{--awning:#666199}
+.stalls h4{color:var(--awning);font-size:17px;font-weight:800}
+.stalls small{margin-left:auto;font-size:12px}
+.goods{background:#faf1d9;padding:8px;border-radius:12px;justify-content:center}
+.stalls footer{margin-top:auto;justify-content:space-between;font-size:13px;padding-top:5px}
+.stalls footer button{background:var(--awning)}
+@media(max-width:540px){.bazaar nav{gap:4px}.bazaar nav button{padding:6px 8px;font-size:12px}.bazaar header p{font-size:12px}}

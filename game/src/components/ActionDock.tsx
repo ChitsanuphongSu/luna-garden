@@ -65,7 +65,8 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileMenuOpen]);
 
-  const ownedSeeds = CROPS.filter((c) => (state.seeds[c.id] ?? 0) > 0);
+  const ownedSeeds = CROPS.filter((c) => (state.seeds[c.id] ?? 0) > 0)
+    .sort((a,b)=>Number(isCropInSeason(b,state.season))-Number(isCropInSeason(a,state.season)));
   const completableOrders = getCompletableOrderCount(state);
   const unclaimedMilestones = getUnclaimedMilestoneCount(state);
   const discoveredCount = getDiscoveredCount(state.almanac);
@@ -210,7 +211,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                         }`}
                       >
                         <CropIllustration cropId={crop.id} size={24} />
-                        <span className="font-semibold">{crop.nameTh}</span>
+                        <span className="font-semibold">{crop.rarity==='legendary'?'✦ ':''}{crop.nameTh}</span>
                         <span className="tabular-nums text-[#756153]">×{count}</span>
                         <span
                           className={`text-xs ${

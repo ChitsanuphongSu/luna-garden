@@ -1144,10 +1144,25 @@ export function center(p:PlotTile,mobile:boolean){
   return [(p.col-1)*d+(mobile?.6:.643), (p.row-1)*d+2.73];
 }
 
+import {botanicalParts} from '../game/botany';
+import {newModels} from '../game/collection';
 // A picked crop uses the same silhouette and palette as its planted counterpart.
 function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean,x:number,z:number,picked=false){
   const c=CROP_MAP[id];
   const size=(mobile?.83:1.13)*(.42+progress*.58);
+  if(newModels.has(c.modelId)){
+    const stage=progress<=0?0:progress<.5?1:progress<1?2:3;
+    const scale=size*.01;
+    let top=.31;
+    for(const part of botanicalParts(c,stage)){
+      b.wind=part.color===c.palette.leaf?'leaf':undefined;
+      b.add(id==='jade_melon'?'ball':'round',golden&&part.color===c.palette.primary?gold:part.color,
+        x+part.x*scale,.31+part.y*scale,z+part.z*scale,part.w*scale,part.h*scale,part.d*scale,part.angle);
+      top=Math.max(top,.31+(part.y+part.h*.5)*scale);
+    }
+    b.wind=undefined;
+    return top;
+  }
   let y=.31;
   if(progress>0 && progress<.5 && !picked){
     b.add('blade',c.palette.leaf,x,.43,z,.48,.54,.41,.39);

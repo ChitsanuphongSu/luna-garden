@@ -154,7 +154,8 @@ export const WEATHER_INFO: Record<
   },
 };
 
-export const CROPS: CropDef[] = [
+import {expand} from './collection';
+const originals:Omit<CropDef,'modelId'|'rarity'|'unlockRule'>[] = [
   // --- 10 BASE VEGETABLES (Phase D-3 balanced) ---
   {
     id: 'radish',
@@ -448,6 +449,8 @@ export const CROPS: CropDef[] = [
   },
 ];
 
+export const originalIds=new Set(originals.map(c=>c.id));
+export const CROPS=expand(originals);
 export const CROP_MAP: Record<string, CropDef> = Object.fromEntries(
   CROPS.map((c) => [c.id, c])
 );
@@ -455,15 +458,10 @@ export const CROP_MAP: Record<string, CropDef> = Object.fromEntries(
 export const BASE_CROPS = CROPS.filter((c) => !c.isHybrid);
 export const HYBRID_CROPS = CROPS.filter((c) => c.isHybrid);
 
-export function findHybridRecipe(cropA: string, cropB: string): CropDef | null {
-  if (cropA === cropB) return null;
-  return (
-    HYBRID_CROPS.find((h) => {
-      if (!h.parents) return false;
-      const [p1, p2] = h.parents;
-      return (p1 === cropA && p2 === cropB) || (p1 === cropB && p2 === cropA);
-    }) ?? null
-  );
+export function getPairKey(a:string,b:string){return [a,b].sort().join('|')}
+const recipes=new Map(HYBRID_CROPS.map(c=>[getPairKey(...c.parents!),c]));
+export function findHybridRecipe(a:string,b:string):CropDef|null{
+  return recipes.get(getPairKey(a,b))??null;
 }
 
 export const TOOL_UPGRADES = {
@@ -636,12 +634,16 @@ export const ALMANAC_MILESTONES: AlmanacMilestone[] = [
   {
     id: 'm_22',
     targetCount: 22,
-    titleTh: 'ตำนานสมุดภาพสวนผักลูน่า',
+    titleTh: 'ตำนานสวนลูน่า · ชุดดั้งเดิม',
     rewardLabelTh: '+2,250 เหรียญ · เมล็ดบุปผาผักลูน่า ×4',
     rewardCoins: 2250,
     rewardSeedId: 'luna_blossom',
     rewardSeedCount: 4,
   },
+  ...[30,36,40].map((targetCount,i)=>({
+    id:'m_'+targetCount,targetCount,rewardCoins:0,titleTh:['นักสำรวจทุ่งหอม','ผู้รักษาป่าเมฆ','ปราชญ์พฤกษาจันทรา'][i],
+    rewardLabelTh:'ตราประดับสมุด '+['🌿','🌸','🌙'][i]
+  })),
 ];
 
 export const CUSTOMERS = [

@@ -1,3 +1,4 @@
+import {CROPS,HYBRID_CROPS} from '../game/data';
 import { SavePanel } from './SavePanel';
 import type { Saves } from '../game/storage';
 import React, { useState } from 'react';
@@ -100,7 +101,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
           {/* Clean unboxed feature highlights */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#7c6656]">
-            <span>ผัก 22 พันธุ์ (12 ลูกผสมหายาก)</span>
+            <span>ผัก {CROPS.length} พันธุ์ ({HYBRID_CROPS.length} ลูกผสม)</span>
             <span aria-hidden="true">·</span>
             <span>กลางวัน-กลางคืน &amp; 4 ฤดูกาล</span>
             <span aria-hidden="true">·</span>

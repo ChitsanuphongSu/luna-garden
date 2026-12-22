@@ -1,3 +1,4 @@
+import {HYBRID_CROPS} from '../game/data';
 import {changeOptions,levels,usePreferences,type Level} from '../game/preferences';
 import React, { useState } from 'react';
 import { BookOpen, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
@@ -91,7 +92,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </p>
           <p>
             3. ส่งผักตาม <strong>ออเดอร์ชาวบ้าน</strong> เพื่อรับโบนัส หรือนำผักพื้นฐาน 2 ชนิดเข้า{' '}
-            <strong>เรือนกระจกผสมพันธุ์</strong> เพื่อไขปริศนาหาผักหายาก 12 ชนิดลง <strong>สมุดภาพ</strong> รับรางวัลใหญ่
+            <strong>เรือนกระจกผสมพันธุ์</strong> เพื่อไขปริศนาหาผักหายาก {HYBRID_CROPS.length} ชนิดลง <strong>สมุดภาพ</strong> รับรางวัลใหญ่
           </p>
           <p>
             4. อัปเกรดอุปกรณ์ในร้านค้า (บัวรดน้ำระดับ 3 รดฟรีไม่เสียพลังงานทุกครั้งที่ 3!) คลิกลูบหัวน้องสัตว์เลี้ยงวันละครั้ง และใช้ปุ่มลัด{' '}

@@ -12,10 +12,10 @@ import {
 import { GAME_ASSETS } from '../game/assets';
 import {
   ALMANAC_MILESTONES,
-  CROPS,
+  CROPS,BASE_CROPS,HYBRID_CROPS,originalIds,
   SEASON_INFO,
 } from '../game/data';
-import { getDiscoveredCount } from '../game/engine';
+import { getDiscoveredCount,milestoneCount } from '../game/engine';
 import { GameState, Season } from '../game/types';
 import { ModalShell } from './ModalShell';
 import { CropIllustration } from './StorybookArt';
@@ -77,11 +77,14 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
   onClose,
   onClaimMilestone,
 }) => {
-  const [filter, setFilter] = useState<'ALL' | 'BASE' | 'HYBRID'>('ALL');
+  const [filter, setFilter] = useState<'ALL' | 'BASE' | 'HYBRID' | 'RARE' | 'READY' | 'SEASON'>('ALL');
   const discoveredCount = getDiscoveredCount(state.almanac);
   const pct = Math.round((discoveredCount / CROPS.length) * 100);
 
   const visibleCrops = CROPS.filter((c) => {
+    if (filter==='RARE')return c.rarity==='rare'||c.rarity==='legendary';
+    if (filter==='READY')return state.seeds[c.id]>0;
+    if (filter==='SEASON')return c.isHybrid||c.seasons.includes(state.season);
     if (filter === 'BASE') return !c.isHybrid;
     if (filter === 'HYBRID') return c.isHybrid;
     return true;
@@ -110,10 +113,11 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
               id="almanac-modal-title"
               className="font-story text-xl font-bold text-[#46362c]"
             >
-              สมุดภาพพันธุ์ผักสวนลูน่า
+              สมุดภาพพันธุ์ผักสวนลูน่า {ALMANAC_MILESTONES.filter(m=>m.targetCount>originalIds.size&&state.claimedMilestones.includes(m.id)).map(m=>
+                <span key={m.id} title={m.titleTh}>{m.rewardLabelTh.split(' ').pop()}</span>)}
             </h2>
             <p className="text-xs sm:text-sm text-[#665345] tabular-nums">
-              สะสมครบแล้ว {discoveredCount} จาก {CROPS.length} พันธุ์ ({pct}%) ·
+              สะสมแล้ว {discoveredCount} จาก {CROPS.length} พันธุ์ ({pct}%) ·
               เก็บเกี่ยวหรือผสมพันธุ์ให้ครบเพื่อรับรางวัลพิเศษ
             </p>
           </div>
@@ -162,7 +166,8 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             {ALMANAC_MILESTONES.map((m) => {
-              const reached = discoveredCount >= m.targetCount;
+              const collected=milestoneCount(state.almanac,m.targetCount);
+              const reached = collected >= m.targetCount;
               const claimed = state.claimedMilestones.includes(m.id);
               return (
                 <div
@@ -177,7 +182,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                 >
                   <div>
                     <div className="font-bold text-[#46362c] tabular-nums">
-                      ครบ {m.targetCount} พันธุ์
+                      {m.targetCount<=originalIds.size?'ชุดเดิม':'ทั้งสมุด'} · {Math.min(collected,m.targetCount)}/{m.targetCount}
                     </div>
                     <div className="mt-0.5 font-medium text-[#5e4a3d]">
                       {m.titleTh}
@@ -204,7 +209,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                       </button>
                     ) : (
                       <span className="text-xs font-medium text-[#635042] tabular-nums">
-                        อีก {m.targetCount - discoveredCount} พันธุ์
+                        อีก {m.targetCount - collected} พันธุ์
                       </span>
                     )}
                   </div>
@@ -219,8 +224,11 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
           {(
             [
               { id: 'ALL', label: `ทั้งหมด (${CROPS.length})` },
-              { id: 'BASE', label: 'ผักพื้นฐาน (10)' },
-              { id: 'HYBRID', label: 'พันธุ์ลูกผสมหายาก (12)' },
+              { id: 'BASE', label: `ผักพื้นฐาน (${BASE_CROPS.length})` },
+              { id: 'HYBRID', label: `ลูกผสม (${HYBRID_CROPS.length})` },
+              {id:'SEASON',label:'ปลูกตามฤดู'},
+              {id:'READY',label:'พร้อมปลูก'},
+              {id:'RARE',label:'หายากขึ้นไป'},
             ] as const
           ).map((t) => (
             <button
@@ -240,6 +248,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
 
         {/* C-8: Botanical Field-Notebook Specimen Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {!visibleCrops.length&&<p>ยังไม่มีเมล็ดตรงกับตัวกรองนี้</p>}
           {visibleCrops.map((crop) => {
             const entry = state.almanac[crop.id];
             const discovered = Boolean(entry?.discovered);
@@ -281,9 +290,9 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                     <h3 className="font-story text-sm font-bold text-[#46362c]">
                       {discovered ? crop.nameTh : '??? (ยังไม่ค้นพบ)'}
                     </h3>
-                    {crop.isHybrid && (
+                    {crop.rarity!=='common' && (
                       <span className="text-xs font-semibold text-[#6e3e9e]">
-                        · หายาก
+                        · {({uncommon:"พิเศษ",rare:"หายาก",legendary:"ตำนาน"})[crop.rarity]}
                       </span>
                     )}
                   </div>

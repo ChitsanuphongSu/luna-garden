@@ -37,7 +37,7 @@ const remarks:Record<Villager,[string,string,string,string]>={
 type Props={
   job:JobHandler;
   state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
-  locate:(id:Villager)=>void;visit:(d?:Door)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
+  locate:(id:Villager)=>void;visit:(d?:Door|'market')=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
 export function VillageUI({job,state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
@@ -84,6 +84,7 @@ export function VillageUI({job,state,night,light,panel,show,locate,visit,give,re
           <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
           <div className="directions">
             <button onClick={()=>visit()}>ลานน้ำพุ{current(state,'basket')?.progress===0?' · 📌 ตะกร้าริมสะพาน':''}</button>
+            <button onClick={()=>visit('market')}>ตลาดชุมชน</button>
             {doors.map(d=><button key={d.id} onClick={()=>visit(d.id)} disabled={where===d.id}>
               <i style={{background:d.color}}/>{d.name}</button>)}
           </div>
@@ -121,6 +122,7 @@ export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(
       {d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
         {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
         <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
+      {['plaza','ton','muang','rose','win','library'].includes(d)&&<button onClick={()=>use({...base,task:'market'})}>ตลาดชุมชน</button>}
       {d==='plaza' && current(state,'basket')?.progress===0 && <button onClick={()=>use({...base,task:'basket'})}>เก็บตะกร้าริมสะพาน</button>}
       {ids.filter(n=>{const s=schedule(n,state.timePhase);return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}
     </section>

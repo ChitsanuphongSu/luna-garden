@@ -21,6 +21,9 @@ export type DecorSlotId =
   | 'slot_5';
 
 export interface CropDef {
+  rarity:'common'|'uncommon'|'rare'|'legendary';
+  unlockRule:'shop'|'discovery';
+  modelId:string;
   id: string;
   nameTh: string;
   nameEn: string;
@@ -158,6 +161,7 @@ export interface DaySummaryReport {
 }
 
 export interface GameState {
+  market:import('./market').Market;
   avatar: import('./avatar').Avatar | null;
   locationId: import('./village').Location;
   spawnId: string;

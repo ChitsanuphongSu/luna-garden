@@ -79,7 +79,8 @@ export default function App() {
     reset(v=>v+1);
   }
   function useStop(s:Stop){
-    if(s.task==='basket')actions.job('basket','find',current(state,'basket')?.start??0);
+    if(s.task==='market')actions.openMarket();
+    else if(s.task==='basket')actions.job('basket','find',current(state,'basket')?.start??0);
     else if(s.door)travel(s.door);
     else if(s.npc){actions.greet(s.npc);show(s.npc)}
     else if(s.task==='exit')travel('plaza',state.locationId);
@@ -118,10 +119,11 @@ export default function App() {
   const learning=state.lesson.status==='active';
   const tutorialHighlightTool=learning?lessonTip.tool??null:null;
   const tutorialHighlightSleep=learning && lessonTip.step==='sleep';
-  function visit(d?:Door){
+  function visit(d?:Door|'market'){
     show(undefined);
     if(!d)travel('plaza');
-    else if(!world)travel(d);
+    else if(!world && d==='market'){travel('plaza');actions.openMarket()}
+    else if(!world && d!=='market')travel(d);
     else{
       if(state.locationId!=='plaza')travel('plaza',state.locationId);
       guide(d);
@@ -217,7 +219,7 @@ export default function App() {
       {state.activeModal === 'SHOP' && (
         <ShopModal
           state={state}
-          initialTab={shopInitialTab}
+          trade={actions.trade} initialTab={shopInitialTab}
           onClose={actions.handleCloseModal}
           onBuySeed={actions.handleBuySeed}
           onBuyFertilizer={actions.handleBuyFertilizer}

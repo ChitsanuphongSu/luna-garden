@@ -28,7 +28,7 @@ import {
   createNewGameState,
   generateCustomerOrder,
   getAffectedIndices,
-  getDiscoveredCount,
+  milestoneCount,getDiscoveredCount,
   getEffectiveGrowDays,
   getPairKey,
   getSeedPrice,
@@ -279,10 +279,9 @@ function simulateRun(seed: number): SimMetrics {
       }
 
       // 5. Claim Almanac Milestones
-      const discCount = getDiscoveredCount(state.almanac);
       for (const m of ALMANAC_MILESTONES) {
         if (
-          discCount >= m.targetCount &&
+          milestoneCount(state.almanac,m.targetCount) >= m.targetCount &&
           !state.claimedMilestones.includes(m.id)
         ) {
           state.claimedMilestones.push(m.id);
@@ -794,7 +793,7 @@ function printReport() {
     { label: 'ที่ดินครบ 24 แปลง (Zone 4)', target: 'วัน 12–16', values: runs.map((r) => r.allLandDay) },
     { label: 'อัปเกรดเครื่องมือ Lv.2 ครบ 3 ชิ้น', target: 'วัน 12–18', values: runs.map((r) => r.allToolsLv2Day) },
     { label: 'ค้นพบลูกผสมแรก', target: 'วัน 5–9', values: runs.map((r) => r.firstHybridDay) },
-    { label: 'ลูกผสมครบ 12 ชนิด', target: 'วัน 28–38', values: runs.map((r) => r.allHybridsDay) },
+    { label: `ลูกผสมครบ ${HYBRID_CROPS.length} ชนิด`, target: 'วัน 28–38', values: runs.map((r) => r.allHybridsDay) },
     { label: '(เสริม) ซื้อของในร้านครบทุกชิ้น', target: 'อ้างอิง', values: runs.map((r) => r.allShopBoughtDay) },
     { label: 'ซื้อทุกอย่าง + สมุดภาพครบ 100%', target: 'วัน 35–45', values: runs.map((r) => r.fullCompletionDay) },
   ];

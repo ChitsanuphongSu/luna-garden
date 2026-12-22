@@ -46,8 +46,8 @@ describe('getEffectiveGrowDays', () => {
 });
 
 describe('findHybridRecipe', () => {
-  it('matches all 12 hybrid recipes in both (A, B) and (B, A) order', () => {
-    assert.equal(HYBRID_CROPS.length, 12);
+  it('matches all 20 hybrid recipes in both (A, B) and (B, A) order', () => {
+    assert.equal(HYBRID_CROPS.length, 20);
     for (const hybrid of HYBRID_CROPS) {
       assert.ok(hybrid.parents, `${hybrid.id} should define parents`);
       const [p1, p2] = hybrid.parents;
@@ -370,5 +370,101 @@ describe('Mochi lessons and noticeboard',()=>{
     const c=jobAction(b,'mill','deliver',1);
     assert.equal(c.coins,a.coins+100);
     assert.equal(jobAction(c,'mill','deliver',1),c);
+  });
+});
+
+import {BASE_CROPS,SEASON_ORDER,originalIds,getPairKey} from './data';
+import {marketFor,nextVisit,offers,recordPlant,trade} from './market';
+import {generateCustomerOrder,getUnclaimedMilestoneCount,milestoneCount} from './engine';
+import {CROP_ART} from '../components/crops';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+
+describe('Phase L collection and village market',()=>{
+  it('renders all 160 SVG stages, silhouettes and a unique reversible recipe per hybrid',()=>{
+    assert.equal(BASE_CROPS.length,20);
+    assert.equal(new Set(CROPS.map(c=>c.modelId)).size,40);
+    assert.equal(new Set(HYBRID_CROPS.map(c=>getPairKey(...c.parents!))).size,20);
+    for(const c of CROPS){
+      for(const component of Object.values(CROP_ART[c.id])){
+        for(const silhouette of [false,true]){
+          const html=renderToStaticMarkup(createElement(component,{size:18,silhouette}));
+          assert.match(html,/<svg/);
+          assert.doesNotMatch(html,/NaN|undefined/);
+        }
+      }
+      if(!c.isHybrid||originalIds.has(c.id))continue;
+      const [a,b]=c.parents!.map(id=>CROP_MAP[id]);
+      assert.ok(!a.isHybrid&&!b.isHybrid);
+      assert.equal(c.growDays,Math.max(a.growDays,b.growDays)+1);
+      assert.equal(c.sellPrice,Math.round((a.sellPrice+b.sellPrice)*1.3/5)*5);
+      assert.equal(c.seedPrice,Math.round(c.sellPrice*.35));
+    }
+  });
+  it('separates original milestones from new discoveries and preserves claims',()=>{
+    const s=createNewGameState();
+    for(const id in s.almanac){
+      if(!originalIds.has(id))delete s.almanac[id];
+      else s.almanac[id].discovered=true;
+    }
+    s.claimedMilestones=['m_4','m_22'];
+    const restored=migrateSave(s);
+    assert.equal(Object.keys(restored.almanac).length,40);
+    assert.deepEqual(restored.claimedMilestones,s.claimedMilestones);
+    assert.equal(milestoneCount(restored.almanac,22),22);
+    restored.almanac.carrot.discovered=false;
+    restored.almanac.pea.discovered=true;
+    assert.equal(milestoneCount(restored.almanac,22),21);
+    assert.equal(milestoneCount(restored.almanac,30),22);
+    for(const e of Object.values(restored.almanac))e.discovered=true;
+    const before=getUnclaimedMilestoneCount(restored);
+    restored.claimedMilestones.push('m_30','m_36','m_40');
+    assert.equal(getUnclaimedMilestoneCount(migrateSave(restored)),before-3);
+  });
+  it('orders only obtainable crops in all seasons and keeps a breeding reserve',()=>{
+    for(const season of SEASON_ORDER)for(let i=0;i<80;i++){
+      for(const item of generateCustomerOrder(season,['pearl_pea'],i).items){
+        const c=CROP_MAP[item.cropId];
+        assert.ok(c.isHybrid?c.id==='pearl_pea':c.seasons.includes(season));
+      }
+    }
+    const s=createNewGameState();
+    for(const c of CROPS)s.harvested[c.id]={normal:1,golden:1};
+    const plan=computeSellAllPlan(s,{keepForOrders:false,keepOneForBreeding:true});
+    assert.equal(plan.soldCount,60);
+    for(const c of BASE_CROPS)assert.equal(plan.nextHarvested[c.id].normal,1);
+  });
+  it('charges once per unit, saves stock, rejects stale orders and restocks at dawn',()=>{
+    let s=createNewGameState();s.coins=500;
+    const o=offers(s).find(x=>x.key==='flowers')!;
+    for(let i=0;i<o.left;i++)s=trade(s,o.key,1);
+    assert.equal(s.coins,500-o.price*3);
+    const reloaded=migrateSave(s);
+    assert.deepEqual(offers(reloaded),offers(s));
+    assert.equal(trade(reloaded,'flowers',1),reloaded);
+    const tomorrow=advanceToNextDay(reloaded);
+    assert.equal(trade(tomorrow,'flowers',1),tomorrow);
+    assert.equal(offers(tomorrow).find(o=>o.key==='flowers')!.left,3);
+    assert.equal(trade({...s,coins:0},'bread',1).coins,0);
+  });
+  it('checks time, visit days, profession unlocks and permanent kitchen delivery',()=>{
+    const s=createNewGameState();s.coins=1000;
+    for(const key of ['travel','night','muang','bread','ton'])assert.equal(trade(s,key,1),s);
+    assert.equal(nextVisit(6),10);
+    const visit={...s,day:3,market:marketFor(3)};
+    assert.ok(trade(visit,'travel',3).coins<visit.coins);
+    assert.equal(trade({...s,timePhase:'NIGHT'},'night',1).fertilizerCount,s.fertilizerCount+2);
+    const m=recordPlant(s.market,'SPRING','pea');
+    assert.equal(recordPlant(m,'SPRING','pea'),m);
+    assert.equal(recordPlant(m,'SPRING','garlic'),m);
+    assert.ok(trade({...s,market:recordPlant(m,'SPRING','lavender')},'ton',1).coins<s.coins);
+    s.bonds.ton.score=10;
+    assert.ok(trade(s,'ton',1).coins<s.coins);
+    s.harvested.carrot={normal:0,golden:1};s.harvested.cabbage={normal:1,golden:0};
+    const delivered=trade(s,'deliver',1);
+    assert.equal(delivered.harvested.carrot.golden,0);
+    assert.equal(delivered.harvested.cabbage.normal,0);
+    assert.equal(trade(delivered,'deliver',1),delivered);
+    assert.ok(migrateSave(advanceToNextDay(delivered)).market.kitchen);
   });
 });

@@ -177,7 +177,13 @@ export function village(night:boolean,season:Season,clock={value:0}){
     }else{
       group.add(townHouse(d,night));
       if(id==='shop'){
-        awning(b,8.62,-3.25,'#f8b638');
+        awning(b,8.62,-3.25,night?'#76519e':'#f8b638');
+        for(const side of [-1,1]){
+          const x=8.62+side*.65;
+          b.add('tube',wood,x,1.32,-2.6,.035,.45,.035);
+          b.add('ball',night?'#ffe599':'#e77b57',x,1.15,-2.6,.29,.38,.29);
+          if(night)b.light(x,.12,-1.91,1.62);
+        }
         for(const sign of [-1,1]){
           b.add('soft',wood,8.62+sign*.64,.33,-2.11,1.19,.53,.7);
           for(let j=-2;j<=2;j++)flower(b,8.62+sign*.64+j*.21,-2.11,sign>0?'#ff8caa':'#ffd75b',.18);

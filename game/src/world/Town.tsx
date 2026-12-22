@@ -13,7 +13,7 @@ import {residents} from '../game/residents';
 import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
-export type Stop=Point & {name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'|'basket'};
+export type Stop=Point & {name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
 type Props={revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
@@ -29,6 +29,7 @@ export function stations(state:GameState){
     else if(where==='glass')add('HYBRID','โต๊ะผสมพันธุ์');
     else if(where==='library')add('ALMANAC','สมุดพืช');
     else add('note','สมุดเจ้าบ้าน');
+    if(['ton','muang','rose','win','library'].includes(where))add('market','ตลาดชุมชน',-2,-1,'ซื้อ');
   }
   const paths=new Map<Stop,Point[]>();
   for(const npc of ids){
@@ -39,6 +40,7 @@ export function stations(state:GameState){
     paths.set(s,where==='plaza'?route(s,plan.end):[]);
   }
   if(where==='plaza'){
+    add('market','ตลาดชุมชน',8.62,-1.4,'ซื้อ');
     const basket=current(state,'basket');
     if(basket && !basket.progress && !list.some(s=>s.task==='basket'))add('basket','ตะกร้าริมสะพาน',9.5,0,'เก็บ');
   }
@@ -65,7 +67,7 @@ export default function Town(props:Props){
   useEffect(()=>{
     const target=props.destination;
     if(target){
-      aim.current=site.list.findIndex(t=>typeof target==='string'?t.door===target:t.npc===target.npc);
+      aim.current=site.list.findIndex(t=>target==='market'?t.task==='market':typeof target==='string'?t.door===target:t.npc===target.npc);
       zoom(false);props.arrive();
     }
   },[props.destination,outside,site]);
@@ -267,7 +269,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       const el=buttons.current[i];if(!el)return;
       const facade=!!s.door;
       const aboveDoor=facade && !wide;
-      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?(celebrating.has(s)?3.74:2.82):s.task==='exit'?.28:outside?.17:2.05,
+      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?(celebrating.has(s)?3.74:2.82):s.task==='exit'?.28:s.task==='market'&&outside?3.64:outside?.17:2.05,
         s.z+(facade?-.45:s.door?.89:0)).project(camera);
       const hidden=Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
       if(el.hidden!==!!hidden)el.hidden=!!hidden;
@@ -278,7 +280,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       if(!wide){
         if(s.npc && Math.abs(s.x-pos.x)<1.4 && s.z>pos.z && s.z-pos.z<2)y-=Math.min(64,scale*.72);
         const top=w<600?194:138;
-        if(s.npc && y<top && h>550)y=top;
+        if((s.npc||s.task==='market') && y<top && h>550)y=top;
         const initial=y;
         const direction=y<top+50?1:-1;
         for(let k=0;k<placed.length;k++){

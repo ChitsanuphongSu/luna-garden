@@ -1,3 +1,5 @@
+import {Market} from './Market';
+import type {Trade} from '../game/market';
 import {count,reserved} from '../game/lessons';
 import {ResidentPortrait} from './ResidentPortrait';
 import React, { useMemo, useState } from 'react';
@@ -38,10 +40,11 @@ import { GameState, ToolLevels } from '../game/types';
 import { ModalShell } from './ModalShell';
 import { CropIllustration, DecorSprite, PetSprite } from './StorybookArt';
 
-type ShopSubTab = 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
+type ShopSubTab = 'MARKET' | 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
 
 interface ShopModalProps {
   state: GameState;
+  trade:Trade;
   initialTab?: ShopSubTab;
   onClose: () => void;
   onBuySeed: (cropId: string, qty: number) => void;
@@ -56,7 +59,7 @@ interface ShopModalProps {
 
 export const ShopModal: React.FC<ShopModalProps> = ({
   state,
-  initialTab = 'SEEDS',
+  trade,initialTab = 'SEEDS',
   onClose,
   onBuySeed,
   onBuyFertilizer,
@@ -77,13 +80,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const [keepForOrders, setKeepForOrders] = useState(!training);
 
   // Eligible seeds to buy: All base crops (sorted with in-season first!) + discovered hybrid crops
-  const sortedBaseSeeds = [...BASE_CROPS].sort((a, b) => {
+  const [mode,filter]=useState('ทั้งหมด');
+  function eligible(c:typeof BASE_CROPS[number]){
+    if(mode==='ฤดูนี้')return isCropInSeason(c,state.season);
+    if(mode==='หายาก')return c.rarity==='rare'||c.rarity==='legendary';
+    if(mode==='พร้อมปลูก')return state.seeds[c.id]>0;
+    return true;
+  }
+  const sortedBaseSeeds = BASE_CROPS.filter(eligible).sort((a, b) => {
     const aIn = isCropInSeason(a, state.season) ? 0 : 1;
     const bIn = isCropInSeason(b, state.season) ? 0 : 1;
     return aIn - bIn || a.seedPrice - b.seedPrice;
   });
   const unlockedHybridSeeds = HYBRID_CROPS.filter(
-    (c) => state.almanac[c.id]?.discovered
+    (c) => eligible(c)&&state.almanac[c.id]?.discovered
   );
 
   // Harvested barn list
@@ -109,6 +119,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const tabs: { id: ShopSubTab; label: string; icon: React.ReactNode }[] = [
     { id: 'SEEDS', label: 'เมล็ดและปุ๋ย', icon: <Sprout className="h-3.5 w-3.5" /> },
+    { id:'MARKET',label:'ตลาดชุมชน',icon:<Flower2 size={16}/> },
     { id: 'SELL', label: `ยุ้งฉางขายผัก (${barnItems.reduce((s, i) => s + i.count, 0)})`, icon: <Package className="h-3.5 w-3.5" /> },
     { id: 'TOOLS', label: 'อัปเกรดอุปกรณ์', icon: <Hammer className="h-3.5 w-3.5" /> },
     { id: 'LAND', label: 'ขยายแปลงผัก', icon: <Map className="h-3.5 w-3.5" /> },
@@ -149,9 +160,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 id="shop-modal-title"
                 className="font-story text-xl sm:text-2xl font-bold text-[#46362c]"
               >
-                ร้านค้าสวนลูน่าและยุ้งฉาง
+                {tab==='MARKET'?'ตลาดลูน่า':'ร้านค้าสวนลูน่าและยุ้งฉาง'}
               </h2>
-              <div className="mt-1 inline-block rounded-xl border border-[#e3d2ba] bg-[#fdfbf4] px-3 py-1.5 text-xs text-[#5e4a3d]">
+              <div hidden={tab==='MARKET'} className="mt-1 rounded-xl border border-[#e3d2ba] bg-[#fdfbf4] px-3 py-1.5 text-xs text-[#5e4a3d]">
                 &ldquo;ยินดีต้อนรับจ้า! ตอนนี้คือ{' '}
                 <strong className="text-[#46362c]">{SEASON_INFO[state.season].nameTh}</strong>{' '}
                 — ผักประจำฤดูขายได้แพงขึ้น +{Math.round(GAME_ECONOMY.inSeasonSellBonus * 100)}% (เมล็ดนอกฤดูราคา ×{GAME_ECONOMY.offSeasonSeedMultiplier} และโตช้าลง +1 วัน)&rdquo;
@@ -196,7 +207,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div key={tab} className="flex-1 overflow-y-auto p-5">
+          {tab==='MARKET' && <Market state={state} trade={trade}/>}
           {/* TAB 1: SEEDS & FERTILIZER */}
           {tab === 'SEEDS' && (
             <div className="space-y-5">
@@ -235,10 +247,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-1">
+                {['ทั้งหมด','ฤดูนี้','หายาก','พร้อมปลูก'].map(m=><button key={m} aria-pressed={mode===m}
+                  className="min-h-11 rounded-xl px-3 text-sm bg-amber-100 text-amber-950 aria-pressed:bg-green-800 aria-pressed:text-white" onClick={()=>filter(m)}>{m}</button>)}
+              </div>
+              {!sortedBaseSeeds.length&&!unlockedHybridSeeds.length&&<p>ยังไม่มีเมล็ดตรงกับตัวกรองนี้ ลองค้นพบพันธุ์ใหม่ที่เรือนผสมพันธุ์</p>}
               {/* Base Seeds Grid */}
               <div>
                 <h3 className="font-story mb-3 text-base font-bold text-[#46362c]">
-                  เมล็ดพันธุ์ผัก (จัดเรียงผักประจำฤดูขึ้นก่อน)
+                  {sortedBaseSeeds.length>0?'เมล็ดพันธุ์ผัก · ประจำฤดูขึ้นก่อน':''}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {sortedBaseSeeds.map((crop) => {
@@ -251,7 +268,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     return (
                       <div
                         key={crop.id}
-                        className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+                        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 ${
                           inSeason
                             ? 'border-[#d5e3d2] bg-[#fdfbf4]'
                             : 'border-[#e8d9c8] bg-[#faf5ec]'
