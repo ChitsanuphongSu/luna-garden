@@ -1,3 +1,4 @@
+import {ResidentPortrait} from './ResidentPortrait';
 import React, { useMemo, useState } from 'react';
 import {
   Check,
@@ -137,13 +138,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
         <div className="flex items-center justify-between gap-4 border-b border-[#e5d5be] bg-[#f8f0e0] px-5 py-4">
           <div className="flex items-center gap-4 min-w-0">
-            <img
-              src={GAME_ASSETS.shopkeeper}
-              alt="เจ้าของร้านเมล็ดพันธุ์สวนลูน่า"
-              loading="lazy"
-              decoding="async"
-              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-2 border-[#d7c1a3] object-cover shadow-xs shrink-0"
-            />
+            <ResidentPortrait id="shopkeeper"/>
             <div className="min-w-0">
               <h2
                 id="shop-modal-title"

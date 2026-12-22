@@ -1,3 +1,4 @@
+import {normalizeAvatar} from './avatar';
 import {
   ALMANAC_MILESTONES,
   BASE_CROPS,
@@ -670,6 +671,7 @@ export function migrateSave(raw: unknown): GameState {
     activeTool,
     selectedSeedId,
     activeModal: 'NONE', // Transient UI state stripped
+    ...(raw.avatar ? {avatar:normalizeAvatar(raw.avatar)} : {}),
     soundEnabled: typeof raw.soundEnabled === 'boolean' ? raw.soundEnabled : true,
     todayStats: {
       coinsEarned: toSafeNumber(rawStats.coinsEarned, 0, 0),

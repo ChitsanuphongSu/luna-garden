@@ -1,3 +1,4 @@
+import {normalizeAvatar,starter,randomAvatar} from './avatar';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { advanceToNextDay, createNewGameState, placeDecor, SAVE_STORAGE_KEY as main, LEGACY_SAVE_STORAGE_KEY as legacy } from './engine';
@@ -129,4 +130,31 @@ it('validates ownership, unique placement and confirmed replacement', () => {
 
 it('distinguishes completion from target window', () => {
   assert.match(summarizeDays([4,8,null],[3,5]),/มัธยฐาน 6 สำเร็จ 2\/3 ในกรอบ 1\/3/);
+});
+
+it('preserves old garden and summary while fitting clothes and reloading',()=>{
+  const legacy=parseSave(fixture(3,true));
+  assert.ok(legacy.status==='ok');
+  assert.equal(legacy.state.avatar,null);
+  const avatar=randomAvatar();
+  const loaded=parseSave(serialize({...legacy.state,avatar}));
+  assert.ok(loaded.status==='ok');
+  assert.deepEqual(loaded.state.avatar,avatar);
+  for(const k of ['day','coins','pets','lastDaySummary'] as const)
+    assert.deepEqual(loaded.state[k],legacy.state[k]);
+  assert.deepEqual(advanceToNextDay(loaded.state).avatar,avatar);
+});
+
+it('repairs individual invalid appearance IDs without changing valid choices',()=>{
+  const a=normalizeAvatar();
+  a.bodyId='boy';
+  a.partIds.hat=3;
+  a.partIds.top=-1;
+  a.paletteIds.top=11;
+  a.paletteIds.skin=6;
+  a.paletteIds.shoes=1.5;
+  const loaded=parseSave(serialize({...createNewGameState(),avatar:a}));
+  assert.ok(loaded.status==='ok');
+  assert.deepEqual(loaded.state.avatar,{bodyId:'boy',partIds:{...starter.partIds,hat:3},
+    paletteIds:{...starter.paletteIds,top:11}});
 });

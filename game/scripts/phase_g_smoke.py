@@ -33,6 +33,7 @@ with sync_playwright() as pw:
     page.on("console",lambda msg:print(msg.text) if msg.type=="error" else None)
     page.goto(url+"?world=3d")
     click("เริ่มปลูกผักเลย")
+    click("เข้าสวน")
     page.locator("canvas").wait_for()
     print(page.evaluate("""() => {
       const gl=document.querySelector('canvas').getContext('webgl2')

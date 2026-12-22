@@ -16,7 +16,7 @@ import { PCFShadowMap } from 'three';
 import { WeatherParticles } from '../components/scene/WeatherParticles';
 import type { GameState, PlotActionEffect, FloatingFeedback } from '../game/types';
 import { CROP_MAP } from '../game/data';
-import { beds, building, bunny, center, farmer, landscape, release } from './models';
+import { beds, building, bunny, center, companion, dressedFarmer, landscape, release } from './models';
 
 interface Props {
   state:GameState;
@@ -61,8 +61,12 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
   const house=useMemo(()=>building(true,night,wind),[night,wind]);
   const greenhouse=useMemo(()=>building(false,night,wind),[night,wind]);
   const crops=useMemo(()=>beds(state.plots.filter(p=>p.zone===1),mobile,wind),[state.plots,mobile,wind]);
-  const player=useMemo(farmer,[]);
+  const player=useMemo(()=>dressedFarmer(state.avatar??undefined),[state.avatar]);
   const mochi=useMemo(bunny,[]);
+  const dog=useMemo(()=>state.pets.pangpond.owned?companion('pangpond'):null,[state.pets.pangpond.owned]);
+  const cat=useMemo(()=>state.pets.marmalade.owned?companion('marmalade'):null,[state.pets.marmalade.owned]);
+  useEffect(()=>()=>{if(dog)release(dog.base)},[dog]);
+  useEffect(()=>()=>{if(cat)release(cat.base)},[cat]);
   const chores=useMemo(()=>gardenActions(player,mochi),[player,mochi]);
   const walk=useMemo(()=>gardenWalk(player,mochi),[player,mochi]);
   const activeTrip=useRef<Destination|null>(null);
@@ -125,6 +129,12 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
       wind.value=t;
       player.update(t);
       mochi.update(t);
+      cat?.update(t);
+      if(dog){
+        dog.update(t);
+        dog.base.position.x=(mobile?1.46:2.5)+Math.sin(t*.87)*(mobile?.81:1.46);
+        dog.base.rotation.y=1.25*Math.tanh(Math.cos(t*.87)*4);
+      }
       ears.current.forEach((ear,i)=>{
         if(!ear)return;
         const flick=Math.pow(Math.max(0,Math.sin(t*1.68+i*.52)),8);
@@ -191,6 +201,8 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
     <primitive object={house} position={[-x,0,z]} rotation-y={.27} scale={scale}/>
     <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
     <primitive object={crops}/>
+    {dog&&<primitive object={dog.base} position={[mobile?1.46:2.5,0,.15]} scale={mobile?.76:1}/>}
+    {cat&&<primitive object={cat.base} position={[mobile?-2.0:-3.47,0,.14]} rotation-y={.63} scale={mobile?.82:1.1}/>}
     <primitive object={player.base} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
     <group>
       <primitive object={mochi.base} position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}/>

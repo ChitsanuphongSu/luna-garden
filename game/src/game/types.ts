@@ -158,7 +158,7 @@ export interface DaySummaryReport {
 }
 
 export interface GameState {
-  avatar: null;
+  avatar: import('./avatar').Avatar | null;
   locationId: 'garden';
   spawnId: 'entrance';
   saveVersion: number;

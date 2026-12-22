@@ -175,7 +175,7 @@ export function useGameActions() {
   // Keyboard shortcuts (1-6 switches tools; Escape is managed by ModalShell focus stack)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (state.screen !== 'PLAYING') return;
+      if (state.screen !== 'PLAYING' || !state.avatar) return;
       if (state.activeModal !== 'NONE' || sleepConfirmInfo !== null) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -205,7 +205,7 @@ export function useGameActions() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.screen, state.activeModal, sleepConfirmInfo, applyTransition]);
+  }, [state.screen, state.avatar, state.activeModal, sleepConfirmInfo, applyTransition]);
 
   const handleToggleSound = useCallback(() => {
     applyTransition((prev) => {
@@ -234,8 +234,8 @@ export function useGameActions() {
     }));
   }, [applyTransition]);
 
-  const replaceGarden = useCallback((next: GameState) => {
-    const error = saveGame(next, true);
+  const replaceGarden = useCallback((next: GameState, replace=true) => {
+    const error = saveGame(next, replace);
     if (error) return error;
     clearTimers();
     setFeedbacks([]);
@@ -252,12 +252,12 @@ export function useGameActions() {
     return null;
   }, [clearTimers]);
 
-  const handleStartNew = useCallback(() => {
+  const handleStartNew = useCallback((avatar:import('./avatar').Avatar) => {
     const fresh = createNewGameState();
     fresh.screen = 'PLAYING';
     fresh.soundEnabled = stateRef.current.soundEnabled;
-    const error = replaceGarden(fresh);
-    if (error) window.alert('ยังไม่ได้เปลี่ยนสวน • ' + error);
+    fresh.avatar=avatar;
+    return replaceGarden(fresh);
   }, [replaceGarden]);
 
   const handleOpenModal = useCallback(

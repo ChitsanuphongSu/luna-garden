@@ -14,6 +14,9 @@ import { GardenScene } from './components/scene/GardenScene';
 import { ToolId } from './game/types';
 import { useGameActions } from './game/useGameActions';
 
+import type {Avatar} from './game/avatar';
+import {starter} from './game/avatar';
+import {Wardrobe} from './components/Wardrobe';
 const Garden3D = lazy(() => import('./world/Garden3D'));
 
 class SceneBoundary extends Component<{children: ReactNode; exit: () => void}> {
@@ -56,6 +59,17 @@ export default function App() {
     } catch { exit(); }
   }, [world, exit]);
 
+  const [editor,setEditor]=useState<'new'|'edit'|null>(null);
+  const legacy=!editor && state.screen==='PLAYING' && !state.avatar;
+  if(editor || legacy) return <Wardrobe mode={editor??'legacy'}
+    initial={editor==='new'?starter:state.avatar??starter}
+    back={()=>setEditor(null)}
+    confirm={(avatar:Avatar)=>{
+      const error=editor==='new'?actions.handleStartNew(avatar):replaceGarden({...state,avatar,activeModal:'NONE'},false);
+      if(error) window.alert('ยังไม่ได้เปลี่ยนสวน • '+error);
+      else setEditor(null);
+    }}/>;
+
   if (state.screen === 'TITLE_MENU') {
     return (
       <TitleScreen
@@ -65,8 +79,8 @@ export default function App() {
         savedState={savedSnapshot}
         soundEnabled={state.soundEnabled}
         onToggleSound={actions.handleToggleSound}
-        onStartContinue={actions.handleStartContinue}
-        onStartNew={actions.handleStartNew}
+        onStartContinue={savedSnapshot?actions.handleStartContinue:()=>setEditor('new')}
+        onStartNew={()=>setEditor('new')}
       />
     );
   }
@@ -204,7 +218,8 @@ export default function App() {
           onToggleSound={actions.handleToggleSound}
           onReplayTutorial={actions.handleReplayTutorial}
           onExport={() => downloadSave(serialize(state))}
-          onResetGame={actions.handleStartNew}
+          onWardrobe={()=>setEditor('edit')}
+          onResetGame={()=>setEditor('new')}
           onClose={actions.handleCloseModal}
         />
       )}

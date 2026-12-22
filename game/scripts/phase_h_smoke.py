@@ -1,0 +1,108 @@
+"""Run from game/ after npm run build with Chrome, Playwright."""
+from pathlib import Path
+import json
+from playwright.sync_api import sync_playwright
+
+out = Path('../docs/Phase Reports')
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+from threading import Thread
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory='dist'))
+Thread(target=server.serve_forever, daemon=True).start()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel="chrome", headless=True)
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.emulate_media(reduced_motion="no-preference")
+    page.set_default_timeout(5000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
+    def click(text):
+        page.get_by_text(text, exact=True).click()
+    def capture(name):
+        page.wait_for_timeout(500)
+        assert not page.locator("vite-error-overlay").count()
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        page.screenshot(path=out / (name + '.jpg'), quality=94)
+    page.set_default_timeout(20000)
+    url=f"http://127.0.0.1:{server.server_port}/"
+    page.on("pageerror",lambda e:print(e))
+    page.on("console",lambda msg:print(msg.text) if msg.type=="error" else None)
+    page.goto(url+"?world=3d")
+    click("เริ่มปลูกผักเลย")
+    page.set_default_timeout(5000)
+    def btn(name):page.get_by_role('button',name=name,exact=True).click()
+    page.locator('canvas').wait_for()
+    page.wait_for_timeout(1100)
+    capture('H-creator')
+    click("ชาย")
+    click("ทรงผม")
+    click("ผมสั้น")
+    btn("หมึก")
+    click("หมวก")
+    click("เบเรต์")
+    btn("มิ้นต์")
+    page.set_viewport_size(dict(width=390,height=844))
+    capture('H-mobile')
+    print(errors)
+
+
+    page.mouse.move(155,180)
+    page.mouse.down()
+    page.mouse.move(320,180,steps=6)
+    page.mouse.up()
+    page.wait_for_timeout(320)
+    capture('H-back')
+    for i in range(4):btn('หมุนขวา')
+    btn('ซูมใบหน้า')
+    capture('H-zoom')
+    btn('ดูเต็มตัว')
+    click('เสื้อ')
+    click('เสื้อกั๊ก')
+    btn('ทานตะวัน')
+    click('ท่อนล่าง')
+    click('ขาสั้น')
+    click('รองเท้า')
+    click('ผ้าใบ')
+    click('เข้าสวน')
+    page.get_by_label("วิธีเล่นและตั้งค่า").wait_for()
+    page.wait_for_timeout(1600)
+    capture('H-garden')
+    def saved():return page.evaluate("JSON.parse(localStorage.getItem('luna-garden-save-v3'))")
+    a=saved()['avatar']
+    assert a['partIds']==dict(hair=1,hat=1,top=3,bottom=1,shoes=1) and a['bodyId']=='boy'
+    page.reload()
+    click('เข้าสวนต่อจากเดิม')
+    btn('วิธีเล่นและตั้งค่า')
+    click('ตู้เสื้อผ้า · แต่งตัวฟรี')
+    for _ in range(20):click('สุ่ม')
+    click('กลับ')
+    assert saved()['avatar']==a
+    click('ตู้เสื้อผ้า · แต่งตัวฟรี')
+    click('หญิง')
+    click('บันทึก')
+    assert saved()['avatar']['bodyId']=='girl'
+    page.reload()
+    click('เริ่มสวนใหม่')
+    click('ยืนยันเริ่มใหม่')
+    click('สุ่ม')
+    click('กลับ')
+    assert saved()['avatar']['bodyId']=='girl'
+    assert not errors
+    page.evaluate("""()=>{let k='luna-garden-save-v3',s=JSON.parse(localStorage.getItem(k));delete s.avatar;s.pets.pangpond.owned=s.pets.marmalade.owned=true;s.day=5;s.coins=456;localStorage.setItem(k,JSON.stringify(s))}""")
+    page.reload()
+    click("เข้าสวนต่อจากเดิม")
+    click("ชุดเริ่มต้น")
+    page.wait_for_timeout(1900)
+    capture('H-pets')
+    assert saved()['day']==5 and saved()['coins']==456 and saved()['pets']['pangpond']['owned']
+    page.add_init_script("HTMLCanvasElement.prototype.getContext=new Proxy(HTMLCanvasElement.prototype.getContext,{apply(t,c,a){return a[0]=='webgl2'?null:Reflect.apply(t,c,a)}})")
+    page.reload()
+    click("เริ่มสวนใหม่")
+    click("ยืนยันเริ่มใหม่")
+    page.get_by_label('ภาพตัวอย่างชาวสวน').wait_for()
+    click('กลับ')
+    print('legacy pets fallback OK',errors)
+    assert not errors,errors
+    browser.close()

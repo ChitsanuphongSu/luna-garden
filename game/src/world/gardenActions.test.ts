@@ -1,3 +1,6 @@
+import {residents} from '../game/residents';
+import {randomAvatar,normalizeAvatar} from '../game/avatar';
+import {dressedFarmer,companion} from './models';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { InstancedMesh } from 'three';
@@ -175,4 +178,21 @@ it('adds a rising sparkle only when the harvested tile was golden',()=>{
   tick(26);
   assert.equal(dots.count,ordinary+10);
   dispose();
+});
+
+it('builds resident outfits and twenty random looks using the same animated rig',()=>{
+  for(const a of [...Object.values(residents).map(r=>r[3]),...Array.from({length:20},randomAvatar)]){
+    assert.deepEqual(normalizeAvatar(a),a);
+    const actor=dressedFarmer(a);
+    actor.update(.75);
+    actor.base.updateMatrixWorld();
+    assert.equal(actor.parts.hat.children.length===0,a.partIds.hat===3);
+    actor.base.traverse(node=>assert.ok(node.matrixWorld.elements.every(Number.isFinite)));
+    release(actor.base);
+  }
+  for(const id of ['pangpond','marmalade'] as const){
+    const pet=companion(id);
+    pet.update(2);
+    release(pet.base);
+  }
 });
