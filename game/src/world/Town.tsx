@@ -65,7 +65,7 @@ export default function Town(props:Props){
     if(!state.soundEnabled||!outside)return;
     return soundFX.garden(night,state.weather==='RAINY');
   },[night,outside,state.soundEnabled,state.weather]);
-  return <div className="town-scene absolute inset-0" data-town={state.locationId}>
+  return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
     <div key={props.revision} className="town-fade"/>
     <Canvas orthographic dpr={[.8,1.35]} gl={{antialias:true}} shadows="soft">
       <Scene {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
@@ -86,7 +86,7 @@ function animate(rig:Rig,p:Point,yaw:number,t:number,walk:boolean,outside:boolea
   rig.base.rotation.y=yaw;
   rig.update(t);
   rig.legs.forEach((leg,i)=>leg.rotation.x=walk?.58*Math.sin(t*13+i*Math.PI):0);
-  if(walk)rig.torso.position.y+=.045*Math.abs(Math.sin(t*13));
+  rig.torso.position.y=.5+(walk?.045*Math.abs(Math.sin(t*13)):0);
 }
 function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
   sign:React.RefObject<HTMLOutputElement|null>;site:ReturnType<typeof stations>;buttons:React.RefObject<(HTMLButtonElement|null)[]>;input:Direction;
@@ -142,7 +142,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       if(s){
         stop();m.goal=i;
         const to=outside?s:{x:s.x,z:Math.min(3,Math.max(-1.25,s.z))};
-        m.path=route(pos,to,!outside);
+        m.path=dist(pos,s)<=1.48?[]:route(pos,to,!outside);
         // Stand one pace away instead of walking into the host or door.
         while(m.path.length && dist(m.path.at(-2)??pos,s)<=1.07)m.path.pop();
       }
@@ -211,16 +211,18 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     m.x=damp(m.x,!outside||wide?0:T.MathUtils.clamp(pos.x,-16,16));
     m.z=damp(m.z,!outside||wide?0:pos.z);
     camera.layers.enable(1);
-    camera.position.set(m.x,25,m.z+29);camera.lookAt(m.x,.9,m.z);
+    camera.position.set(m.x,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
     camera.zoom=scale;camera.updateProjectionMatrix();camera.updateMatrixWorld();
     for(const d of doors){
       const g=landscape.getObjectByName(d.id);
-      if(g)g.visible=wide || Math.abs(pos.x-d.x)>2.18 || pos.z>d.z-2.68 || pos.z<d.z-6.5;
+      if(g)g.visible=wide || Math.abs(pos.x-g.position.x)>2.55 || pos.z>d.z-2.68 || pos.z<d.z-6.5;
     }
     list.forEach((s,i)=>{
       const el=buttons.current[i];if(!el)return;
-      point.set(s.x,s.npc?1.84:s.task==='exit'?.28:outside?2.7:2.05,s.z).project(camera);
-      const hidden=Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>7.6));
+      const facade=wide && s.door;
+      point.set(s.x,facade?1.9:s.npc?2.25:s.task==='exit'?.28:outside?.17:2.05,
+        s.z+(facade?-.45:s.door?.89:0)).project(camera);
+      const hidden=Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
       el.hidden=!!hidden;
       el.style.transform='translate(-50%,-50%) translate('+((1+point.x)*w/2)+'px,'+((1-point.y)*h/2)+'px)';
     });

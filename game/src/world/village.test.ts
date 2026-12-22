@@ -83,3 +83,25 @@ it('checks 9/15/20/24 fixed beds, every tool footprint, 88 growth models and six
     assert.ok(g.children.length>0);release(g);
   }
 });
+
+import {townHouse} from './townArchitecture';
+import {InstancedMesh,Vector3} from 'three';
+
+it('keeps each angled facade on the same doorstep under both lighting presets',()=>{
+  const shapes=new Set<string>();
+  for(const door of doors){
+    if(door.id==='garden'||door.id==='hall')continue;
+    for(const night of [false,true]){
+      const facade=townHouse(door,night);
+      const step=facade.localToWorld(new Vector3(0,0,2.19));
+      assert.ok(Math.hypot(step.x-door.x,step.z-door.z)<1e-5,door.id);
+      assert.ok(facade.children.length>0);
+      facade.traverse(node=>{
+        if(node instanceof InstancedMesh)assert.ok(node.instanceMatrix.array.every(Number.isFinite),door.id);
+      });
+      shapes.add(facade.scale.toArray().join(','));
+      release(facade);
+    }
+  }
+  assert.equal(shapes.size,11);
+});

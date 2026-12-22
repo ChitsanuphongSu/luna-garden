@@ -1,5 +1,6 @@
+import {townHouse} from './townArchitecture';
 import * as T from 'three';
-import {Batch,bloom,lantern,glow,grass,building} from './models';
+import {Batch,bloom,lantern,glow,grass} from './models';
 import {doors,bridges,type Door} from '../game/village';
 import type {Season} from '../game/types';
 
@@ -95,8 +96,21 @@ export function village(night:boolean,season:Season){
       for(let i=0;i<4;i++)flower(b,x+s*(.2+i*.32),z+.32,i%2?'#fff2cb':'#ff789c',.22);
     }
   }
+  // Paired stone piers, brass lamps and low rails frame the south entrance.
+  for(const side of [-1,1]){
+    const x=side*1.48;
+    for(let k=0;k<4;k++)b.add('soft',k%2?'#deaa7a':'#fad099',x,.23+k*.3,10.92,.83-k*.043,.295,.78);
+    b.add('soft',cream,x,1.28,10.92,1,.19,.91);
+    lantern(b,x,1.79,10.92,night);
+    for(let i=0;i<4;i++){
+      const px=x+side*(1.05+i*1.15);
+      b.add('soft',wood,px,.43,10.92,.17,.87,.17);
+      b.add('tip',cream,px,.94,10.92,.25,.21,.25);
+      for(const y of [.3,.68])b.add('soft','#c78446',px-side*.575,y,10.92,1.18,.127,.109);
+    }
+  }
   // River and bridges on the east bank.
-  b.add('block',night?'#156299':'#47c9cd',11.3,.09,0,2.68,.09,40);
+  b.add('block',night?'#156299':'#47c9cd',11.3,.09,11,2.68,.09,48);
   for(let i=0;i<165;i++){
     const z=rnd()*29-14.5;
     b.add('ball','#acfbff',10.2+rnd()*2.2,.15,z,.12+rnd()*.42,.018,.056);
@@ -106,7 +120,11 @@ export function village(night:boolean,season:Season){
     const y=.18+.26*Math.cos(j*.3),x=11.3+j*.32;
     b.add('soft',j%2?'#c87b40':'#eaac68',x,y,z,.34,.16,1.96,0,0,0);
     for(const s of [-1,1]){
-      if(j%2)b.add('block',wood,x,y+.27,z+s*.91,.13,.69,.13);
+      if(j%2){
+        b.add('block',wood,x,y+.27,z+s*.91,.13,.69,.13);
+        b.add('soft',cream,x,y+.664,z+s*.91,.185,.085,.185);
+        if(Math.abs(j)===5)lantern(b,x,y+.94,z+s*.91,night);
+      }
       b.add('soft','#c57c47',x,y+.6,z+s*.91,.37,.12,.15,-.23*Math.sin(j*.3));
     }
   }
@@ -120,6 +138,11 @@ export function village(night:boolean,season:Season){
     const {x,z,id}=d;
     if(night)b.light(x,.47,z+.25,3.6,'#ff8f27');
     if(id==='garden'){
+      for(const sign of [-1,1])for(let k=0;k<5;k++){
+        const px=x+sign*1.68,pz=z-.3-k*.73;
+        b.add('soft',wood,px,.37,pz,.14,.7,.14);
+        if(k<4)for(const h of [.23,.49])b.add('soft','#cb884c',px,h,pz-.35,.12,.118,.76);
+      }
       for(let i=0;i<9;i++){
         const a=x-1+i%3,c=z-3+Math.floor(i/3);
         b.add('soft','#995a3c',a,.14,c,.94,.22,.94);
@@ -150,13 +173,24 @@ export function village(night:boolean,season:Season){
       hall.add('block',wood,0,2.55,0,4.4,.2,.3);
       hall.add('crescent',gold,0,2.96,.14,.3,.3,.3,.34,0,0,glow);
       notice(hall,0,-.48);
-      const pavilion=hall.build();pavilion.name=id;pavilion.position.set(x,0,z);group.add(pavilion);
+      hall.add('soft','#bd3d2b',-1.79,.96,.28,.67,.66,.5);
+      hall.add('soft','#ffb545',-1.79,1.29,.28,.74,.12,.56);
+      hall.add('block','#451e16',-1.79,1.06,.55,.43,.08,.056);
+      hall.add('soft',wood,1.31,.62,.24,.84,.13,.56);
+      for(const s of [-1,1])hall.add('block',wood,1.31+s*.3,.37,.24,.09,.58,.32);
+      for(let i=-3;i<=3;i++)hall.add('tip',i%2?'#ffd450':'#93be55',i*.37,2.37,-.02,.31,.37,.11,pi);
+      const pavilion=hall.build();pavilion.name=id;pavilion.position.set(x,0,z);pavilion.scale.set(1,.89,.83);pavilion.rotation.y=.15;group.add(pavilion);
     }else{
-      const g=building(id!=='glass',night,undefined,d.color);
-      const size=['library','shop','home'].includes(id)?.94:.8;
-      g.position.set(x,0,z-2.15*size);g.scale.setScalar(size);
-      g.name=id;group.add(g);
-      if(id==='shop'){awning(b,x-1.94,z+.02,'#fa6153');awning(b,8.22,-3.45,'#f8b638')}
+      group.add(townHouse(d,night));
+      if(id==='shop'){
+        awning(b,8.62,-3.25,'#f8b638');
+        for(const sign of [-1,1]){
+          b.add('soft',wood,8.62+sign*.64,.33,-2.11,1.19,.53,.7);
+          for(let j=-2;j<=2;j++)flower(b,8.62+sign*.64+j*.21,-2.11,sign>0?'#ff8caa':'#ffd75b',.18);
+        }
+        lantern(b,7.44,1.43,-2.69,night);
+        lantern(b,9.78,1.43,-2.69,night);
+      }
       if(id==='ruang'){
         for(const s of [-1,1])for(let j=0;j<4;j++)
           b.add('tube',j%2?gold:wood,x+s*1.37,.23+j*.21,z+.53,.74-j*.08,.21,.74-j*.08);
@@ -166,12 +200,7 @@ export function village(night:boolean,season:Season){
         b.add('block',cream,x-2,1.39,z+.7,2.1,.05,.05);
         for(let i=0;i<3;i++)b.add('soft',['#ffffe8','#9dc0f5','#ffbbcd'][i],x-2.61+i*.59,1.11,z+.7,.49,.67,.08);
       }
-      if(id==='library'){
-        shelves(b,x+1.81,z-.29);
-        b.add('tube',cream,x+1.31,3,z-2.59,1.84,2.54,1.84);
-        b.add('round','#7358aa',x+1.31,4.12,z-2.59,2,1.99,2);
-        b.add('tube',gold,x+1.89,4.91,z-2.59,.33,1.68,.33,-1);
-      }
+      if(id==='library')shelves(b,x+1.93,z-.36);
       if(id==='win'){
         const wheel=new Batch();
         for(let j=0;j<12;j++){

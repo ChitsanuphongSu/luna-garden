@@ -167,13 +167,18 @@ export function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
   for(const i of [-1,1])b.add('block',bronze,x+i*.099,y,z+.124,.023,.355,.036);
   if(night)b.light(x,y+.04,z+.199,1.56);
 }
-export function building(house:boolean,night:boolean,time?:Breeze,roof?:string){
+export type Facade={
+  roof:string; plaster:string; door:string; chimney:number;
+  details:(b:Batch)=>void;
+};
+export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade){
+  const roof=style?.roof;
   const b=new Batch(time);
   const light=night?'#ffc153':'#649793';
   b.add('soft','#b68d73',0,.13,0,4.05,.29,3.1);
   b.shade(0,0,7.7,6.1,.075);
   if(house){
-    b.add('gable','#ffe5b9',0,2.12,0,1,1,2.92);
+    b.add('gable',style?.plaster??'#ffe5b9',0,2.12,0,1,1,2.92);
     // Sample the slope of each tile row along the bell-shaped roof.
     const ridge=[[0,4.23],[.42,4.12],[.78,3.78],[1.09,3.31],[1.43,2.84],[1.83,2.49],[2.31,2.34]];
     for(const i of [-1,1]){
@@ -181,12 +186,16 @@ export function building(house:boolean,night:boolean,time?:Breeze,roof?:string){
         const [x,y]=ridge[j], [nx,ny]=ridge[j+1];
         const a=i*Math.atan2(ny-y,nx-x), len=Math.hypot(ny-y,nx-x);
         const mx=i*(nx+x)/2,my=(y+ny)/2;
-        b.add('block','#bc7148',mx,my-.08,0,len+.08,.21,3.44,a);
+        b.add('block',roof?'#714332':'#bc7148',mx,my-.08,0,len+.08,.21,3.44,a);
         b.add('soft','#ffcd87',mx,my-.055,1.755,len+.09,.22,.135,a);
         for(let k=0;k<7;k++){
           const tile=['#ff895e','#ec653e','#ff9060','#ee7154','#ff7958'][(k*7+j*3)%5];
           const drop=.024*Math.sin(4.7*k+j);
-          b.add('shingle',roof?'#'+new T.Color(roof).multiplyScalar(.85+.055*((j+k)%5)).getHexString():tile,mx+i*.092,my+.158+drop,k*.534-1.62,len+.218,.73,.519,i<0?a+pi+.105:a-.105);
+          if(roof){
+            // Contrast the exposed lip against a dark bed of overlapping tiles.
+            const tint=new T.Color(roof).multiplyScalar(.78+.085*((j*3+k*2)%5));
+            b.add('shingle','#'+tint.getHexString(),mx+i*.104,my+.184+drop,k*.534-1.62,len+.24,.81,.498,i<0?a+pi+.19:a-.19);
+          }else b.add('shingle',tile,mx+i*.092,my+.158+drop,k*.534-1.62,len+.218,.73,.519,i<0?a+pi+.105:a-.105);
 
         }
       }
@@ -212,19 +221,22 @@ export function building(house:boolean,night:boolean,time?:Breeze,roof?:string){
       if(night)b.light(x,1.48,1.83,2.15);
     }
     for(let j=0;j<7;j++) b.add('soft',roof??'#ff9969',0,4.34,j*.535-1.62,.36,.21,.56);
-    for(let j=0;j<9;j++) b.add('soft',j%2?'#e59063':'#f3a879',1.37,2.94+j*.183,-.55,.6,.184,.63);
-    b.add('soft','#ffd3a2',1.37,4.56,-.55,.79,.24,.8);
-    b.add('block','#663941',1.37,4.69,-.55,.47,.04,.48);
+    const chimney=style?.chimney??1.37;
+    if(chimney){
+      for(let j=0;j<9;j++) b.add('soft',j%2?'#e59063':'#f3a879',chimney,2.94+j*.183,-.55,.6,.184,.63);
+      b.add('soft','#ffd3a2',chimney,4.56,-.55,.79,.24,.8);
+      b.add('block','#663941',chimney,4.69,-.55,.47,.04,.48);
+    }
     b.add('arch','#af6b43',0,1.29,1.58,1.53,2.23,.25);
     b.add('arch','#df9a58',0,1.29,1.73,1.39,2.11,.11);
-    b.add('arch','#569975',0,1.29,1.82,1.2,1.98,.08);
+    b.add('arch',style?.door??'#569975',0,1.29,1.82,1.2,1.98,.08);
     b.add('tube','#9d573b',.406,1.048,1.877,.214,.043,.214,0,pi/2);
-    for(let j=-2;j<=2;j++)b.add('block','#2e624c',j*.21,.99,1.864,.014,1.37,.012);
+    for(let j=-2;j<=2;j++)b.add('block',style?'#71452f':'#2e624c',j*.21,.99,1.864,.014,1.37,.012);
     for(const [d,z,col] of [[.61,1.88,'#ebaa59'],[.48,1.96,light]] as const)
       b.add('tube',col,0,1.73,z,d,.095,d,0,pi/2,0,night&&d<.5?glow:matte);
     for(const a of [0,pi/2])b.add('block',wood,0,1.73,2.02,.046,.51,.04,a);
     b.add('round',gold,.41,1.03,1.95,.17,.17,.17);
-    b.add('crescent',night?'#fff19b':'#ffb728',0,2.82,1.56,.345,.345,.39,.34,0,0,night?glow:matte);
+    if(!style)b.add('crescent',night?'#fff19b':'#ffb728',0,2.82,1.56,.345,.345,.39,.34,0,0,night?glow:matte);
     b.add('arch',wood,0,3.57,1.5,.65,.64,.11);
     b.add('arch',light,0,3.56,1.58,.54,.52,.05,0,0,0,night?glow:matte);
     for(const a of [0,pi/2])b.add('block',cream,0,3.54,1.63,.047,.55,.04,a);
@@ -236,7 +248,7 @@ export function building(house:boolean,night:boolean,time?:Breeze,roof?:string){
       if(j%2===0)b.add('blade',j%4?'#699239':'#90b542',x,y,1.89,.28,.35,.23,j%4?.96:-1.7,-.2);
       if(j%5===0)bloom(b,x,y-.09,1.96,'#fff8ba',.049);
     }
-    for(let k=0;k<3;k++){
+    if(!style)for(let k=0;k<3;k++){
       const x=-1.68+(k===2?.2:k*.41),y=k===2?.55:.23;
       b.add('tube',wood,x,y,2.29,.41,.89,.41,0,pi/2);
       b.add('tube','#f8bf7a',x,y,2.75,.34,.018,.34,0,pi/2);
@@ -311,6 +323,7 @@ export function building(house:boolean,night:boolean,time?:Breeze,roof?:string){
     }
     for(const y of [.167,.886])b.add('tube','#736062',2.465,y,1.322,.898,.096,.898);
   }
+  style?.details(b);
   return b.build();
 }
 
