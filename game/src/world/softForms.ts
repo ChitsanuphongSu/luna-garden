@@ -53,14 +53,14 @@ export function hatBrim(){
 }
 
 // Colour blush directly on the face, without separate, hard-edged cheek pieces.
-export function face(){
+export function face(blush='#ff8366',strength=.79){
   const geo=new T.SphereGeometry(.5,56,36);
   const pos=geo.attributes.position, colors:number[]=[];
-  const warm=new T.Color('#ff8366'),base=new T.Color();
+  const warm=new T.Color(blush),base=new T.Color();
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
     const cheek=Math.exp(-(((Math.abs(x)-.30)/.094)**2+((y+.119)/.062)**2));
-    base.setRGB(1,1,1).lerp(warm,z>0?.79*cheek:0);
+    base.setRGB(1,1,1).lerp(warm,z>0?strength*cheek:0);
     colors.push(base.r,base.g,base.b);
     pos.setX(i,x*(1+.044*Math.exp(-(((y+.16)/.13)**2))));
   }

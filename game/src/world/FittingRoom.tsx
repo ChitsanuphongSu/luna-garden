@@ -6,9 +6,9 @@ import type {Avatar} from '../game/avatar';
 type Props={avatar:Avatar; angle:number; close:boolean};
 function Model({avatar,angle,close}:Props){
   const player=useMemo(()=>{
-    const model=dressedFarmer(avatar);
+    const model=dressedFarmer(avatar,true);
     model.tools.can.visible=false;
-    model.grip.position.set(.01,.81,.35);
+    model.grip.position.set(0,.615,.084);
     model.followHands();
     // The garden camera looks down. Level the gaze for the dressing mirror.
     const head=model.parts.head;
@@ -20,15 +20,18 @@ function Model({avatar,angle,close}:Props){
   useEffect(()=>()=>release(player.base),[player]);
   const {size,camera}=useThree();
   useLayoutEffect(()=>{
-    camera.zoom=Math.min(size.width/(close?2.88:3.65),size.height/(close?2.5:4.08));
-    camera.position.set(0,close?2.7:3.3,10);
-    camera.lookAt(0,close?1.97:1.42,0);
+    // Frame a bust on tall desktop stages and leave room for the hat on phones.
+    camera.zoom=close
+      ?Math.min(size.width/(size.width<size.height?2.14:2.84),size.height/2.25)
+      :Math.min(size.width/3.56,size.height/4.08);
+    camera.position.set(0,close?2.42:2.94,10);
+    camera.lookAt(0,close?2.035:1.52,0);
     camera.updateProjectionMatrix();
   },[camera,size,close]);
   const still=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   useFrame(({clock})=>player.update(still?1:clock.elapsedTime));
   return <>
-    <hemisphereLight args={['#fff8eb','#ffd9b6',1.65]}/>
+    <hemisphereLight args={['#fff8eb','#ffe8d6',2.09]}/>
     <directionalLight position={[-3,6,5]} intensity={1.85}/>
     <directionalLight position={[3,4,-3]} intensity={2.1} color="#fff2c3"/>
     <primitive object={player.base} rotation-y={angle}/>

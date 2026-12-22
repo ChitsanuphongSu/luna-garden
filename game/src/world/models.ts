@@ -1,4 +1,4 @@
-import {colors,tones,starter,type Avatar} from '../game/avatar';
+import {irisColors,type FaceIds,colors,tones,starter,type Avatar} from '../game/avatar';
 import { characterRig, windMaterial, type Breeze, type WindKind } from './gardenMotion';
 import { cherryCluster, blade, mound, shingle } from './gardenForms';
 import { finish } from './gardenSurfaces';
@@ -47,7 +47,14 @@ const leafSurface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSid
 const smile=new T.Shape();
 smile.moveTo(-.5,.34); smile.quadraticCurveTo(0,.55,.5,.34);
 smile.bezierCurveTo(.39,-.64,-.39,-.64,-.5,.34);
+// Reuse the same rounded stroke for mouths and brows, scaled in the local face plane.
+function smileArc(){
+  const curve=new T.QuadraticBezierCurve3(new T.Vector3(-.5,.12,0),new T.Vector3(0,-.33,.05),new T.Vector3(.5,.12,0));
+  return new T.TubeGeometry(curve,16,.068,6,false);
+}
 const forms = {
+  peach:face('#ff9078',.68),pink:face('#ff6399',.86),bare:face('#ffffff',0),
+  arc:smileArc(),pillow:new RoundedBoxGeometry(1,1,1,3,.32),
   carrot:new T.LatheGeometry([
     [0,-.6],[.29,-.47],[.44,-.08],[.424,-.057],[.45,-.045],
     [.478,.16],[.453,.182],[.465,.191],[.383,.337],[.215,.438],[0,.439],
@@ -78,6 +85,7 @@ foliage.onBeforeCompile=shader=>{
 };
 const surface:Partial<Record<Form,T.Material>>={
   crown:skinMaterial,blade:leafSurface,mound:finish('loam'),shingle:clay,gable:clay,
+  arc:smooth,pillow:smooth,peach:skinMaterial,pink:skinMaterial,bare:skinMaterial,
   round:smooth,brim:strawWeave,face:skinMaterial,bloom:petalsMaterial,tuft:foliage,bud:foliage,soft:smooth,
 };
 // Lightly shade the base of each faceted piece to keep overlapping petals and tiles distinct.
@@ -534,12 +542,46 @@ function eyes(b:Batch,i:number,x:number,y:number,z:number,r:number){
   b.add('round','#ffffff',i*x-r*.18,y+r*.24,z+r*.35,r*.32,r*.35,r*.13,0,0,0,glow);
   b.add('round','#ffe9bd',i*x+r*.18,y-r*.22,z+r*.313,r*.15,r*.15,r*.1,0,0,0,glow);
 }
-export const farmerColors={skin:'#ffcfac',hair:'#743b2b',cloth:'#72925d',straw:'#ffca73',bow:'#f76657',boots:'#ffb238'};
-export function dressedFarmer(avatar:Avatar=starter){
-  const p=avatar.paletteIds;
-  return farmer({skin:tones[p.skin],hair:colors[p.hair],cloth:colors[p.bottom],straw:colors[p.hat],boots:colors[p.shoes]},avatar);
+function facialDetails(head:Batch,gaze:Batch,face:FaceIds,skin:string,boy:boolean){
+  const ink='#42252a',iris=irisColors[face.iris];
+  const w=[.178,.224,.215][face.eyes],h=[.248,.269,.167][face.eyes];
+  head.add((['peach','pink','peach','bare'] as const)[face.cheeks],skin,0,1.803,.163,1.57,1.36,1.38);
+  for(const i of [-1,1]){
+    const x=i*.303,y=1.795,tilt=i*.335;
+    // Nest iris and catchlights in the same blinking joint, tangent to the cheek.
+    gaze.add('round',ink,x,y,.795,w,h,.086,0,0,tilt);
+    gaze.add('round',iris,x+i*.011,y-.015,.821,w*.86,h*.82,.061,0,0,tilt);
+    gaze.add('round','#29192a',x+i*.019,y+.013,.841,w*.61,h*.62,.041,0,0,tilt);
+    gaze.add('round','#fffcec',x+i*.02-w*.146,y+h*.213,.866,w*.245,w*.269,.016,0,0,tilt,glow);
+    if(face.eyes===1)gaze.add('round','#fff4ca',x+i*.02+.033,y-.059,.852,.029,.03,.018,0,0,tilt,glow);
+    if(!boy&&face.eyes!==0)gaze.add('round',ink,i*(.303+w*.43),y+h*.25,.795,.063,.021,.024,i*.58);
+    if(face.brows===0)head.add('arc','#68382d',i*.303,1.985,.776,.143,.154,.123,pi,0,tilt);
+    else head.add('round','#59312a',i*.303,1.984,.775,.179,.038,.035,face.brows===1?0:i*.34,0,tilt);
+    if(face.cheeks!==3)for(let n=-1;n<=1;n++){
+      const px=.461+.049*n,freckles=face.cheeks===2;
+      const py=1.625+(freckles&&n===0?.038:0);
+      const z=.163+.69*Math.sqrt(1-(px/.817)**2-((py-1.803)/.68)**2);
+      head.add('round',freckles?'#994525':face.cheeks===1?'#ee527a':'#ff8069',i*px,py,z+.005,
+        freckles?.027:.023,freckles?.027:.059,.022,freckles?0:-.42,0,i*.55);
+    }
+  }
+  if(face.mouth===0){
+    head.add('smile','#932b37',0,1.619,.832,.219,.174,.039);
+    head.add('round','#ff8980',0,1.584,.855,.126,.059,.013);
+  }else if(face.mouth===1){
+    head.add('arc','#8a3434',0,1.617,.836,.211,.239,.18);
+  }else{
+    head.add('round','#8b3338',0,1.616,.834,.087,.102,.033);
+    head.add('round','#ff8a77',0,1.595,.851,.055,.025,.012);
+  }
 }
-export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Avatar=starter){
+
+export const farmerColors={skin:'#ffcfac',hair:'#743b2b',cloth:'#72925d',straw:'#ffca73',bow:'#f76657',boots:'#ffb238'};
+export function dressedFarmer(avatar:Avatar=starter,relaxed=false){
+  const p=avatar.paletteIds;
+  return farmer({skin:tones[p.skin],hair:colors[p.hair],cloth:colors[p.bottom],straw:colors[p.hat],boots:colors[p.shoes]},avatar,relaxed);
+}
+export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Avatar=starter,relaxed=false){
   const {hair:style,hat:cap,top,bottom,shoes:shoeId}=avatar.partIds;
   const fabric=colors[avatar.paletteIds.top],boy=avatar.bodyId==='boy';
   const {skin,hair,cloth,straw,bow,boots}={...farmerColors,...colorsOverride};
@@ -547,16 +589,13 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
   const trousers:T.Group[]=[],shoes:T.Group[]=[];
   const base=new Batch(), body=new Batch(), gaze=new Batch();
   const legs:T.Group[]=[];
+  const reach=relaxed?.605:.337;
   const hands=new Batch(), can=new Batch(), hoe=new Batch(), pouch=new Batch();
   base.shade(0,.08,1.94,1.02,.053);
   // Head and hat are constructed together before adding the torso.
   hairParts.add('round',hair,0,1.94,-.065,1.72,1.57,1.53);
-  b.add('face',skin,0,1.803,.163,1.57,1.36,1.38);
+  facialDetails(b,gaze,avatar.faceIds,skin,boy);
   for(const i of [-1,1]){
-    eyes(gaze,i,.307,1.804,.795,.219);
-    b.add('round','#51252a',i*.313,2.001,.752,boy?.2:.143,boy?.052:.024,.036,-i*.17);
-
-    for(let j=-1;j<=1;j++)b.add('round','#ff5a46',i*(.471+j*.043),1.623,.696-j*.03,.011,.049,.011,-.32);
     b.add('round',skin,i*.753,1.71,.111,.212,.305,.211);
     if(boy){
       hairParts.add('round',hair,i*.72,2.02,.27,.24,style===2?.58:.45,.41,i*.24);
@@ -575,7 +614,6 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
       hairParts.add('round',hair,i*.355,2.224,.511,.966,.431,.491,-i*.51);
       hairParts.add('round',hair,i*.161,2.234,.617,.562,.314,.393,-i*.58);
       hairParts.add('round',hair,i*.296,2.273,.76,.26,.04,.073,-i*.61);
-      if(!boy)gaze.add('round','#40202a',i*.413,1.884,.814,.084,.022,.033,i*.68);
       hairParts.add('round',hair,i*.696,2.001,.308,.262,.642,.325,i*.22);
       hairParts.add('round',hair,i*.53,2.24,.59,.58,.128,.21,-i*.58);
     }
@@ -584,9 +622,6 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
     hat.add('soft',bow,-1.11,2.389+i*.067,.559,.638,.149,.104,.45+i*.25);
     hat.add('round','#ffcf68',-.91,2.56,.802,.16,.16,.15);
   }
-  b.add('smile','#842630',0,1.606,.835,.275,.209,.041);
-  b.add('round','#ff806e',0,1.57,.859,.146,.063,.012);
-  b.add('round','#fff8e3',0,1.675,.86,.193,.032,.018);
   if(boy&&cap!==3){
     hat.add('round',straw,0,2.46,-.05,1.83,cap===2?1.21:1.02,1.79);
     hat.add('tube',straw,0,2.398,-.04,1.91,.21,1.97);
@@ -631,64 +666,78 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
       hairParts.add('round',hair,i*.909,.896,.25,.16,.205,.175,-i*.63);
     }
     const leg=new Batch(),shoe=new Batch();
-    leg.add('soft',bottom&&!(boy&&bottom===2)?skin:cloth,i*.222,.44,0,.404,.519,.46);
-    if(bottom!==2)leg.add('soft',cloth,i*.222,bottom?.536:.36,0,.424,bottom?.235:.118,.476);
+    leg.add('pillow',bottom&&!(boy&&bottom===2)?skin:cloth,i*.214,.466,0,.401,.605,.488);
+    if(bottom===0){
+      const cuff=new T.Color(cloth).lerp(new T.Color('#fff4dc'),boy?.27:.24);
+      leg.add('pillow',cuff.getStyle(),i*.214,.402,0,.427,.108,.516);
+    }
+    if(bottom===1)leg.add('pillow',cloth,i*.214,boy?.569:.586,0,.419,boy?.344:.297,.525);
     if(boy){
-      if(bottom===0)leg.add('soft','#8cbad2',i*.222,.391,0,.446,.112,.488);
-      if(bottom===1)leg.add('soft',cloth,i*.222,.508,0,.44,.217,.483);
       if(bottom===2){
         leg.add('soft',cloth,i*.413,.517,.051,.166,.233,.354);
         leg.add('soft',cloth,i*.427,.593,.061,.186,.085,.399);
         leg.add('round',gold,i*.439,.553,.242,.05,.05,.04);
       }
       const sole=shoeId===0?'#513833':'#fff3d5';
-      shoe.add('soft',boots,i*.224,shoeId===2?.15:.204,.08,.428,shoeId===2?.172:.35,.557);
-      shoe.add('round',boots,i*.224,.17,.31,.448,.26,.406);
-      shoe.add('soft',sole,i*.224,.071,.133,.443,.119,.699);
+      shoe.add('pillow',boots,i*.224,shoeId===2?.15:.204,.08,.428,shoeId===2?.172:.35,.557);
+      shoe.add('round',boots,i*.224,.17,.31,.423,.279,.45);
+      shoe.add('pillow',sole,i*.224,.075,.142,.446,.118,.732);
       if(shoeId!==2){
         shoe.add('soft',shoeId===1?'#fff6d9':'#623c29',i*.224,.337,.074,.44,.084,.57);
-        for(let k=0;k<2;k++)shoe.add('soft',shoeId===1?'#fff6d9':gold,i*.224,.244+k*.055,.413-k*.033,.237,.033,.046);
-      }else shoe.add('soft',boots,i*.224,.24,.281,.369,.114,.26);
+        for(let k=0;k<2;k++)shoe.add('soft',shoeId===1?'#fff6d9':gold,i*.224,.244+k*.055,.439-k*.049,.222,.038,.052);
+      }else shoe.add('pillow',boots,i*.224,.24,.281,.369,.114,.26);
     }else{
-      shoe.add('soft',boots,i*.231,.19,.111,.435,shoeId?.218:.369,.62);
-      shoe.add('round',boots,i*.231,.18,.313,.429,.253,.389);
-      if(shoeId===1)shoe.add('soft','#fff5d9',i*.231,.286,.302,.34,.053,.12);
-      if(shoeId===2)shoe.add('soft',gold,i*.231,.269,.329,.438,.083,.12);
-      shoe.add('soft',shoeId===1?'#fff6dd':'#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+      shoe.add('pillow',boots,i*.231,.19,.111,.435,shoeId?.218:.369,.62);
+      shoe.add('round',boots,i*.231,.168,.303,.415,.26,.422);
+      if(shoeId===1)shoe.add('soft','#fff5d9',i*.231,.276,.389,.301,.051,.097);
+      if(shoeId===2)shoe.add('soft',gold,i*.231,.265,.365,.398,.065,.113);
+      shoe.add('pillow',shoeId===1?'#fff6dd':'#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+    }
+    if(!boy&&shoeId===0){
+      shoe.add('pillow',boots,i*.231,.328,.048,.455,.095,.556);
+      shoe.add('pillow','#754436',i*.231,.083,.158,.432,.103,.721);
     }
     const pivot=new T.Group(), foot=leg.build();
     pivot.position.y=.53;
     foot.position.y=-.53;
     const boot=shoe.build();
     boot.position.y=foot.position.y;
+    boot.scale.set(.94,.95,.94);
     trousers.push(foot);
     shoes.push(boot);
     pivot.add(foot,boot);
     legs.push(pivot);
-    shirt.add('round',fabric,i*.471,1,.18,.361,.439,.421,i*.15);
-    if(top===0)body.add('soft',cloth,i*.225,1.075,.293,boy?.175:.123,.438,.086,boy?i*.21:0);
-    if(top===0)body.add('round',gold,i*.225,1.039,.352,.089,.089,.074);
+    shirt.add('pillow',fabric,i*.44,1.044,.089,.306,.373,.369,i*.38);
+    shirt.add('pillow',fabric,i*.48,.941,.121,.319,.11,.384,i*.38);
+    if(top===0)body.add('soft',cloth,i*.225,1.157,.324,boy?.175:.123,.438,.086,boy?i*.21:0);
+    if(top===0){
+      body.add('round',gold,i*.225,1.112,.405,.085,.085,.054);
+      body.add('soft',cloth,i*.19,1.124,-.321,.109,.47,.076,-i*.35);
+    }
     if(boy&&top===2)shirt.add('soft','#fff7db',i*.155,1.072,.381,.194,.222,.071,-i*.62);
-    if(boy&&top===3)shirt.add('soft',fabric,i*.24,.949,.287,.267,.46,.224,i*.06);
+    if(boy&&top===3)shirt.add('pillow',fabric,i*.23,1.004,.266,.29,.575,.217,i*.06);
     if(!boy&&top===2)shirt.add('round',bow,i*.155,1.087,.408,.356,.235,.18,i*.3);
     if(!boy&&top===3)shirt.add('soft','#774830',i*.272,.963,.316,.225,.46,.141,i*.22);
-    hands.add('round',skin,i*.337+.08,.954,.598,.268,.271,.279);
-    if(i===-1)hands.add('round',skin,-.23,.978,.657,.21,.207,.178);
+    const palm=i*reach+.08;
+    hands.add('round',skin,palm,.954,.598,.225,.26,.235);
+    hands.add('round',skin,palm-i*.082,.961,.661,.108,.139,.125);
   }
-  shirt.add('round',fabric,0,1.016,0,.976,.86,.766);
-  body.add('round',cloth,0,top?.633:.789,.02,1.018,top?.404:.786,.803);
-  if(top===0)body.add('soft',cloth,0,.964,.37,.526,.341,.12);
-  if(top===0)body.add('soft',cloth,0,.878,.441,.323,.15,.045);
+  shirt.add('pillow',fabric,0,1.039,0,.819,.649,.677);
+  if(bottom===1)body.add('pillow',cloth,0,.64,.006,.86,.146,.554);
+  if(top===0)body.add('pillow',cloth,0,.814,.013,.846,.105,.686);
+  body.add('pillow',cloth,0,top?.688:.739,.007,.843,top?.241:.32,.629);
+  if(top===0)body.add('soft',cloth,0,.972,.353,.562,.376,.088);
+  if(top===0)body.add('soft',cloth,0,.925,.415,.322,.177,.047);
   if(boy){
     if(top===0){
       body.add('soft','#a96935',0,.9,.48,.388,.153,.047);
       body.add('soft',gold,.09,.982,.49,.071,.165,.051,-.18);
     }
-    if(top===1)for(const y of [.883,1.026])shirt.add('tube','#fff8db',0,y,0,.978,.069,.78);
-    if(top===2)for(const y of [.885,.976])shirt.add('round',gold,0,y,.397,.058,.058,.039);
+    if(top===1)for(const y of [.883,1.026])shirt.add('pillow','#fff8db',0,y,0,.827,.058,.689);
+    if(top===2)for(const y of [.885,.976])shirt.add('round',gold,0,y,.359,.058,.058,.039);
     if(top===3){
-      shirt.add('soft','#fff7dc',0,.953,.392,.178,.421,.051);
-      shirt.add('round',gold,.18,.975,.421,.084,.084,.035);
+      shirt.add('pillow','#fff7dc',0,1.009,.341,.212,.546,.055);
+      for(const y of [.912,1.061])shirt.add('round',gold,.165,y,.391,.066,.066,.035);
     }
   }
   const teal='#279b8f';
@@ -734,11 +783,11 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
   function followHands(){
     for(let j=0;j<2;j++){
       const side=j?1:-1;
-      wrist.set(side*.337,.004,.058).applyQuaternion(grip.quaternion).add(grip.position);
-      cuff.set(side*.471,.977,.258);
+      wrist.set(side*reach,.004,.058).applyQuaternion(grip.quaternion).add(grip.position);
+      cuff.set(side*.5,.943,.138);
       direction.subVectors(wrist,cuff);
       arm.position.lerpVectors(cuff,wrist,.5);
-      arm.scale.set(.209,direction.length()+.138,.208);
+      arm.scale.set(.195,direction.length()+.152,.191);
       arm.quaternion.setFromUnitVectors(up,direction.normalize());
       arm.updateMatrix();
       pair.setMatrixAt(j,arm.matrix);
@@ -747,6 +796,9 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
   }
   followHands();
   const rig=characterRig(base.build(),upper,head,gaze.build(),false);
+  // Lift the entire head joint, including the blink pivot and hat, without moving the tool grip.
+  rig.neck.position.y+=.184;
+  rig.neck.scale.set(1.02,.944,1);
   rig.base.add(...legs);
   liveGeometry(rig.base);
   return {...rig,parts,legs,tools,grip,followHands};

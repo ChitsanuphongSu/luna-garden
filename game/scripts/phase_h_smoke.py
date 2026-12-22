@@ -38,8 +38,25 @@ with sync_playwright() as pw:
     capture('H-creator')
     page.set_viewport_size(dict(width=390,height=844))
     capture('H-girl')
+    click("ใบหน้า")
+    capture('H-face')
+    click("ตาใส")
+    click("ยิ้มละไม")
+    click("ชมพู")
+    btn("ตาทะเล")
+    capture("H-blue")
+    click("ร่างกาย")
+    click("คืนค่า")
     click("ชาย")
     capture('H-boy')
+    click("ใบหน้า")
+    click("ตาเรียว")
+    click("มุ่งมั่น")
+    click("กระเล็ก")
+    click("ปากจิ๋ว")
+    btn("ตาหยก")
+    capture("H-freckles")
+    click('ร่างกาย')
     for gender,items in [
         ("ชาย",["แสกข้าง","แก๊ปใบไม้","เสื้อลายริ้ว","คาร์โก้","ผ้าใบหุ้มข้อ"]),
         ("หญิง",["เปียคู่","หมวกฟาง","เสื้อเอี๊ยม","ขายาว","บูต"])]:
@@ -78,17 +95,29 @@ with sync_playwright() as pw:
     click('เบอร์มิวดา')
     click('รองเท้า')
     click('ผ้าใบหุ้มข้อ')
+    click('ใบหน้า')
+    click('ตาใส')
+    click('โค้งนุ่ม')
+    click('ยิ้มละไม')
+    btn('ตาทะเล')
+    page.set_viewport_size(dict(width=1440,height=900))
+    capture('H-face-desktop')
+    page.set_viewport_size(dict(width=390,height=844))
     click('เข้าสวน')
     page.get_by_label("วิธีเล่นและตั้งค่า").wait_for()
     page.wait_for_timeout(1600)
     capture('H-garden')
     def saved():return page.evaluate("JSON.parse(localStorage.getItem('luna-garden-save-v3'))")
     a=saved()['avatar']
+    assert a['faceIds']==dict(eyes=1,brows=0,mouth=1,cheeks=2,iris=3)
     assert a['partIds']==dict(hair=1,hat=1,top=3,bottom=1,shoes=1) and a['bodyId']=='boy'
     page.reload()
     click('เข้าสวนต่อจากเดิม')
     btn('วิธีเล่นและตั้งค่า')
     click('ตู้เสื้อผ้า · แต่งตัวฟรี')
+    click('ใบหน้า')
+    for name in ['ตาใส','โค้งนุ่ม','ยิ้มละไม','กระเล็ก','ตาทะเล']:
+        assert page.get_by_role('button',name=name,exact=True).get_attribute('aria-pressed')=='true'
     for _ in range(20):click('สุ่ม')
     click('กลับ')
     assert saved()['avatar']==a
@@ -115,6 +144,12 @@ with sync_playwright() as pw:
     click("เริ่มสวนใหม่")
     click("ยืนยันเริ่มใหม่")
     page.get_by_label('ภาพตัวอย่างชาวสวน').wait_for()
+    click('ใบหน้า')
+    click('ตาใส')
+    click('ยิ้มละไม')
+    click('กระเล็ก')
+    btn('ตาทะเล')
+    assert page.locator('.mirror svg ellipse[fill="#3875a4"]').count()==2
     click('กลับ')
     print('legacy pets fallback OK',errors)
     assert not errors,errors

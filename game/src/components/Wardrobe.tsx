@@ -1,6 +1,6 @@
 import {Component,lazy,Suspense,useState,useRef,useEffect,type ReactNode} from 'react';
-import {ArrowLeft,Check,Dices,Footprints,HatGlasses,PersonStanding,RotateCcw,RotateCw,Scissors,Shirt,Sprout,UserRound,ZoomIn,ZoomOut} from 'lucide-react';
-import {colors,keys,names,wardrobe,starterFor,randomAvatar,skinNames,tones,type Avatar,type Part} from '../game/avatar';
+import {ArrowLeft,Check,Dices,Footprints,HatGlasses,PersonStanding,RotateCcw,RotateCw,Scissors,Shirt,Smile,Sprout,UserRound,ZoomIn,ZoomOut} from 'lucide-react';
+import {faceKeys,faceStyles,irisColors,irisNames,type FaceIds,colors,keys,names,wardrobe,starterFor,randomAvatar,skinNames,tones,type Avatar,type Part} from '../game/avatar';
 import {GAME_ASSETS} from '../game/assets';
 import './wardrobe.css';
 
@@ -12,14 +12,47 @@ function needsIllustration(){
   }catch{return true}
 }
 const Preview=lazy(()=>import('../world/FittingRoom'));
-const labels={skin:'ร่างกาย',hair:'ทรงผม',hat:'หมวก',top:'เสื้อ',bottom:'ท่อนล่าง',shoes:'รองเท้า'};
-const icons=[UserRound,Scissors,HatGlasses,Shirt,PersonStanding,Footprints];
+const labels={face:'ใบหน้า',skin:'ร่างกาย',hair:'ทรงผม',hat:'หมวก',top:'เสื้อ',bottom:'ท่อนล่าง',shoes:'รองเท้า'};
+const icons=[UserRound,Smile,Scissors,HatGlasses,Shirt,PersonStanding,Footprints];
 
 class Boundary extends Component<{children:ReactNode;fail:()=>void}>{
   state={error:false};
   static getDerivedStateFromError(){return {error:true}}
   componentDidCatch(){this.props.fail()}
   render(){return this.state.error?null:this.props.children}
+}
+
+function FaceEditor({value,change}:{value:FaceIds;change:(next:FaceIds)=>void}){
+  const titles={eyes:'รูปตา',brows:'คิ้ว',mouth:'ปาก',cheeks:'แก้ม'};
+  return <div className="face-editor">
+    {faceKeys.map(k=><div className="pick" key={k}>
+      <b>{titles[k]}</b><div>{faceStyles[k].map((label,i)=>
+        <button key={label} aria-pressed={value[k]===i} onClick={()=>change({...value,[k]:i})}>
+          {label}{value[k]===i&&<Check size={14}/>}
+        </button>)}</div></div>)}
+    <div className="pick"><b>สีตา</b><div className="paints">
+      {irisColors.map((color,i)=><button key={color} aria-label={irisNames[i]} title={irisNames[i]}
+        style={{backgroundColor:color}} aria-pressed={value.iris===i} onClick={()=>change({...value,iris:i})}>
+        {value.iris===i&&<Check size={16}/>}</button>)}
+    </div></div>
+  </div>
+}
+
+function PortraitFace({face}:{face:FaceIds}){
+  const rx=[5,6,6][face.eyes],ry=[7,8,5][face.eyes];
+  return <>
+    {[-1,1].map(side=><g key={side} transform={`translate(${90+side*19} 98)`}>
+      <ellipse rx={rx} ry={ry} fill={irisColors[face.iris]} stroke="#402333" strokeWidth="1.5"/>
+      <ellipse cy="-1" rx={rx*.58} ry={ry*.7} fill="#36212d"/>
+      <circle cx="-2" cy="-3" r="1.8" fill="white"/>
+      <path d={['M-5 -11Q0 -15 5 -11','M-5 -12h10','M-5 -10L5 -14'][face.brows]}
+        transform={`scale(${side} 1)`} stroke="#5a342b" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
+      {face.cheeks!==3&&<ellipse cx={side*10} cy="10" rx="7" ry="4" fill={face.cheeks===1?'#fa6194':'#ff8861'} opacity=".73"/>}
+      {face.cheeks===2&&[5,10,14].map(x=><circle key={x} cx={x*side} cy={x===10?8:11} r="1.1" fill="#934334"/>)}
+    </g>)}
+    {face.mouth===2?<ellipse cx="90" cy="113" rx="3" ry="4" fill="#923843"/>:
+      <path d="M84 111q6 8 12 0" fill={face.mouth===1?'none':'#b3424b'} stroke="#82323a" strokeWidth="2" strokeLinecap="round"/>}
+  </>;
 }
 
 export function PaperDoll({avatar:a,close=false}:{avatar:Avatar;close?:boolean}){
@@ -44,10 +77,7 @@ export function PaperDoll({avatar:a,close=false}:{avatar:Avatar;close?:boolean})
     {!boy&&s.top===0&&<path d="M95 136a9 9 0 1 0 3 14a8 8 0 0 1-3-14" fill="#ffd671"/>}
     <rect x="43" y="49" width="94" height="84" rx="40" fill={tones[p.skin]}/>
     {boy?<path fill={h} d={['M38 82L30 51L56 59L60 30L80 50L105 27L118 49L146 45L139 86L104 68L77 83L64 73Z','M38 88Q35 25 98 33Q147 32 141 85L114 57Q89 86 38 88','M35 83Q34 23 90 25Q146 23 145 83Z','M38 81Q27 55 54 57Q58 29 84 45Q103 27 121 53Q150 50 143 83Q118 94 101 78Q84 93 69 77Q48 92 38 81'][s.hair]}/>:<path fill={h} d="M39 87Q28 25 88 30Q148 22 141 88L101 62Q80 82 39 87"/>}
-    {[-1,1].map(i=><g key={i}><ellipse cx={90+i*19} cy="98" rx="5" ry="8" fill="#452032"/>
-      <ellipse cx={90+i*30} cy="109" rx="7" ry="4" fill="#ff827b"/>
-      {a.bodyId==='boy'&&<path d={`M${83+i*19} 86h14`} stroke="#532a23" strokeWidth="3"/>}</g>)}
-    <path d="M82 111q8 12 16 0" fill="#952e36"/>
+    <PortraitFace face={a.faceIds}/>
     {boy&&s.hat!==3&&<g fill={colors[p.hat]}>
       <ellipse cx="90" cy="44" rx="55" ry={s.hat===2?42:35}/>
       <rect x={s.hat===1?22:32} y="49" width={s.hat===1?136:116} height={s.hat===2?21:12} rx="6"/>
@@ -62,12 +92,12 @@ export function PaperDoll({avatar:a,close=false}:{avatar:Avatar;close?:boolean})
 
 type Props={mode:'new'|'legacy'|'edit';initial:Avatar;confirm:(a:Avatar)=>void;back:()=>void};
 export function Wardrobe({mode,initial,confirm,back}:Props){
-  const [a,set]=useState(initial),[part,tab]=useState<Part|'skin'>('skin');
+  const [a,set]=useState(initial),[part,tab]=useState<Part|'skin'|'face'>('skin');
   const [angle,turn]=useState(-.13),[close,zoom]=useState(false),[flat,light]=useState(needsIllustration);
   const drag=useRef<number|null>(null);
-  const skin=part==='skin',palette=skin?tones:colors;
-  const choices=skin?['ชาย','หญิง']:wardrobe[a.bodyId][part];
-  const selected=skin?Number(a.bodyId==='girl'):a.partIds[part];
+  const face=part==='face',skin=part==='skin',palette=skin?tones:colors;
+  const choices=face?[]:skin?['ชาย','หญิง']:wardrobe[a.bodyId][part];
+  const selected=face?-1:skin?Number(a.bodyId==='girl'):a.partIds[part];
   const rotate=(delta:number)=>turn(v=>v+delta);
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -79,7 +109,7 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
   },[back,mode,flat]);
   return <main className="dressing">
     <div className="vista" style={{backgroundImage:'url('+GAME_ASSETS.backdrop+')'}}/>
-    <div className="mirror" onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
+    <div className="mirror" data-close={close} onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
       onPointerMove={e=>{if(!flat&&drag.current!==null){rotate((e.clientX-drag.current)*.018);drag.current=e.clientX}}}
       onLostPointerCapture={()=>drag.current=null}>
       {flat?<PaperDoll avatar={a} close={close}/>:<Boundary fail={()=>light(true)}>
@@ -93,16 +123,21 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
     </div>
     <section className="closet">
       <h1><Sprout/>{mode==='new'?'สร้างชาวสวน':'ตู้เสื้อผ้า'}<Sprout/></h1>
-      <nav>{(['skin',...keys] as const).map((k,i)=>{
+      <nav>{(['skin','face',...keys] as const).map((k,i)=>{
         const Icon=icons[i];
-        return <button key={k} aria-pressed={k===part} onClick={()=>tab(k)}><Icon/>{labels[k]}</button>
+        return <button key={k} aria-pressed={k===part} onClick={()=>{
+          tab(k);
+          if(k==='face'){turn(0);zoom(true)}
+          else if(face)zoom(false);
+        }}><Icon/>{labels[k]}</button>
       })}</nav>
-      <div className="styles">
+      <div className="styles" key={part}>
+        {face?<FaceEditor value={a.faceIds} change={faceIds=>set({...a,faceIds})}/>:<>
         <div className="pick"><b>{skin?'เพศ':labels[part]}</b><div>
           {choices.map((label,i)=><button key={label} aria-pressed={selected===i}
             onClick={()=>{
               if(skin){
-                set(starterFor(i?'girl':'boy',a.paletteIds.skin));
+                set({...starterFor(i?'girl':'boy',a.paletteIds.skin),faceIds:a.faceIds});
               }else{
                 set({...a,partIds:{...a.partIds,[part]:i}});
               }
@@ -116,6 +151,7 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
               style={{backgroundColor:color}} onClick={()=>set({...a,paletteIds:{...a.paletteIds,[part]:i}})}>
               {a.paletteIds[part]===i&&<Check size={18}/>}</button>
           })}</div></div>}
+        </>}
       </div>
       <footer>
         {mode==='legacy'?<button onClick={()=>confirm(starterFor(a.bodyId,a.paletteIds.skin))}>ชุดเริ่มต้น</button>:<button onClick={back}><ArrowLeft/>กลับ</button>}

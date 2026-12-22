@@ -155,7 +155,7 @@ it('repairs individual invalid appearance IDs without changing valid choices',()
   a.paletteIds.shoes=1.5;
   const loaded=parseSave(serialize({...createNewGameState(),avatar:a}));
   assert.ok(loaded.status==='ok');
-  assert.deepEqual(loaded.state.avatar,{bodyId:'boy',partIds:{...starter.partIds,hat:3,top:1},
+  assert.deepEqual(loaded.state.avatar,{bodyId:'boy',faceIds:a.faceIds,partIds:{...starter.partIds,hat:3,top:1},
     paletteIds:{...starter.paletteIds,top:11,shoes:0}});
 });
 
@@ -175,5 +175,21 @@ it('keeps presets independent and preserves valid v3 slots on both bodies',()=>{
     assert.equal(randomAvatar(body).bodyId,body);
     assert.notDeepEqual(preset.partIds,starterFor(body).partIds);
     assert.deepEqual(normalizeAvatar({bodyId:body}),starterFor(body));
+  }
+});
+
+it('migrates pre-H.2 faces and repairs corrupt facial choices independently',()=>{
+  for(const bodyId of ['boy','girl'] as const){
+    const old=starterFor(bodyId,4);
+    old.partIds.hat=3;
+    const game=createNewGameState();
+    const data={...game,avatar:{...old,faceIds:undefined}};
+    const parsed=parseSave(JSON.stringify(data));
+    assert.ok(parsed.status==='ok');
+    assert.deepEqual(parsed.state.avatar,old);
+    const faceIds={eyes:1,brows:12,mouth:-2,cheeks:2,iris:5};
+    const repaired=parseSave(JSON.stringify({...game,avatar:{...old,faceIds}}));
+    assert.ok(repaired.status==='ok');
+    assert.deepEqual(repaired.state.avatar,{...old,faceIds:{...faceIds,brows:old.faceIds.brows,mouth:old.faceIds.mouth}});
   }
 });
