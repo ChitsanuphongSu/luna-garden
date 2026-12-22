@@ -240,3 +240,21 @@ it('finishes each fitting gesture at rest and waves independently of the other h
   assert.deepEqual(Array.from(mesh.instanceMatrix.array),rest);
   release(model.base);
 });
+
+it('keeps accessories attached for all hair, hat and body combinations during a wave',()=>{
+  for(const body of ['boy','girl'] as const)for(let hair=0;hair<4;hair++)for(let hat=0;hat<4;hat++){
+    const avatar=randomAvatar(body);
+    avatar.partIds.hair=hair;
+    avatar.partIds.hat=hat;
+    const style=hat%2?1:2;
+    avatar.accessories={glasses:{style,color:1},clip:{style,color:4},scarf:{style,color:3},bag:{style,color:7}};
+    const rig=dressedFarmer(avatar,true);
+    rig.update(.35);
+    rig.followHands(1.5);
+    rig.base.updateMatrixWorld(true);
+    rig.base.traverse(mesh=>{
+      if(mesh instanceof InstancedMesh)assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+    });
+    release(rig.base);
+  }
+});

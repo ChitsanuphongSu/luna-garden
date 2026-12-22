@@ -109,7 +109,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
           {hasSave && savedState && (
             <div className="mt-5 rounded-2xl bg-[#f6efe0] px-4 py-3 text-xs text-[#5d4a3d] border border-[#e2d0b7]">
-              <span className="font-semibold text-[#46362c]">บันทึกเดิมพร้อมเล่นต่อ:</span>{' '}
+              <span className="font-semibold text-[#46362c]">{savedState.avatar?.name?<bdi>สวนของ {savedState.avatar.name}</bdi>:'บันทึกเดิมพร้อมเล่นต่อ'}</span> ·{' '}
               วันที่ <span className="tabular-nums font-semibold">{savedState.day}</span> ·{' '}
               {SEASON_INFO[savedState.season].nameTh} ·{' '}
               <span className="tabular-nums font-semibold">{savedState.coins}</span> เหรียญ

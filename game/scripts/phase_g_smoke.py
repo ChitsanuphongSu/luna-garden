@@ -60,6 +60,9 @@ with sync_playwright() as pw:
     key="luna-garden-save-v3"
     def save():
         return page.evaluate("k=>localStorage.getItem(k)",key)
+    # Wait for the first garden save after the wardrobe canvas unmounts.
+    page.locator('[data-plot="6"]').wait_for()
+    page.wait_for_function("k => !!localStorage.getItem(k)", arg=key)
     original=save()
     for name,w,h in [("desktop",1440,900),("mobile",390,844)]:
         page.set_viewport_size(dict(width=w,height=h))

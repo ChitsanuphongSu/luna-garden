@@ -186,3 +186,46 @@
   @keyframes try-on{40%{transform:scale(1.08) rotate(-6deg)}80%{transform:rotate(2deg)}}
 }
 @media(prefers-reduced-motion:reduce){.dressing button{transition:none}}
+
+.closet nav{grid-template-columns:repeat(8,minmax(0,1fr))}
+.identity{display:flex;gap:.75em;align-items:center;padding:.4em 0 .7em}
+.identity input{min-width:0;flex:1;border-radius:1em;border:2px solid #e5cda7;padding:.55em .88em;background:#fffdf6;box-shadow:inset 0 2px 5px #8f5b1920}
+.identity input:focus{outline:2px solid #729443;outline-offset:1px}
+.identity small{font-weight:500;color:#84613e}
+.identity input[aria-invalid=true],.identity input[aria-invalid=true]+small{color:#9c3830;border-color:#cd6650}
+.jewels .pick{padding:.45em .1em}
+.jewels .outfit-art{height:clamp(44px,7dvh,78px)}
+.jewels .cuts>div{display:flex;flex-wrap:nowrap}
+.jewels .cuts button{font-size:.82em;padding:.36em .24em}
+.jewels .cuts svg{width:2em;height:1.7em}
+.jewels .paints button{max-width:2.17em}
+.jewels .outfits .lucide-check{color:white;background:#668935}
+@media(max-width:990px){
+ .closet nav{gap:.2em}
+ .closet nav button{font-size:clamp(9px,2.57vw,13px)}
+ .jewels .cuts button{font-size:clamp(10px,2.84vw,14px)}
+ .jewels .cuts>div{gap:.35em}
+ .identity{gap:.45em}
+ .jewels .outfit-art{height:clamp(32px,5dvh,55px)}
+}
+@media(max-height:760px){
+ .jewels .pick{padding:.29em 0}
+ .jewels .paints button{max-width:1.88em}
+ .jewels .outfit-art{height:32px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .closet nav button{font-size:11px}
+ .identity input{padding:.26em .55em}
+ .jewels .outfit-art{height:25px}
+}
+
+@media(max-width:380px){
+  .closet nav{gap:.11em}
+  .closet nav button{font-size:9px}
+  .jewels .cuts>div{gap:.2em}
+  .jewels .cuts button{font-size:10px}
+  .jewels .cuts svg{width:1.5em}
+}
+@media(max-height:620px) and (orientation:portrait){
+  .dressing:has(.identity input:focus){grid-template-rows:1fr min(78dvh,365px)}
+}

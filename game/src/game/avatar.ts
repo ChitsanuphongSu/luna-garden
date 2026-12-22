@@ -30,7 +30,37 @@ export type FacePart=keyof typeof faceStyles;
 export type FaceIds=Record<FacePart|'iris',number>;
 export const defaultFace:FaceIds={eyes:0,brows:0,mouth:0,cheeks:0,iris:0};
 export const faceKeys=Object.keys(faceStyles) as FacePart[];
-export type Avatar={faceIds:FaceIds;bodyId:'boy'|'girl';partIds:Record<Part,number>;paletteIds:Record<Part|'skin',number>};
+export const extras={
+  glasses:{label:'แว่นตา',styles:['กรอบกลม','กรอบรี'],color:0},
+  clip:{label:'กิ๊บติดผม',styles:['เดซี่','โบจิ๋ว'],color:4},
+  scarf:{label:'ผ้าพันคอ',styles:['ผูกข้าง','ลายริ้ว'],color:5},
+  bag:{label:'กระเป๋า',styles:['ย่ามหนัง','กระเป๋าจันทร์'],color:2}
+};
+export type Slot=keyof typeof extras;
+export type Accessories=Partial<Record<Slot,{style:1|2;color:number}>>;
+export const slots=Object.keys(extras) as Slot[];
+export const nameLimit=16;
+const splitter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('th',{granularity:'grapheme'}):null;
+export function nameInfo(raw:unknown){
+  const text=typeof raw==='string'?raw.slice(0,256).normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'')
+    .trim().replace(/\s+/gu,' '):'';
+  const units=splitter?Array.from(splitter.segment(text),s=>s.segment):Array.from(text);
+  const name=units.slice(0,nameLimit).join('');
+  return {name:/[\p{L}\p{N}\p{S}]/u.test(name)?name:'',length:units.length};
+}
+export function cleanExtras(value?:Accessories):Accessories{
+  const safe:Accessories={};
+  for(const slot of slots){
+    const item=value?.[slot];
+    if(item&&(item.style===1||item.style===2)){
+      const color=Number.isInteger(item.color)&&item.color>=0&&item.color<colors.length?item.color:extras[slot].color;
+      safe[slot]={style:item.style,color};
+    }
+  }
+  return safe;
+}
+export type Avatar={name?:string;accessories?:Accessories;faceIds:FaceIds;bodyId:'boy'|'girl';partIds:Record<Part,number>;paletteIds:Record<Part|'skin',number>};
 export const starter:Avatar={faceIds:defaultFace,bodyId:'girl',partIds:{hair:0,hat:0,top:0,bottom:0,shoes:0},
   paletteIds:{skin:1,hair:0,hat:3,top:4,bottom:8,shoes:2}};
 export const starters:Record<Avatar['bodyId'],Avatar>={
@@ -55,7 +85,8 @@ export function normalizeAvatar(input?:Partial<Avatar>|null):Avatar{
   paletteIds.skin=id(input?.paletteIds?.skin,tones.length,paletteIds.skin);
   for(const k of faceKeys)faceIds[k]=id(input?.faceIds?.[k],faceStyles[k].length,faceIds[k]);
   faceIds.iris=id(input?.faceIds?.iris,irisColors.length,faceIds.iris);
-  return {bodyId,partIds,paletteIds,faceIds};
+  const name=nameInfo(input?.name).name,accessories=cleanExtras(input?.accessories);
+  return {bodyId,partIds,paletteIds,faceIds,...(name&&{name}),...(Object.keys(accessories).length?{accessories}:{})};
 }
 export function randomAvatar(bodyId:Avatar['bodyId']=Math.random()<.5?'boy':'girl'){
   const a=starterFor(bodyId),parts=wardrobe[bodyId],pick=(n:number)=>Math.floor(Math.random()*n);

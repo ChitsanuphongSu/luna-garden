@@ -1,6 +1,7 @@
 import {Component,lazy,Suspense,useState,useRef,useEffect,type ReactNode} from 'react';
-import {ArrowLeft,Check,Dices,RotateCcw,RotateCw,Smile,Sprout,UserRound,ZoomIn,ZoomOut} from 'lucide-react';
-import {faceKeys,faceStyles,irisColors,irisNames,type FaceIds,colors,keys,names,wardrobe,starterFor,randomAvatar,skinNames,tones,type Avatar,type Part} from '../game/avatar';
+import {Sparkles,ArrowLeft,Check,Dices,RotateCcw,RotateCw,Smile,Sprout,UserRound,ZoomIn,ZoomOut} from 'lucide-react';
+import {nameInfo,nameLimit,normalizeAvatar,faceKeys,faceStyles,irisColors,irisNames,type FaceIds,colors,keys,names,wardrobe,starterFor,randomAvatar,skinNames,tones,type Avatar,type Part} from '../game/avatar';
+import {AccessoriesPanel,WornExtras} from './Accessories';
 import {OutfitArt} from './OutfitArt';
 import {duration,type Gesture,type Cue} from '../world/fittingMotion';
 import {GAME_ASSETS} from '../game/assets';
@@ -14,7 +15,7 @@ function needsIllustration(){
   }catch{return true}
 }
 const Preview=lazy(()=>import('../world/FittingRoom'));
-const labels={face:'ใบหน้า',skin:'ร่างกาย',hair:'ทรงผม',hat:'หมวก',top:'เสื้อ',bottom:'ท่อนล่าง',shoes:'รองเท้า'};
+const labels={extras:'ประดับ',face:'ใบหน้า',skin:'ร่างกาย',hair:'ทรงผม',hat:'หมวก',top:'เสื้อ',bottom:'ท่อนล่าง',shoes:'รองเท้า'};
 
 
 class Boundary extends Component<{children:ReactNode;fail:()=>void}>{
@@ -89,13 +90,18 @@ export function PaperDoll({avatar:a,close=false}:{avatar:Avatar;close?:boolean})
     {!boy&&s.hat!==3&&<g fill={colors[p.hat]}><ellipse cx="90" cy="44" rx="56" ry={s.hat===1?23:37}/>
       <rect x={s.hat?36:12} y="52" width={s.hat?108:156} height="13" rx="6"/>
       {s.hat===2&&<circle cx="90" cy="10" r="10" fill="white"/>}</g>}
+    <WornExtras items={a.accessories}/>
   </svg>;
 }
 
 type Props={mode:'new'|'legacy'|'edit';initial:Avatar;confirm:(a:Avatar)=>void;back:()=>void};
 export function Wardrobe({mode,initial,confirm,back}:Props){
-  const [a,set]=useState(initial),[part,tab]=useState<Part|'skin'|'face'>('skin');
+  const [a,set]=useState(initial),[part,tab]=useState<Part|'skin'|'face'|'extras'>('skin');
   const [angle,turn]=useState(-.13),[close,zoom]=useState(false),[flat,light]=useState(needsIllustration);
+  const [draftName,rename]=useState(initial.name??'');
+  const identity=nameInfo(draftName);
+  const invalid=identity.length>nameLimit||!!(draftName.trim()&&!identity.name);
+  const nameInput=useRef<HTMLInputElement>(null);
   const [cue,play]=useState<Cue|null>(null);
   const [finishing,finish]=useState(false);
   const timer=useRef<number|undefined>(undefined);
@@ -106,7 +112,13 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
   }
   function enter(next:Avatar){
     if(timer.current!==undefined)return;
-    if(flat||matchMedia('(prefers-reduced-motion: reduce)').matches){confirm(next);return}
+    if(invalid){
+      tab('skin');
+      requestAnimationFrame(()=>nameInput.current?.focus());
+      return;
+    }
+    const saved=normalizeAvatar({...next,name:identity.name});
+    if(flat||matchMedia('(prefers-reduced-motion: reduce)').matches){confirm(saved);return}
     set(next);
     zoom(false);
     turn(-.09);
@@ -114,19 +126,19 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
     finish(true);
     timer.current=window.setTimeout(()=>{
       timer.current=undefined;
-      confirm(next);
+      confirm(saved);
       finish(false);
       play(null);
     },duration.wave*1000);
   }
   const drag=useRef<number|null>(null);
-  const face=part==='face',skin=part==='skin',palette=skin?tones:colors;
-  const choices=face?[]:skin?['ชาย','หญิง']:wardrobe[a.bodyId][part];
-  const selected=face?-1:skin?Number(a.bodyId==='girl'):a.partIds[part];
+  const accessories=part==='extras',face=part==='face',skin=part==='skin',palette=skin?tones:colors;
+  const choices=face||accessories?[]:skin?['ชาย','หญิง']:wardrobe[a.bodyId][part];
+  const selected=face||accessories?-1:skin?Number(a.bodyId==='girl'):a.partIds[part];
   const rotate=(delta:number)=>{play(null);turn(v=>v+delta)};
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(timer.current!==undefined)return;
+      if(timer.current!==undefined||e.isComposing||e.target instanceof HTMLInputElement)return;
       if(!flat&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))rotate(e.key==='ArrowLeft'?-.4:.4);
       if(e.key==='Escape'&&mode!=='legacy')back();
     };
@@ -150,21 +162,30 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
     </div>
     <section className="closet">
       <h1><Sprout/>{mode==='new'?'สร้างชาวสวน':'ตู้เสื้อผ้า'}<Sprout/></h1>
-      <nav>{(['skin','face',...keys] as const).map(k=>{
-        const Icon=k==='skin'?UserRound:Smile;
-        return <button key={k} aria-pressed={k===part} onClick={()=>{
+      <nav>{(['skin','face',...keys,'extras'] as const).map(k=>{
+        const Icon=k==='extras'?Sparkles:k==='skin'?UserRound:Smile;
+        return <button key={k} aria-label={k==='extras'?'เครื่องประดับ':undefined} title={k==='extras'?'เครื่องประดับ':undefined} aria-pressed={k===part} onClick={()=>{
           tab(k);play(null);
-          if(k==='face'){turn(0);zoom(true)}
+          if(k==='extras'){turn(-.14);zoom(false)}
+          else if(k==='face'){turn(0);zoom(true)}
           else if(face||k==='bottom'||k==='shoes'||k==='top')zoom(false);
-        }}>{k==='skin'||k==='face'?<Icon/>:<OutfitArt avatar={a} part={k} index={a.partIds[k]}/>}{labels[k]}</button>
+        }}>{k==='skin'||k==='face'||k==='extras'?<Icon/>:<OutfitArt avatar={a} part={k} index={a.partIds[k]}/>}{labels[k]}</button>
       })}</nav>
       <div className="styles" key={part}>
-        {face?<FaceEditor value={a.faceIds} change={faceIds=>tryOn({...a,faceIds},'smile')}/>:<>
+        {accessories?<AccessoriesPanel items={a.accessories} change={items=>tryOn({...a,accessories:items},'smile')}/>:face?<FaceEditor value={a.faceIds} change={faceIds=>tryOn({...a,faceIds},'smile')}/>:<>
+        {skin&&<div className="identity">
+          <label htmlFor="farmer-name">ชื่อชาวสวน</label>
+          <input id="farmer-name" ref={nameInput} type="text" autoComplete="off" spellCheck={false}
+            maxLength={128} value={draftName} placeholder="ตั้งชื่อของคุณ" aria-invalid={invalid}
+            aria-describedby="name-info" onChange={e=>rename(e.currentTarget.value)}
+            onKeyDown={e=>{if(!e.nativeEvent.isComposing&&['Enter','Escape'].includes(e.key))e.currentTarget.blur()}}/>
+          <small id="name-info">{invalid?(identity.length>nameLimit?'ไม่เกิน 16 ตัว':'ใส่ตัวอักษร'):identity.length+'/'+nameLimit}</small>
+        </div>}
         <div className={skin?'pick bodies':'pick outfits'}><b>{skin?'เพศ':labels[part]}</b><div>
           {choices.map((label,i)=><button key={label} aria-pressed={selected===i}
             onClick={()=>{
               if(skin){
-                tryOn({...starterFor(i?'girl':'boy',a.paletteIds.skin),faceIds:a.faceIds},'nod');
+                tryOn({...starterFor(i?'girl':'boy',a.paletteIds.skin),faceIds:a.faceIds,accessories:a.accessories},'nod');
               }else{
                 tryOn({...a,partIds:{...a.partIds,[part]:i}},
                   part==='top'||part==='bottom'?'spin':part==='shoes'?'step':'nod');
@@ -185,9 +206,9 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
       </div>
       <footer>
         {mode==='legacy'?<button onClick={()=>enter(starterFor(a.bodyId,a.paletteIds.skin))}>ชุดเริ่มต้น</button>:<button onClick={back}><ArrowLeft/>กลับ</button>}
-        <button onClick={()=>{zoom(false);tryOn(randomAvatar(a.bodyId),'spin')}}><Dices/>สุ่ม</button>
-        <button onClick={()=>{play(null);set(mode==='edit'?initial:starterFor(a.bodyId));turn(-.13);zoom(false)}}><RotateCcw/>คืนค่า</button>
-        <button onClick={()=>enter(a)}><Sprout/>{mode==='edit'?'บันทึก':'เข้าสวน'}</button>
+        <button onClick={()=>{zoom(false);tryOn({...randomAvatar(a.bodyId),accessories:a.accessories},'spin')}}><Dices/>สุ่ม</button>
+        <button onClick={()=>{play(null);if(mode==='edit')rename(initial.name??'');set(mode==='edit'?initial:starterFor(a.bodyId));turn(-.13);zoom(false)}}><RotateCcw/>คืนค่า</button>
+        <button onClick={()=>enter(a)}><Sprout/>{invalid?'แก้ชื่อ':mode==='edit'?'บันทึก':'เข้าสวน'}</button>
       </footer>
     </section>
   </main>;

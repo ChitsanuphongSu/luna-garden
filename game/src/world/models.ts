@@ -592,6 +592,58 @@ function facialDetails(head:Batch,gaze:Batch,face:FaceIds,skin:string,boy:boolea
   return {lips,arches,happy};
 }
 
+// Attach face accessories to the head, not the eyelids, and keep the bag off the tool grip.
+function dressAccessories(avatar:Avatar,head:Batch,body:Batch){
+  const {glasses,clip,scarf,bag}=avatar.accessories??{};
+  if(glasses){
+    const frame=colors[glasses.color],height=glasses.style===1?.357:.294;
+    for(const i of [-1,1]){
+      head.add('ring',frame,i*.302,1.8,.906,.406,height,.919,0,0,i*.235,smooth);
+      head.add('soft',frame,i*.661,1.801,.49,.035,.038,.818,0,0,-i*.391,smooth);
+      head.add('round',gold,i*.51,1.804,.863,.043,.051,.051);
+    }
+    head.add('round',frame,0,1.817,.954,.231,.037,.04);
+  }
+  if(clip){
+    const tint=colors[clip.color];
+    const x=.613,y=2.069,z=.647;
+    head.add('soft',gold,x,y,z,.377,.057,.044,-.38,0,.43,smooth);
+    if(clip.style===1){
+      for(let k=0;k<6;k++){
+        const angle=k*pi/3;
+        head.add('round',tint,x+.087*Math.cos(angle),y+.095*Math.sin(angle),
+          z+.062-.055*Math.cos(angle),.155,.119,.09,angle,0,.41);
+      }
+    }else{
+      for(const i of [-1,1])head.add('pillow',tint,x+i*.105,y-i*.028,z+.061-i*.055,.22,.204,.1,-.27+i*.45,0,.39);
+    }
+    head.add('round',gold,x,y,z+.131,.117,.117,.096);
+  }
+  if(bag){
+    const tint=colors[bag.color],moonBag=bag.style===2;
+    // Route the strap behind the scarf and over the front pocket.
+    body.add('soft','#754b32',scarf?-.107:-.046,scarf?.965:1.019,.473,.075,scarf?.924:1.09,.049,-.858,0,0,smooth);
+    body.add('soft','#754b32',-.046,1.019,-.374,.075,1.09,.049,-.858,0,0,smooth);
+    body.add('soft','#754b32',.347,1.336,.047,.077,.053,.839,0,.033,0,smooth);
+    body.add('soft','#754b32',-.456,.678,0,.115,.073,.82,0,0,0,smooth);
+    body.add(moonBag?'round':'pillow',tint,-.439,.682,.318,.543,.47,.331,-.08);
+    body.add('pillow',tint,-.439,.743,.455,.486,.222,.1,-.08);
+    if(moonBag)body.add('crescent',gold,-.457,.728,.523,.111,.118,.033,0,0,0,smooth);
+    else body.add('soft',gold,-.43,.667,.514,.107,.114,.035,0,0,0,smooth);
+  }
+  if(scarf){
+    const tint=colors[scarf.color];
+    body.add('pillow',tint,0,1.235,.018,1.028,.243,.961);
+    body.add('round',tint,0,1.199,.438,.919,.193,.236,.049);
+    body.add('pillow',tint, .32,1.052,.498,.201,.48,.162,.29);
+    if(scarf.style===1)body.add('round',tint,.262,1.198,.534,.263,.242,.237);
+    else{
+      body.add('round','#fff3d5',0,1.208,.508,.837,.043,.112,.049);
+      for(const y of [.897,.965])body.add('soft','#fff3d5',.32+(1.052-y)*.28,y,.582,.194,.034,.018,.29,0,0,linen);
+    }
+  }
+}
+
 export const farmerColors={skin:'#ffcfac',hair:'#743b2b',cloth:'#72925d',straw:'#ffca73',bow:'#f76657',boots:'#ffb238'};
 export function dressedFarmer(avatar:Avatar=starter,relaxed=false){
   const p=avatar.paletteIds;
@@ -755,7 +807,7 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
     shirt.add('pillow',fabric,i*.48,.941,.121,.319,.11,.384,i*.38);
     shirt.add('pillow',new T.Color(fabric).lerp(new T.Color('#ffe9ca'),.24).getStyle(),i*.484,.921,.121,.321,.023,.391,i*.38);
     if(top!==0)shirt.add('pillow',fabric,i*.145,1.232,.317,.303,.116,.094,i*.389);
-    if(top===0)body.add('soft',cloth,i*.225,1.157,.324,boy?.175:.123,.438,.086,boy?i*.21:0);
+    if(top===0)body.add('soft',cloth,i*.225,avatar.accessories?.scarf?1.104:1.157,.324,boy?.175:.123,avatar.accessories?.scarf?.312:.438,.086,boy?i*.21:0);
     if(top===0){
       body.add('round',gold,i*.225,1.112,.405,.085,.085,.054);
       body.add('soft',cloth,i*.19,1.124,-.321,.109,.47,.076,-i*.35);
@@ -818,6 +870,7 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
     grip.add(part);
   }
   tools.hoe.visible=tools.pouch.visible=false;
+  dressAccessories(avatar,b,body);
   const upper=new T.Group(),head=b.build();
   const parts={head,hair:hairParts.build(),hat:hat.build(),shirt:shirt.build(),
     overalls:body.build(),trousers,shoes,hands:grip.children[0],tools};

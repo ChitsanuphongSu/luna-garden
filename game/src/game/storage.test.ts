@@ -1,4 +1,4 @@
-import {normalizeAvatar,starter,randomAvatar,starterFor,wardrobe,keys} from './avatar';
+import {nameInfo,normalizeAvatar,starter,randomAvatar,starterFor,wardrobe,keys} from './avatar';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { advanceToNextDay, createNewGameState, placeDecor, SAVE_STORAGE_KEY as main, LEGACY_SAVE_STORAGE_KEY as legacy } from './engine';
@@ -192,4 +192,29 @@ it('migrates pre-H.2 faces and repairs corrupt facial choices independently',()=
     assert.ok(repaired.status==='ok');
     assert.deepEqual(repaired.state.avatar,{...old,faceIds:{...faceIds,brows:old.faceIds.brows,mouth:old.faceIds.mouth}});
   }
+});
+
+it('keeps a Thai name and layered accessories through saving, sleeping and reloading',()=>{
+  const game=createNewGameState();
+  game.avatar={...starterFor('girl'),name:'  น้ำ  ฟ้า  ',accessories:{
+    glasses:{style:1,color:0},clip:{style:2,color:3},scarf:{style:1,color:4},bag:{style:2,color:9}
+  }};
+  const copy=parseSave(serialize(advanceToNextDay(game)));
+  assert.ok(copy.status==='ok');
+  assert.deepEqual(copy.state.avatar,{...game.avatar,name:'น้ำ ฟ้า'});
+  assert.equal(nameInfo('กิ้'.repeat(17)).name,'กิ้'.repeat(16));
+  assert.equal(nameInfo('   ').name,'');
+  assert.equal(nameInfo(null).name,'');
+  assert.equal(nameInfo('Mali\u202e  Sky').name,'Mali Sky');
+});
+
+it('ignores bad accessory IDs and unknown slots while preserving valid items and old saves',()=>{
+  const old=starterFor('boy');
+  assert.deepEqual(normalizeAvatar(old),old);
+  const input=JSON.parse(JSON.stringify({...old,name:12,accessories:{
+    bag:{style:1,color:6},scarf:{style:3,color:0},glasses:{style:2,color:-1},
+    clip:null,unknown:{style:1,color:4}
+  }}));
+  assert.deepEqual(normalizeAvatar(input),{...old,accessories:{bag:{style:1,color:6},glasses:{style:2,color:0}}});
+  assert.deepEqual(normalizeAvatar({...old,accessories:{}}),old);
 });

@@ -71,7 +71,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             title="กลับหน้าปก"
           >
             <Home className="h-4 w-4 shrink-0" />
-            <span>สวนผักลูน่า</span>
+            <span className="max-w-[32vw] truncate" dir="auto">{state.avatar?.name||'สวนผักลูน่า'}</span>
           </button>
 
           <span aria-hidden="true" className="opacity-50">·</span>
