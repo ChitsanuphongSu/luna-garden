@@ -1,4 +1,4 @@
-import {normalizeAvatar,starter,randomAvatar} from './avatar';
+import {normalizeAvatar,starter,randomAvatar,starterFor,wardrobe,keys} from './avatar';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { advanceToNextDay, createNewGameState, placeDecor, SAVE_STORAGE_KEY as main, LEGACY_SAVE_STORAGE_KEY as legacy } from './engine';
@@ -155,6 +155,25 @@ it('repairs individual invalid appearance IDs without changing valid choices',()
   a.paletteIds.shoes=1.5;
   const loaded=parseSave(serialize({...createNewGameState(),avatar:a}));
   assert.ok(loaded.status==='ok');
-  assert.deepEqual(loaded.state.avatar,{bodyId:'boy',partIds:{...starter.partIds,hat:3},
-    paletteIds:{...starter.paletteIds,top:11}});
+  assert.deepEqual(loaded.state.avatar,{bodyId:'boy',partIds:{...starter.partIds,hat:3,top:1},
+    paletteIds:{...starter.paletteIds,top:11,shoes:0}});
+});
+
+it('keeps presets independent and preserves valid v3 slots on both bodies',()=>{
+  for(const body of ['girl','boy'] as const){
+    const preset=starterFor(body,4);
+    assert.equal(preset.paletteIds.skin,4);
+    for(const key of keys){
+      const options=wardrobe[body][key];
+      assert.ok(options[preset.partIds[key]]);
+      for(let i=0;i<options.length;i++){
+        preset.partIds[key]=i;
+        assert.deepEqual(normalizeAvatar(preset),preset);
+      }
+      assert.equal(wardrobe.girl[key].some(label=>label!=='ถอดหมวก'&&wardrobe.boy[key].includes(label)),false);
+    }
+    assert.equal(randomAvatar(body).bodyId,body);
+    assert.notDeepEqual(preset.partIds,starterFor(body).partIds);
+    assert.deepEqual(normalizeAvatar({bodyId:body}),starterFor(body));
+  }
 });

@@ -558,13 +558,28 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
 
     for(let j=-1;j<=1;j++)b.add('round','#ff5a46',i*(.471+j*.043),1.623,.696-j*.03,.011,.049,.011,-.32);
     b.add('round',skin,i*.753,1.71,.111,.212,.305,.211);
-    hairParts.add('round',hair,i*.355,2.224,.511,.966,.431,.491,-i*.51);
-    hairParts.add('round',hair,i*.161,2.234,.617,.562,.314,.393,-i*.58);
-    hairParts.add('round',hair,i*.296,2.273,.76,.26,.04,.073,-i*.61);
-    if(!boy)gaze.add('round','#40202a',i*.413,1.884,.814,.084,.022,.033,i*.68);
-    hairParts.add('round',hair,i*.696,2.001,.308,.262,.642,.325,i*.22);
-    hairParts.add('round',hair,i*.53,2.24,.59,.58,.128,.21,-i*.58);
-    if(cap!==0)continue;
+    if(boy){
+      hairParts.add('round',hair,i*.72,2.02,.27,.24,style===2?.58:.45,.41,i*.24);
+      if(style===0){
+        for(let n=0;n<3;n++)hairParts.add('tip',hair,i*(.11+.22*n),2.24,.692-.055*n,.44,.56,.38,pi+i*(.28+n*.16));
+        if(cap===3)hairParts.add('tip',hair,i*.34,2.6,.04,.52,.51,.53,-i*.56);
+      }else if(style===1){
+        hairParts.add('round',hair,i===1?.53:-.18,2.212,cap===3?.587:.504,i===1?.62:1.29,.425,.49,-i*.41);
+      }else if(style===2){
+        hairParts.add('round',hair,i*.36,2.21,.594,.93,.435,.49);
+        hairParts.add('round',hair,i*.687,2.157,.384,.398,.49,.579);
+      }else{
+        for(let n=0;n<3;n++)hairParts.add('round',hair,i*(.14+.255*n),2.226+.044*Math.cos(n*3),.62-.04*n,.44,.43,.5);
+      }
+    }else{
+      hairParts.add('round',hair,i*.355,2.224,.511,.966,.431,.491,-i*.51);
+      hairParts.add('round',hair,i*.161,2.234,.617,.562,.314,.393,-i*.58);
+      hairParts.add('round',hair,i*.296,2.273,.76,.26,.04,.073,-i*.61);
+      if(!boy)gaze.add('round','#40202a',i*.413,1.884,.814,.084,.022,.033,i*.68);
+      hairParts.add('round',hair,i*.696,2.001,.308,.262,.642,.325,i*.22);
+      hairParts.add('round',hair,i*.53,2.24,.59,.58,.128,.21,-i*.58);
+    }
+    if(boy||cap!==0)continue;
     hat.add('round',bow,-.92+i*.191,2.568,.649,.478,.331,.276,-i*.36);
     hat.add('soft',bow,-1.11,2.389+i*.067,.559,.638,.149,.104,.45+i*.25);
     hat.add('round','#ffcf68',-.91,2.56,.802,.16,.16,.15);
@@ -572,7 +587,26 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
   b.add('smile','#842630',0,1.606,.835,.275,.209,.041);
   b.add('round','#ff806e',0,1.57,.859,.146,.063,.012);
   b.add('round','#fff8e3',0,1.675,.86,.193,.032,.018);
-  if(cap===0){
+  if(boy&&cap!==3){
+    hat.add('round',straw,0,2.46,-.05,1.83,cap===2?1.21:1.02,1.79);
+    hat.add('tube',straw,0,2.398,-.04,1.91,.21,1.97);
+    if(cap===0){
+      hat.add('round',straw,0,2.334,.777,1.86,.143,1.147,0,.055);
+      hat.add('round',straw,0,2.979,-.043,.155,.105,.155);
+      for(const i of [-1,1])hat.add('round','#fff4b1',i*.064,2.59,.837,.105,.198,.066,-i*.66);
+    }else if(cap===1){
+      hat.add('tube',straw,0,2.337,-.04,2.31,.125,2.21);
+      hat.add('tube','#73442d',0,2.469,-.04,1.93,.143,1.99);
+      hat.add('soft',gold,.38,2.476,.815,.18,.13,.065);
+    }else{
+      hat.add('tube',straw,0,2.398,-.04,1.926,.281,1.92);
+      for(let n=0;n<26;n++){
+        const a=n*pi/13;
+        hat.add('round',straw,.955*Math.sin(a),2.403,.95*Math.cos(a)-.04,.081,.266,.079);
+      }
+      hat.add('soft','#ffdda4',.396,2.397,.858,.219,.152,.074,-.08);
+    }
+  }else if(cap===0){
     hat.add('round',straw,0,2.535,-.06,1.69,1.075,1.69,0,0,0,strawWeave);
     hat.add('brim',straw,0,2.364,-.045,1,1,1);
     hat.add('tube',bow,0,2.568,-.06,1.72,.167,1.72,0,0,0,smooth);
@@ -584,26 +618,44 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
     if(cap===2)hat.add('round','#fff3d8',0,3.06,0,.37,.36,.37);
     else hat.add('round',gold,.16,2.82,0,.18,.12,.18);
   }
-  if(bottom===2)body.add('pot',cloth,0,.62,0,1.19,.41,.99,pi);
+  if(!boy&&bottom===2)body.add('pot',cloth,0,.62,0,1.19,.41,.99,pi);
   for(const i of [-1,1]){
-    if(style===2)hairParts.add('round',hair,i*.667,1.65,-.017,.49,1.1,.98,-i*.12);
-    if(style===3){
+    if(!boy&&style===2)hairParts.add('round',hair,i*.667,1.65,-.017,.49,1.1,.98,-i*.12);
+    if(!boy&&style===3){
       hairParts.add('round',hair,i*.903,1.66,-.32,.62,.94,.77,-i*.38);
       hairParts.add('round',bow,i*.815,1.95,-.23,.29,.26,.43);
     }
-    if(style===0){
+    if(!boy&&style===0){
       for(let k=0;k<5;k++)hairParts.add('round',hair,i*(.59+k*.055+.035*Math.cos(k*3)),1.65-.15*k,.021+k*.05,.331-.02*k,.329,.314,-i*(k%2?.81:-.49));
       for(const j of [-1,1])hairParts.add('round',bow,i*.831+j*.105,1.013,.272,.239,.151,.119,-j*.29);
       hairParts.add('round',hair,i*.909,.896,.25,.16,.205,.175,-i*.63);
     }
     const leg=new Batch(),shoe=new Batch();
-    leg.add('soft',bottom?skin:cloth,i*.222,.44,0,.404,.519,.46);
+    leg.add('soft',bottom&&!(boy&&bottom===2)?skin:cloth,i*.222,.44,0,.404,.519,.46);
     if(bottom!==2)leg.add('soft',cloth,i*.222,bottom?.536:.36,0,.424,bottom?.235:.118,.476);
-    shoe.add('soft',boots,i*.231,.19,.111,.435,shoeId?.218:.369,.62);
-    shoe.add('round',boots,i*.231,.18,.313,.429,.253,.389);
-    if(shoeId===1)shoe.add('soft','#fff5d9',i*.231,.286,.302,.34,.053,.12);
-    if(shoeId===2)shoe.add('soft',gold,i*.231,.269,.329,.438,.083,.12);
-    shoe.add('soft',shoeId===1?'#fff6dd':'#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+    if(boy){
+      if(bottom===0)leg.add('soft','#8cbad2',i*.222,.391,0,.446,.112,.488);
+      if(bottom===1)leg.add('soft',cloth,i*.222,.508,0,.44,.217,.483);
+      if(bottom===2){
+        leg.add('soft',cloth,i*.413,.517,.051,.166,.233,.354);
+        leg.add('soft',cloth,i*.427,.593,.061,.186,.085,.399);
+        leg.add('round',gold,i*.439,.553,.242,.05,.05,.04);
+      }
+      const sole=shoeId===0?'#513833':'#fff3d5';
+      shoe.add('soft',boots,i*.224,shoeId===2?.15:.204,.08,.428,shoeId===2?.172:.35,.557);
+      shoe.add('round',boots,i*.224,.17,.31,.448,.26,.406);
+      shoe.add('soft',sole,i*.224,.071,.133,.443,.119,.699);
+      if(shoeId!==2){
+        shoe.add('soft',shoeId===1?'#fff6d9':'#623c29',i*.224,.337,.074,.44,.084,.57);
+        for(let k=0;k<2;k++)shoe.add('soft',shoeId===1?'#fff6d9':gold,i*.224,.244+k*.055,.413-k*.033,.237,.033,.046);
+      }else shoe.add('soft',boots,i*.224,.24,.281,.369,.114,.26);
+    }else{
+      shoe.add('soft',boots,i*.231,.19,.111,.435,shoeId?.218:.369,.62);
+      shoe.add('round',boots,i*.231,.18,.313,.429,.253,.389);
+      if(shoeId===1)shoe.add('soft','#fff5d9',i*.231,.286,.302,.34,.053,.12);
+      if(shoeId===2)shoe.add('soft',gold,i*.231,.269,.329,.438,.083,.12);
+      shoe.add('soft',shoeId===1?'#fff6dd':'#ab5d2b',i*.231,.074,.111,.427,.114,.625);
+    }
     const pivot=new T.Group(), foot=leg.build();
     pivot.position.y=.53;
     foot.position.y=-.53;
@@ -614,10 +666,12 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
     pivot.add(foot,boot);
     legs.push(pivot);
     shirt.add('round',fabric,i*.471,1,.18,.361,.439,.421,i*.15);
-    if(top===0)body.add('soft',cloth,i*.225,1.075,.293,.123,.438,.086);
+    if(top===0)body.add('soft',cloth,i*.225,1.075,.293,boy?.175:.123,.438,.086,boy?i*.21:0);
     if(top===0)body.add('round',gold,i*.225,1.039,.352,.089,.089,.074);
-    if(top===2)shirt.add('round',bow,i*.155,1.087,.408,.356,.235,.18,i*.3);
-    if(top===3)shirt.add('soft','#774830',i*.272,.963,.316,.225,.46,.141,i*.22);
+    if(boy&&top===2)shirt.add('soft','#fff7db',i*.155,1.072,.381,.194,.222,.071,-i*.62);
+    if(boy&&top===3)shirt.add('soft',fabric,i*.24,.949,.287,.267,.46,.224,i*.06);
+    if(!boy&&top===2)shirt.add('round',bow,i*.155,1.087,.408,.356,.235,.18,i*.3);
+    if(!boy&&top===3)shirt.add('soft','#774830',i*.272,.963,.316,.225,.46,.141,i*.22);
     hands.add('round',skin,i*.337+.08,.954,.598,.268,.271,.279);
     if(i===-1)hands.add('round',skin,-.23,.978,.657,.21,.207,.178);
   }
@@ -625,6 +679,18 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
   body.add('round',cloth,0,top?.633:.789,.02,1.018,top?.404:.786,.803);
   if(top===0)body.add('soft',cloth,0,.964,.37,.526,.341,.12);
   if(top===0)body.add('soft',cloth,0,.878,.441,.323,.15,.045);
+  if(boy){
+    if(top===0){
+      body.add('soft','#a96935',0,.9,.48,.388,.153,.047);
+      body.add('soft',gold,.09,.982,.49,.071,.165,.051,-.18);
+    }
+    if(top===1)for(const y of [.883,1.026])shirt.add('tube','#fff8db',0,y,0,.978,.069,.78);
+    if(top===2)for(const y of [.885,.976])shirt.add('round',gold,0,y,.397,.058,.058,.039);
+    if(top===3){
+      shirt.add('soft','#fff7dc',0,.953,.392,.178,.421,.051);
+      shirt.add('round',gold,.18,.975,.421,.084,.084,.035);
+    }
+  }
   const teal='#279b8f';
   can.add('ring',teal,.06,.931,.623,.772,.62,1.55);
   can.add('tube',teal,.247,.65,.72,.573,.537,.573);
