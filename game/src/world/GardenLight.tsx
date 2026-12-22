@@ -44,10 +44,11 @@ void main(){
 }
 `;
 
-// The Phase G camera is fixed. Cache static colour and depth while the characters,
+// Cache static colour and depth while the camera rests and characters,
 // vegetation and stream animate. Restore depth for correct occlusion by the canopy.
 export function GardenLight({night,geometry}:{night:boolean;geometry:T.Group}){
   const dirty=useRef(true);
+  const lastCamera=useRef(new T.Vector3());
   useLayoutEffect(()=>{dirty.current=true},[night,geometry]);
   const gl=useThree(s=>s.gl);
   const pass=useMemo(()=>{
@@ -100,6 +101,10 @@ export function GardenLight({night,geometry}:{night:boolean;geometry:T.Group}){
     const clear=gl.autoClear;
     gl.info.reset();
     try {
+      if(lastCamera.current.distanceToSquared(camera.position)>1e-6){
+        dirty.current=true;
+        lastCamera.current.copy(camera.position);
+      }
       if(dirty.current || gl.shadowMap.needsUpdate || target.width!==size.x || target.height!==size.y){
         target.setSize(size.x,size.y);
         pass.lit.setSize(size.x,size.y);

@@ -3,8 +3,7 @@ import * as T from 'three';
 import type { PlotTile } from '../game/types';
 import type { farmer, bunny } from './models';
 
-type Point={x:number,z:number};
-const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
+import {slide,distance,type Point} from './gardenCollision';
 const workingYaw=.57;
 const turn=(from:number,to:number,dt:number)=>{
   const angle=Math.atan2(Math.sin(to-from),Math.cos(to-from));
@@ -36,12 +35,14 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
   }
   function route(dest:Point){
     path.length=0;
-    const viaX=pos.x<-.5?pos.x:Math.round(pos.x+.5)-.5;
+    const viaX=Math.min(2.5,pos.x<-.5?Math.max(-1.55,pos.x):Math.round(pos.x+.5)-.5);
     const add=(x:number,z:number)=>{
       if(distance(path.at(-1)??pos,{x,z})>.0001)path.push({x,z});
     };
-    add(viaX,pos.z);
-    add(viaX,dest.z);
+    // Exit the northern lane through a seam before approaching a crop.
+    if(pos.z<-.36) add(dest.x,Math.max(pos.z,-.57));
+    else add(viaX,pos.z);
+    if(pos.z>=-.36)add(viaX,dest.z);
     add(dest.x,dest.z);
   }
   function go(tile:PlotTile){
@@ -73,17 +74,8 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       waiting=0;
       goal=null;
       path.length=0;
-      const speed=dt*2.25/Math.max(1,Math.hypot(input.x,input.z));
       const oldX=pos.x,oldZ=pos.z;
-      // The side fences end at the edges of the three beds. Leave the
-      // approach to the cottage clear, and slide along blocked axes.
-      const clear=(x:number,z:number)=>!(z<.39 && (x<-.62 || x>2.55)) &&
-        !(z<-.42 && x>.05) && !plots.some(p=>p.zone===1 && p.cropId &&
-        (x-p.col)**2+(z-p.row)**2<.36**2);
-      const x=T.MathUtils.clamp(oldX+input.x*speed,mobile?-1.54:-1.76,mobile?2.76:3.06);
-      const z=T.MathUtils.clamp(oldZ+input.z*speed,-.58,3.04);
-      if(clear(x,oldZ))pos.x=x;
-      if(clear(pos.x,z))pos.z=z;
+      slide(pos,input,dt,plots);
       moved=Math.hypot(pos.x-oldX,pos.z-oldZ);
       heading=turn(heading,Math.atan2(input.x,input.z),dt);
     }
@@ -145,20 +137,27 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       petTarget.x=rest?-2.18:pos.x-.84;
       petTarget.z=rest?2.52:pos.z+.13;
     }
+    if(pos.z<.05 && pos.x>.7){
+      petTarget.x=pos.x-.38;
+      petTarget.z=pos.z+.86;
+    }
     const gap=distance(pet,petTarget);
     const amount=Math.min(dt*3.95,gap*(1-Math.exp(-8*dt)));
     if(gap>.0001){
       pet.x+=(petTarget.x-pet.x)*amount/gap;
       pet.z+=(petTarget.z-pet.z)*amount/gap;
     }
-    if(pet.z<.39 && (pet.x<-.62 || pet.x>2.55))pet.z=.39;
+    pet.z=Math.max(-.88,pet.z);
     const separation=distance(pet,pos);
     if(separation<.68){
       const away=Math.atan2(pet.x-pos.x,pet.z-pos.z);
       pet.x=pos.x+.68*Math.sin(away);
       pet.z=pos.z+.68*Math.cos(away);
     }
-    pet.x=Math.max(pet.x,mobile?-2.18:-2.43);
+    if(pet.x<(mobile?-2.18:-2.43) || pet.x>3.39){
+      pet.x=pos.x;
+      pet.z=pos.z+(pos.z>2.4?-.72:.72);
+    }
     const previousHop=Math.floor(petStep/Math.PI);
     petStep+=amount*7.1;
     if(amount>.02 && previousHop!==Math.floor(petStep/Math.PI))soundFX.hop();
@@ -181,5 +180,14 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
   }
   const homeShift=new T.Vector3(-2.26-(-.66+home.x*1.26),0,4.375-(1.47+home.z*1.26));
   const petShift=new T.Vector3(-2.92-(-.66-2.18*1.26),0,5.49-(1.47+2.52*1.26));
-  return {go,cancel,frame};
+  function halt(){
+    if(atHome && !path.length)return;
+    path.length=0;
+    goal=null;
+    waiting=0;
+    manual=true;
+    atHome=false;
+  }
+  return {go,cancel,frame,halt,pos,pet,get yaw(){return heading}};
+
 }

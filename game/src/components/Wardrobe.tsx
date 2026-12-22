@@ -145,7 +145,7 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
     window.addEventListener('keydown',key);
     return ()=>window.removeEventListener('keydown',key);
   },[back,mode,flat]);
-  return <main className="dressing" inert={finishing} aria-busy={finishing}>
+  return <main data-wardrobe="" className="dressing" inert={finishing} aria-busy={finishing}>
     <div className="vista" style={{backgroundImage:'url('+GAME_ASSETS.backdrop+')'}}/>
     <div aria-hidden="true" className="branches">{[0,1,2,3,4,5,6,7].map(i=><i key={i}/>)}</div>
     <div className="mirror" data-close={close} onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}

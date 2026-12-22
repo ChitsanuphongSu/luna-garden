@@ -175,7 +175,8 @@ export function useGameActions() {
   // Keyboard shortcuts (1-6 switches tools; Escape is managed by ModalShell focus stack)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (state.screen !== 'PLAYING' || !state.avatar) return;
+      if (state.screen !== 'PLAYING' || !state.avatar || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
+        document.querySelector('[aria-modal="true"],dialog[open],[data-wardrobe]')) return;
       if (state.activeModal !== 'NONE' || sleepConfirmInfo !== null) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -195,8 +196,9 @@ export function useGameActions() {
         '5': 'FERTILIZER',
         '6': 'DECOR',
       };
-      if (toolKeys[e.key]) {
-        const nextTool = toolKeys[e.key];
+      const digit=e.code.startsWith('Digit')?e.code.slice(5):e.key;
+      if (toolKeys[digit]) {
+        const nextTool = toolKeys[digit];
         applyTransition((prev) => ({
           next: { ...prev, activeTool: nextTool },
           effects: { sounds: [() => soundFX.playClick()] },

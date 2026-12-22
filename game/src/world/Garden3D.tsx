@@ -1,8 +1,12 @@
+import {Vector3} from 'three';
+import {follow,softenCover} from './gardenView';
+import {residents} from '../game/residents';
+import {choose,reachable,visitors,people,bedsInReach,type Target,type Pet,type Friend} from './gardenInteraction';
 import {GardenLife} from './GardenLife';
 import {usePreferences} from '../game/preferences';
 import {soundFX} from '../game/sound';
 import {getEffectiveGrowDays} from '../game/engine';
-import {Droplet,Star} from 'lucide-react';
+import {Droplet,Star,Store} from 'lucide-react';
 import { Direction, GardenStick } from './GardenStick';
 import { gardenWalk } from './gardenWalk';
 import { gardenActions } from './gardenActions';
@@ -26,6 +30,8 @@ interface Props {
   onHoverPlot:(index:number|null)=>void;
   exit:()=>void;
   paused:boolean;
+  onShop:()=>void;
+  onPet:(id:Pet)=>void;
 }
 // Both the orthographic camera and accessible DOM hit targets share this framing.
 function framing(w:number,h:number){
@@ -34,7 +40,15 @@ function framing(w:number,h:number){
 }
 
 type Destination={index:number;tool:GameState['activeTool'];seed:string};
-function World({quality,target,state,actionEffects,night,rain,exit,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+type Board={
+  position:React.MutableRefObject<{x:number;z:number}>;
+  layer:React.RefObject<HTMLDivElement|null>;
+  actors:Target[];
+  update:(item?:Target)=>void;
+  interact:(item:Target)=>void;
+};
+function World({board,quality,target,state,actionEffects,night,rain,exit,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+  board:Board;
   quality:number;
   target:(index:number|null)=>void;
   input:Direction;
@@ -57,10 +71,18 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
   },[gl,exit]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   const wind=useMemo(()=>reduced?undefined:{value:0},[reduced]);
-  const ground=useMemo(()=>landscape(mobile,night,wind),[mobile,night,wind]);
+  const focusPoint=useMemo(()=>new Vector3(),[]);
+  const pan=useMemo(follow,[]);
+  const guests=useMemo(()=>people.map(id=>{
+    const guest=dressedFarmer(residents[id][3],true);
+    guest.grip.visible=false;
+    return guest;
+  }),[]);
+  useEffect(()=>()=>guests.forEach(g=>release(g.base)),[guests]);
+  const ground=useMemo(()=>softenCover(landscape(mobile,night,wind),focusPoint),[mobile,night,wind,focusPoint]);
   const house=useMemo(()=>building(true,night,wind),[night,wind]);
   const greenhouse=useMemo(()=>building(false,night,wind),[night,wind]);
-  const crops=useMemo(()=>beds(state.plots.filter(p=>p.zone===1),mobile,wind),[state.plots,mobile,wind]);
+  const crops=useMemo(()=>softenCover(beds(state.plots.filter(p=>p.zone===1),mobile,wind),focusPoint),[state.plots,mobile,wind,focusPoint]);
   const player=useMemo(()=>dressedFarmer(state.avatar??undefined),[state.avatar]);
   const mochi=useMemo(bunny,[]);
   const dog=useMemo(()=>state.pets.pangpond.owned?companion('pangpond'):null,[state.pets.pangpond.owned]);
@@ -69,6 +91,8 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
   useEffect(()=>()=>{if(cat)release(cat.base)},[cat]);
   const chores=useMemo(()=>gardenActions(player,mochi),[player,mochi]);
   const walk=useMemo(()=>gardenWalk(player,mochi),[player,mochi]);
+  const plots=useMemo(()=>bedsInReach(state),[state.plots,state.activeTool]);
+  const previous=useRef<Target|undefined>(undefined);
   const activeTrip=useRef<Destination|null>(null);
   const warmed=useRef(false);
   useLayoutEffect(()=>{
@@ -96,11 +120,26 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
   const drifting=useRef<InstancedMesh>(null);
   const petal=useMemo(()=>new Object3D(),[]);
   const ears=useRef<(Mesh|null)[]>([]);
+  const gesture=useRef(0);
   const stats=useRef({frames:0,start:0});
   useFrame(({clock},delta)=>{
     const t=clock.elapsedTime;
-    const steering=!paused && !!(input.x || input.z);
+    if(paused || input.interrupt){
+      input.interrupt=false;
+      input.stop();
+      walk.halt();
+      if(request.current)target(null);
+      request.current=activeTrip.current=null;
+    }
+    gesture.current=Math.max(0,gesture.current-Math.min(delta,.06));
+    const steering=!paused && !gesture.current && !!(input.x || input.z);
+    if(input.pin!==undefined && request.current){
+      request.current=activeTrip.current=null;
+      target(null);
+      walk.halt();
+    }
     if(steering){
+      input.pin=undefined;
       if(request.current)target(null);
       request.current=null;
       activeTrip.current=null;
@@ -124,6 +163,7 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
       }
     }
     if(wind){
+      guests.forEach((g,i)=>g.update(t+i*2));
       if(warmed.current)chores.finishWarmup();
       warmed.current=true;
       wind.value=t;
@@ -142,7 +182,7 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
       });
     }
     if(!paused){
-      const arrived=walk.frame(delta,mobile,input,state.plots,reduced);
+      const arrived=walk.frame(delta,mobile,steering?input:undefined,state.plots,reduced);
       if(arrived!==null && request.current?.index===arrived){
         target(null);
         request.current=null;
@@ -150,6 +190,59 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
         onClickPlot(arrived);
       }
       if(wind && !steering)chores.frame(delta,mobile,ears.current);
+    }
+    const cameraOffset=pan(walk.pos,Math.min(.06,delta),mobile,reduced);
+    // Reserve space for the tool dock on short landscape screens.
+    if(size.height<=520 && !mobile)cameraOffset.z+=2.1;
+    camera.position.x=cameraOffset.x;
+    camera.position.z=.75+24*Math.cos(angle)+cameraOffset.z;
+    camera.updateMatrixWorld();
+    focusPoint.copy(player.base.position);
+    focusPoint.y+=mobile?.68:.92;
+    focusPoint.applyMatrix4(camera.matrixWorldInverse);
+    const layer=board.layer.current;
+    const d=mobile?1.26:1.81, ox=(mobile?.6:.643)-d, oz=2.73-d;
+    if(layer){
+      layer.style.transform='translate('+(-cameraOffset.x*zoom)+'px,'+(-cameraOffset.z*Math.sin(angle)*zoom)+'px)';
+      for(const actor of board.actors){
+        const animal=actor.id==='mochi'?mochi:actor.id==='pangpond'?dog:actor.id==='marmalade'?cat:null;
+        if(animal){
+          const p=animal.base.position;
+          if(animal!==mochi){
+            // Companions step out of the walking lane, never block the player.
+            const home=animal===cat?(mobile?-2:-3.47):(mobile?1.46:2.5);
+            if(reduced || animal===cat)p.x=home;
+            p.z=.15;
+            const dx=p.x-player.base.position.x,dz=p.z-player.base.position.z;
+            const gap=Math.hypot(dx,dz);
+            if(gap<d*.7)p.z-=Math.sqrt((d*.7)**2-dx*dx)+dz;
+          }
+          actor.x=(p.x-ox)/d;actor.z=(p.z-oz)/d;
+        }
+        const el=layer.querySelector<HTMLElement>('[data-actor="'+actor.id+'"]');
+        if(!el)continue;
+        const height=(animal?.48:actor.id==='shop'?1:.94)*(mobile?.72:1);
+        el.style.left=size.width/2+(ox+actor.x*d)*zoom+'px';
+        el.style.top=size.height/2+((oz+actor.z*d-.75)*Math.sin(angle)+(.94-height)*Math.cos(angle))*zoom+'px';
+      }
+    }
+    board.position.current=walk.pos;
+    const items=plots.concat(board.actors);
+    const pinned=items.find(a=>a.id===input.pin);
+    if(!pinned || !reachable(walk.pos,pinned))input.pin=undefined;
+    const next=paused || request.current?undefined:choose(walk.pos,walk.yaw,items,input.pin);
+    if(previous.current?.id!==next?.id || previous.current?.verb!==next?.verb || previous.current?.name!==next?.name){
+      previous.current=next;
+      board.update(next);
+    }
+    if(input.use!==undefined){
+      const item=items.find(a=>a.id===input.use);
+      input.use=undefined;
+      if(item && !paused && !request.current && reachable(walk.pos,item)){
+        walk.halt();
+        if(typeof item.id==='number' && !reduced)gesture.current=.52;
+        board.interact(item);
+      }
     }
     if(drifting.current && !reduced){
       for(let i=0;i<(quality+1)*8;i++){
@@ -191,16 +284,22 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
     <directionalLight position={[4,4,-6]} intensity={night?1.31:1.04} color={night?'#aaa3ff':'#ffdc9e'}/>
     {night && <>
       <pointLight position={[-x+.88,1.59,z+2.83]} args={['#ffad44',6.6,5]}/>
-      <pointLight position={[x,1.4,z+.5]} args={['#ffc15e',12,5]}/>
+      <pointLight position={[x,1.4,z+.5-(mobile?1.05:1.33)]} args={['#ffc15e',12,5]}/>
       <pointLight position={[mobile?-1.5:-3.5,3.85,6.58]} args={['#ffd3a1',12,6]}/>
-      <pointLight position={[x,1.46,z+2.92]} args={['#ffae4e',7,5]}/>
+      <pointLight position={[x,1.46,z+2.92-(mobile?1.05:1.33)]} args={['#ffae4e',7,5]}/>
       <pointLight position={[.55,3.6,2.8]} args={['#c5caff',17,7]}/>
     </>}
     <primitive object={chores.group}/>
     <primitive object={ground}/>
     <primitive object={house} position={[-x,0,z]} rotation-y={.27} scale={scale}/>
-    <primitive object={greenhouse} position={[x,0,z]} rotation-y={-.36} scale={scale}/>
+    <primitive object={greenhouse} position={[x,0,z-(mobile?1.05:1.33)]} rotation-y={-.36} scale={scale}/>
     <primitive object={crops}/>
+    {guests.map((guest,i)=>{
+      const place=visitors(mobile)[i+1],d=mobile?1.26:1.81;
+      return <primitive key={place.id} object={guest.base}
+        position={[(mobile?.6:.643)+(place.x-1)*d,0,2.73+(place.z-1)*d]}
+        scale={mobile?.48:.67} rotation-y={i?-.34:.34}/>;
+    })}
     {dog&&<primitive object={dog.base} position={[mobile?1.46:2.5,0,.15]} scale={mobile?.76:1}/>}
     {cat&&<primitive object={cat.base} position={[mobile?-2.0:-3.47,0,.14]} rotation-y={.63} scale={mobile?.82:1.1}/>}
     <primitive object={player.base} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
@@ -216,7 +315,21 @@ function World({quality,target,state,actionEffects,night,rain,exit,measure,reque
   </>;
 }
 
-export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,paused}:Props){
+export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,paused:blocked,onShop,onPet}:Props){
+  const [talk,chat]=useState<Friend>();
+  const paused=blocked || !!talk;
+  const dialog=useRef<HTMLDialogElement>(null);
+  useLayoutEffect(()=>{if(talk)dialog.current?.showModal()},[talk]);
+  const layer=useRef<HTMLDivElement>(null);
+  const position=useRef({x:-1.48,z:1.91});
+  const reachableFromView=(item:Target)=>reachable(position.current,item);
+  const [focus,update]=useState<Target>();
+  const [hint,notify]=useState('');
+  useEffect(()=>{
+    if(!hint)return;
+    const id=setTimeout(()=>notify(''),1800);
+    return ()=>clearTimeout(id);
+  },[hint]);
   const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
   const [destination,target]=useState<number|null>(null);
   const {quality:setting}=usePreferences();
@@ -243,6 +356,20 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   },[]);
   const [w,h]=size;
   const {mobile,angle,zoom}=framing(w,h);
+  const actors=useMemo(()=>{
+    const result=visitors(mobile);
+    for(const id of ['mochi','pangpond','marmalade'] as const){
+      if(state.pets[id].owned)result.push({id,x:0,z:0,verb:'ลูบ',name:{mochi:'โมจิ',pangpond:'ปังปอนด์',marmalade:'มาร์มาเลด'}[id]});
+    }
+    return result;
+  },[mobile,state.pets]);
+  function interact(item:Target){
+    const id=item.id;
+    if(typeof id==='number')onClickPlot(id);
+    else if(id==='shop'){input.stop();onShop()}
+    else if(id==='may'||id==='ruang'){input.stop();chat(id)}
+    else onPet(id);
+  }
   const night=preview?preview==='night':state.timePhase==='NIGHT';
   const rain=preview?preview==='rain':state.weather==='RAINY';
   useEffect(()=>{
@@ -259,7 +386,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
-      <World input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={measure} quality={quality} target={target}/>
+      <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={measure} quality={quality} target={target}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night
@@ -268,13 +395,24 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         :'radial-gradient(ellipse at 19% 5%, #ffdf8d36, transparent 52%), radial-gradient(ellipse, transparent 57%, #99642323)'
     }}/>
     {rain && <WeatherParticles season={state.season} weather="RAINY"/>}
+    <div ref={layer} className="absolute inset-0 pointer-events-none">
+    {actors.slice().reverse().map(actor=><button key={actor.id} disabled={paused} data-actor={actor.id}
+      className="garden-actor pointer-events-auto" data-focused={actor.id===focus?.id}
+      aria-label={actor.verb+actor.name} style={{width:zoom*(mobile?.88:1.22),height:zoom*(mobile?1.02:1.46)}}
+      onClick={()=>{
+        if(!reachableFromView(actor)){notify('เดินเข้าใกล้'+actor.name+'อีกนิด');return}
+        input.pin=actor.id;
+        notify('');
+      }}>
+        {actor.id==='shop' && <span aria-hidden className="shop-marker"><Store size={16}/> ร้านค้า</span>}
+      </button>)}
     {state.plots.filter(p=>p.zone===1).map(p=>{
       const [x,z]=center(p,mobile);
       const y=(z-.75)*Math.sin(angle)+.6*Math.cos(angle);
       const d=(mobile?1.26:1.81)*zoom;
       const mature=p.cropId && p.growthDays>=getEffectiveGrowDays(p,CROP_MAP[p.cropId]);
       const thirsty=p.cropId && !mature && !p.watered && state.weather!=='RAINY';
-      const selected=destination===p.index;
+      const selected=destination===p.index || (!paused && destination===null && focus?.id===p.index);
       return <button key={p.index} data-plot={p.index} disabled={paused}
         aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh :'ว่าง'}${mature?' พร้อมเก็บ':thirsty?' ต้องรดน้ำ':''}`}
         onClick={()=>{
@@ -283,7 +421,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
           request.current={index:p.index,tool:state.activeTool,seed:state.selectedSeedId};
         }}
         onPointerEnter={()=>onHoverPlot(p.index)} onPointerLeave={()=>onHoverPlot(null)}
-        className="absolute cursor-pointer rounded-xl transition-shadow hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
+        className="absolute pointer-events-auto cursor-pointer rounded-xl transition-shadow hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
         style={{boxShadow:selected?'inset 0 0 0 3px #fff6ab,0 0 13px #ffd749':undefined,left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
         {(selected || mature || thirsty) && <i aria-hidden className="absolute pointer-events-none right-0 top-0 p-1 rounded-full shadow bg-[#fff9e4]">
           {selected?<b className="text-amber-700">▼</b>:mature?<Star size={14} fill="#ffcb47" color="#c17a2c"/>:<Droplet size={14} color="#377ca5" fill="#81dafa"/>}
@@ -291,7 +429,15 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         {p.cropId && <span className="absolute left-1/4 bottom-full w-1/2 h-[40%] rounded-t-full" />}
       </button>;
     })}
-    <div className="absolute top-[128px] right-2 md:top-[78px] z-[29] flex items-center gap-1 text-sm text-[#523925]">
+    </div>
+    {hint && <span role="status" className="absolute top-[29%] left-1/2 -translate-x-1/2 rounded-full px-4 py-2 bg-amber-50 text-amber-950 pointer-events-none whitespace-nowrap">{hint}</span>}
+    {talk && <dialog ref={dialog} aria-label={'คุยกับ'+residents[talk][0]} onClose={()=>chat(undefined)}
+      className="m-auto storybook-panel rounded-3xl p-6 w-[min(90vw,360px)] text-[#553a29] backdrop:bg-[#39202455]">
+      <strong className="text-lg">{residents[talk][0]} · {residents[talk][1]}</strong>
+      <p className="my-4">{talk==='may'?'สวัสดีจ้ะ'+(state.avatar?.name?' '+state.avatar.name:'')+' วันนี้ดอกไม้ในสวนสีสวยจัง อยากเอาไปปักลายบนหมวกเลย':'เห็นผึ้งตัวจิ๋วไหมครับ พวกเขาแวะมาหาน้ำหวานตั้งแต่เช้าเลย'}</p>
+      <button className="min-h-12 w-full rounded-2xl text-white bg-[#557c48]" onClick={()=>dialog.current?.close()}>ไว้คุยกันนะ</button>
+    </dialog>}
+    <div className="garden-weather absolute top-[128px] right-2 md:top-[78px] z-[29] flex items-center gap-1 text-sm text-[#523925]">
       <div className="storybook-panel rounded-2xl flex md:flex-col p-1 shadow-md">
         {([['day','เช้า',Sun],['night','ค่ำ',Moon],['rain','ฝน',CloudRain]] as const).map(([key,label,Icon])=>
           <button key={key} title={'จำลอง'+label} aria-label={'จำลอง'+label} aria-pressed={preview===key}
@@ -299,12 +445,12 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         <button onClick={exit} className="font-bold p-2 cursor-pointer" title="กลับสวน 2D">2D</button>
       </div>
     </div>
-    {!paused && <GardenStick input={input}/>}
+    {!paused && <GardenStick input={input} focus={focus} tray={state.activeTool==='SEED'||state.activeTool==='DECOR'}/>}
     <output data-stats={stats} className="pointer-events-none absolute left-2 top-[136px] md:top-[78px] rounded-full bg-[#342717c9] px-3 py-1 text-xs text-white">
-      {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}<span className="hidden lg:inline [@media(any-pointer:coarse)]:hidden"> · WASD เดิน</span>
+      {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}<span className="hidden lg:inline [@media(any-pointer:coarse)]:hidden"> · WASD / ↑↓←→ เดิน · E ทำงาน</span>
     </output>
     {state.tutorialStep !== null && !paused && !last && state.activeTool !== 'SEED' && (
-      <div className="absolute bottom-[99px] md:bottom-[110px] pointer-events-none inset-x-0 text-center">
+      <div className="garden-tip absolute bottom-[99px] md:bottom-[110px] pointer-events-none inset-x-0 text-center">
         <span className="rounded-full bg-[#fff7e4ed] px-4 py-2 text-sm text-[#463624] shadow">
           {['แตะหัวไชเท้าสีขาวเพื่อเก็บเกี่ยว','เลือกจอบแล้วแตะแปลงหญ้า','เลือกเมล็ดแล้วแตะดินที่พรวนไว้','เลือกบัวรดน้ำแล้วแตะต้นกล้า','กดเข้านอนเพื่อจบวัน'][state.tutorialStep]}
         </span>

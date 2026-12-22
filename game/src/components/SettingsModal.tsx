@@ -53,6 +53,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="flex-1 overflow-y-auto p-5 space-y-4 text-sm text-[#5a473b]">
         <button onClick={onWardrobe} className="w-full rounded-2xl bg-[#557c48] text-white p-3 font-bold cursor-pointer">ตู้เสื้อผ้า · แต่งตัวฟรี</button>
         <section className="rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4 space-y-3">
+          <label className="flex items-center justify-between font-bold">จอยเดินในสวน 3D
+            <select className="rounded-xl bg-white p-2" value={prefs.stick}
+              onChange={e=>changeOptions({stick:e.target.value as typeof prefs.stick})}>
+              <option value="auto">อัตโนมัติ</option><option value="on">แสดงเสมอ</option><option value="off">ซ่อน</option>
+            </select>
+          </label>
+          <label className="flex gap-2 items-center min-h-12"><input type="checkbox" checked={prefs.swap}
+            onChange={e=>changeOptions({swap:e.target.checked})}/>สลับจอยไปมือขวา</label>
+          <p>เดินด้วย WASD หรือปุ่มลูกศร · กด E เพื่อทำงานตรงกรอบสีทอง หรือแตะแปลงเพื่อเดินไปทำงาน</p>
           <label className="flex items-center justify-between font-bold">ภาพสวน 3D
             <select className="rounded-xl bg-white p-2" value={prefs.quality}
               onChange={e=>changeOptions({quality:e.target.value as Level})}>

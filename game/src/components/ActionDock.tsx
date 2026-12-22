@@ -25,6 +25,7 @@ import { GameState, ModalTab, ToolId } from '../game/types';
 import { CropIllustration } from './StorybookArt';
 
 interface ActionDockProps {
+  onMenu:(open:boolean)=>void;
   state: GameState;
   hoveredPlotIndex: number | null;
   highlightTool?: ToolId | null;
@@ -47,9 +48,10 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   highlightTool = null,
   onSelectTool,
   onSelectSeed,
-  onOpenModal,
+  onOpenModal,onMenu,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMenuOpen, showMenu] = useState(false);
+  function setMobileMenuOpen(open:boolean){showMenu(open);onMenu(open)}
 
   useEffect(() => {
     if (!mobileMenuOpen) return;

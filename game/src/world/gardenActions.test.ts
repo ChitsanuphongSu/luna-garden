@@ -258,3 +258,70 @@ it('keeps accessories attached for all hair, hat and body combinations during a 
     release(rig.base);
   }
 });
+
+import {slide,clearLine,distance} from './gardenCollision';
+import {choose,visitors,reachable,type Target} from './gardenInteraction';
+import {follow} from './gardenView';
+
+it('moves equally for one second at 30/60 FPS, caps suspended frames and slides along a corner',()=>{
+  function run(hz:number){
+    const pos={x:-1.48,z:1.91};
+    for(let i=0;i<hz;i++)slide(pos,{x:1,z:0},1/hz,[]);
+    return pos;
+  }
+  assert.ok(distance(run(30),run(60))<.001);
+  const p=run(60),start={...p};
+  slide(p,{x:1,z:0},40,[]);
+  assert.ok(distance(p,start)<=.136);
+  const edge={x:2.6,z:.12};
+  for(let i=0;i<32;i++)slide(edge,{x:1,z:1},1/60,[]);
+  assert.ok(edge.x>2.95 && edge.z>.8);
+  for(let i=0;i<300;i++)slide(edge,{x:1,z:1},1/60,[]);
+  assert.ok(edge.x<=3.06 && edge.z<=2.941);
+  assert.ok(!clearLine({x:2.5,z:0},{x:3.2,z:0}));
+});
+
+it('resolves a single reachable target by direction, distance and stable ID, with an explicit nearby selection',()=>{
+  const p={x:0,z:0};
+  const a:Target={id:3,x:0,z:1,name:'A',verb:'เก็บ'};
+  const b={...a,id:4};
+  const c={...a,id:5,z:-.5};
+  assert.equal(choose(p,0,[b,c,a]),a);
+  assert.equal(choose(p,0,[a,c,b]),a);
+  assert.equal(choose(p,Math.PI,[a,b,c]),c);
+  assert.equal(choose(p,0,[a,b,c],5),c);
+  assert.equal(choose(p,0,[{...a,z:1.41}],3),undefined);
+  assert.equal(reachable({x:2.7,z:0},{...a,x:3.1,z:0}),false);
+  for(const mobile of [true,false]){
+    const group=visitors(mobile);
+    const front={x:group[0].x,z:-.55};
+    for(const actor of group)assert.equal(choose(front,Math.PI,group,actor.id),actor);
+  }
+});
+
+it('halts a pending trip on modal entry and suppresses camera drift with reduced motion',()=>{
+  const {player,mochi,plots,dispose}=scene();
+  const walk=gardenWalk(player,mochi);
+  walk.go(plots[8]);
+  walk.frame(.04,false);
+  walk.halt();
+  const start={...walk.pos};
+  for(let i=0;i<120;i++)assert.equal(walk.frame(1/30,false),null);
+  assert.deepEqual(walk.pos,start);
+  const pan=follow();
+  assert.deepEqual(pan({x:3,z:-.5},.05,true,true),{x:0,z:0});
+  const offset=pan({x:3,z:-.5},.05,true,false);
+  assert.ok(offset.x>0 && offset.x<.68 && offset.z<0);
+  dispose();
+});
+
+it('allows walking out if a seed is planted directly underfoot',()=>{
+  const plots=createNewGameState().plots;
+  const tile=plots[6];
+  assert.ok(tile.cropId);
+  const pos={x:tile.col,z:tile.row};
+  for(let i=0;i<16;i++)slide(pos,{x:-1,z:0},1/60,plots);
+  assert.ok(pos.x<tile.col-.5);
+  for(let i=0;i<16;i++)slide(pos,{x:1,z:0},1/60,plots);
+  assert.ok(pos.x<=tile.col-.36);
+});

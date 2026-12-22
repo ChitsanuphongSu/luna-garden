@@ -59,6 +59,7 @@ export default function App() {
     } catch { exit(); }
   }, [world, exit]);
 
+  const [menu,onMenu]=useState(false);
   const [editor,setEditor]=useState<'new'|'edit'|null>(null);
   const legacy=!editor && state.screen==='PLAYING' && !state.avatar;
   if(editor || legacy) return <Wardrobe mode={editor??'legacy'}
@@ -112,7 +113,8 @@ export default function App() {
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
             <Garden3D actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
               onHoverPlot={setHoveredPlotIndex} exit={exit}
-              paused={state.activeModal !== 'NONE' || !!sleepConfirmInfo || state.screen !== 'PLAYING'}/>
+              onShop={()=>actions.handleOpenModal('SHOP')} onPet={actions.handlePetClick}
+              paused={menu || state.activeModal !== 'NONE' || !!sleepConfirmInfo || state.screen !== 'PLAYING'}/>
           </Suspense>
         </SceneBoundary> : <GardenScene
           state={state}
@@ -160,7 +162,7 @@ export default function App() {
         )}
 
       {/* Floating Bottom Action Dock */}
-      <ActionDock
+      <ActionDock onMenu={onMenu}
         state={state}
         hoveredPlotIndex={hoveredPlotIndex}
         highlightTool={tutorialHighlightTool}
