@@ -92,7 +92,7 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     particles.setMatrixAt(i,point.matrix);
     particles.setColorAt(i,color.set(tint));
   }
-  function frame(delta:number,mobile:boolean,ears:(T.Mesh|null)[]){
+  function frame(delta:number,mobile:boolean,ears:(T.Object3D|null)[]){
     if(!kind)return;
     // Limit time lost to compiling the first frame of a newly planted crop.
     const previous=elapsed/durations[kind];

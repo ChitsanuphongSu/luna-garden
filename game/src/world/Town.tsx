@@ -2,6 +2,7 @@ import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {Direction,GardenStick} from './GardenStick';
+import {sightline} from './sightline';
 import {village,room} from './townModels';
 import {dressedFarmer,release,bunny} from './models';
 import {dist,doors,ids,route,schedule,spawn,walkable,type Villager,type Door,type Point} from '../game/village';
@@ -99,6 +100,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
   const farmer=useMemo(()=>dressedFarmer(state.avatar??undefined,true),[state.avatar]);
   // Keep the plaza on the same WebGL context during room visits.
   const plaza=useMemo(()=>village(night,state.season),[night,state.season]);
+  const view=useMemo(()=>sightline(plaza),[plaza]);
   const interior=useMemo(()=>outside?null:room(location,night),[location,night]);
   const landscape=interior??plaza;
   const guests=useMemo(()=>Array.from(site.paths.keys(),s=>({s,rig:dressedFarmer(residents[s.npc!][3],true)})),[site]);
@@ -107,7 +109,8 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     pin:site.list.findIndex(s=>s.door===state.spawnId),focus:-2,goal:-1}),[pos,site,state.spawnId]);
   useEffect(()=>()=>release(plaza),[plaza]);
   useEffect(()=>()=>{if(interior)release(interior)},[interior]);
-  useEffect(()=>()=>{release(farmer.base);release(mochi.base)},[farmer,mochi]);
+  useEffect(()=>()=>release(farmer.base),[farmer]);
+  useEffect(()=>()=>release(mochi.base),[mochi]);
   useEffect(()=>()=>guests.forEach(g=>release(g.rig.base)),[guests]);
   const drops=useRef<T.InstancedMesh>(null);
   const bead=useMemo(()=>new T.Object3D(),[]);
@@ -130,6 +133,8 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       drops.current.instanceMatrix.needsUpdate=true;
       const wheel=landscape.getObjectByName('wheel');
       if(wheel)wheel.rotation.z=t*.39;
+      const mill=landscape.getObjectByName('sails');
+      if(mill)mill.rotation.z=-t*.31;
     }
     const m=memory,{list,paths}=site;
     const stop=()=>{m.path=[];m.goal=m.pin=-1};
@@ -203,7 +208,9 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     }
     animate(farmer,pos,pos.yaw,t,moving||!!m.path.length,outside);
     if(dist(pet,pos)>.86)advance(pet,pos,dt*5.6);
-    mochi.base.position.set(pet.x,farmer.base.position.y,pet.z);
+    const onBridge=outside && pet.x>9.62 && pet.x<12.98;
+    mochi.base.position.set(pet.x,onBridge?.26+.24*Math.cos((pet.x-11.3)*.91):.14,pet.z);
+    mochi.ears.forEach((ear,i)=>ear.rotation.z=(i?1:-1)*(.43+.035*Math.sin(t*3.42)));
     mochi.update(t);
     const w=size.width,h=size.height;
     const scale=outside?(wide?Math.min(w/40,h/25):Math.min(w/12,h/10,Math.max(w/24,h/16))):Math.min(w/10,h/10);
@@ -213,14 +220,12 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     camera.layers.enable(1);
     camera.position.set(m.x,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
     camera.zoom=scale;camera.updateProjectionMatrix();camera.updateMatrixWorld();
-    for(const d of doors){
-      const g=landscape.getObjectByName(d.id);
-      if(g)g.visible=wide || Math.abs(pos.x-g.position.x)>2.55 || pos.z>d.z-2.68 || pos.z<d.z-6.5;
-    }
+    if(outside)view(farmer.base.position,mochi.base.position);
     list.forEach((s,i)=>{
       const el=buttons.current[i];if(!el)return;
-      const facade=wide && s.door;
-      point.set(s.x,facade?1.9:s.npc?2.25:s.task==='exit'?.28:outside?.17:2.05,
+      const facade=s.door && (wide || dist(pos,s)<2.4);
+      const aboveDoor=facade && !wide;
+      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?2.25:s.task==='exit'?.28:outside?.17:2.05,
         s.z+(facade?-.45:s.door?.89:0)).project(camera);
       const hidden=Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
       el.hidden=!!hidden;

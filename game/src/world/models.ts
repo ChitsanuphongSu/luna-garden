@@ -168,7 +168,7 @@ export function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
   if(night)b.light(x,y+.04,z+.199,1.56);
 }
 export type Facade={
-  roof:string; plaster:string; door:string; chimney:number;
+  customRoof?:boolean; patchwork?:boolean; roof:string; plaster:string; door:string; chimney:number;
   details:(b:Batch)=>void;
 };
 export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade){
@@ -178,11 +178,12 @@ export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade)
   b.add('soft','#b68d73',0,.13,0,4.05,.29,3.1);
   b.shade(0,0,7.7,6.1,.075);
   if(house){
-    b.add('gable',style?.plaster??'#ffe5b9',0,2.12,0,1,1,2.92);
+    if(style?.customRoof)b.add('soft',style.plaster,0,1.25,0,4,2.34,3);
+    else b.add('gable',style?.plaster??'#ffe5b9',0,2.12,0,1,1,2.92);
     // Sample the slope of each tile row along the bell-shaped roof.
     const ridge=[[0,4.23],[.42,4.12],[.78,3.78],[1.09,3.31],[1.43,2.84],[1.83,2.49],[2.31,2.34]];
     for(const i of [-1,1]){
-      for(let j=0;j<ridge.length-1;j++){
+      if(!style?.customRoof)for(let j=0;j<ridge.length-1;j++){
         const [x,y]=ridge[j], [nx,ny]=ridge[j+1];
         const a=i*Math.atan2(ny-y,nx-x), len=Math.hypot(ny-y,nx-x);
         const mx=i*(nx+x)/2,my=(y+ny)/2;
@@ -193,7 +194,7 @@ export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade)
           const drop=.024*Math.sin(4.7*k+j);
           if(roof){
             // Contrast the exposed lip against a dark bed of overlapping tiles.
-            const tint=new T.Color(roof).multiplyScalar(.78+.085*((j*3+k*2)%5));
+            const tint=new T.Color(style?.patchwork?[roof,'#99d6e4','#f3c4be','#7789c7'][(k+j*3)%4]:roof).multiplyScalar(.78+.085*((j*3+k*2)%5));
             b.add('shingle','#'+tint.getHexString(),mx+i*.104,my+.184+drop,k*.534-1.62,len+.24,.81,.498,i<0?a+pi+.19:a-.19);
           }else b.add('shingle',tile,mx+i*.092,my+.158+drop,k*.534-1.62,len+.218,.73,.519,i<0?a+pi+.105:a-.105);
 
@@ -220,7 +221,7 @@ export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade)
       }
       if(night)b.light(x,1.48,1.83,2.15);
     }
-    for(let j=0;j<7;j++) b.add('soft',roof??'#ff9969',0,4.34,j*.535-1.62,.36,.21,.56);
+    if(!style?.customRoof)for(let j=0;j<7;j++) b.add('soft',roof??'#ff9969',0,4.34,j*.535-1.62,.36,.21,.56);
     const chimney=style?.chimney??1.37;
     if(chimney){
       for(let j=0;j<9;j++) b.add('soft',j%2?'#e59063':'#f3a879',chimney,2.94+j*.183,-.55,.6,.184,.63);
@@ -237,12 +238,14 @@ export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade)
     for(const a of [0,pi/2])b.add('block',wood,0,1.73,2.02,.046,.51,.04,a);
     b.add('round',gold,.41,1.03,1.95,.17,.17,.17);
     if(!style)b.add('crescent',night?'#fff19b':'#ffb728',0,2.82,1.56,.345,.345,.39,.34,0,0,night?glow:matte);
+    if(!style?.customRoof){
     b.add('arch',wood,0,3.57,1.5,.65,.64,.11);
     b.add('arch',light,0,3.56,1.58,.54,.52,.05,0,0,0,night?glow:matte);
     for(const a of [0,pi/2])b.add('block',cream,0,3.54,1.63,.047,.55,.04,a);
+    }
     if(night)b.light(0,2.88,1.7,1.21,'#e48415');
     for(let j=0;j<3;j++)b.add('soft','#ecbc95',0,.063+j*.105,2.44-j*.25,1.96-j*.13,.15,.54);
-    for(let j=0;j<19;j++){
+    if(!style?.customRoof)for(let j=0;j<19;j++){
       const x=-1.92+j*.068,y=2.03+Math.sin(j*.23)*.23+j*.044;
       b.add('bud','#71903b',x,y,1.87,.146,.127,.105);
       if(j%2===0)b.add('blade',j%4?'#699239':'#90b542',x,y,1.89,.28,.35,.23,j%4?.96:-1.7,-.2);
@@ -1075,7 +1078,18 @@ export function bunny(){
   hop.add(paws,rig.torso);
   rig.base.add(hop);
   liveGeometry(rig.base);
-  return {...rig,hop};
+  // The ears belong to the rig in every scene, including interiors.
+  const ears=[-1,1].map(side=>{
+    const parts=new Batch();
+    parts.add('round','#ffe2bc',0,0,0,.257,.686,.28);
+    parts.add('round','#ffb6a2',0,-.031,.077,.162,.521,.146);
+    const ear=liveGeometry(parts.build());
+    ear.position.set(.425*side,.694,.105);
+    ear.rotation.z=side*.43;
+    rig.head.add(ear);
+    return ear;
+  });
+  return {...rig,hop,ears};
 }
 
 // Moving actors and editable plots use their own soft contact shadows. They

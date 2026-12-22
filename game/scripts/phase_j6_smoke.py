@@ -1,6 +1,5 @@
 """Run from game/ after npm run build with Chrome, Playwright."""
 from pathlib import Path
-import json
 from playwright.sync_api import sync_playwright
 
 out = Path('../docs/Phase Reports')
@@ -64,6 +63,8 @@ with sync_playwright() as pw:
     capture('J6-market-night')
     page.keyboard.press('e')
     town('shop')
+    page.wait_for_timeout(1500)
+    capture('J6-mochi')
     go('exit')
     act('หน้าประตู')
     town('plaza')
@@ -79,6 +80,13 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=390,height=844))
     page.wait_for_timeout(600)
     capture('J6-mobile')
+    page.set_viewport_size(dict(width=1280,height=800))
+    button('ดูแสงกลางวัน')
+    button('แผนที่หมู่บ้าน')
+    page.get_by_role('dialog').get_by_role('button',name='บ้านต้น',exact=True).click()
+    page.wait_for_function("()=>document.querySelector('.garden-use')?.innerText.includes('บ้านต้น')")
+    page.wait_for_timeout(800)
+    capture('J6-sightline')
     assert not errors,errors
     print('J.6 OK')
     browser.close()

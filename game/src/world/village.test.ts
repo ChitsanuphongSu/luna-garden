@@ -4,7 +4,7 @@ import {createNewGameState,advanceToNextDay,getAffectedIndices,migrateSave} from
 import {center,doors,ids,route,walkable,spawn,restoreLocation,socialize,credit,patron,schedule,levels,hearts,favorites} from '../game/village';
 import {parseSave,serialize} from '../game/storage';
 import {CROPS,DECORATIONS} from '../game/data';
-import {beds,release,gardenDecor} from './models';
+import {bunny,beds,release,gardenDecor} from './models';
 
 it('reaches all thirteen doors from the fountain within ten seconds and restores safe return positions ten times',()=>{
   const state=createNewGameState();
@@ -104,4 +104,15 @@ it('keeps each angled facade on the same doorstep under both lighting presets',(
     }
   }
   assert.equal(shapes.size,11);
+});
+
+it('keeps both floppy ears on Mochi when the scene creates a new companion',()=>{
+  for(let i=0;i<3;i++){
+    const pet=bunny();
+    pet.update(i);
+    assert.equal(pet.ears.length,2);
+    assert.ok(pet.ears.every(ear=>ear.parent===pet.head && ear.children.length>0));
+    assert.ok(pet.ears[0].position.x<0 && pet.ears[1].position.x>0);
+    release(pet.base);
+  }
 });

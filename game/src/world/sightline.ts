@@ -1,0 +1,45 @@
+import * as T from 'three';
+
+// Orthographic view. Compare the projected pixel with both actors, but
+// only cut scenery standing closer to the camera on the ground plane.
+export function sightline(plaza:T.Group){
+  const targets=[new T.Vector3(),new T.Vector3()];
+  const copies=new Map<T.Material,T.Material>();
+  plaza.traverse(mesh=>{
+    if(!(mesh instanceof T.InstancedMesh))return;
+    const source:T.Material=mesh.material;
+    if(!copies.has(source)){
+      const copy=source.clone();
+      copy.customProgramCacheKey=()=>source.customProgramCacheKey()+'-sightline';
+      copy.onBeforeCompile=(shader,renderer)=>{
+        source.onBeforeCompile(shader,renderer);
+        shader.uniforms.actors={value:targets};
+        shader.vertexShader='varying vec3 scenery;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+          #include <project_vertex>
+          scenery=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+        `);
+        shader.fragmentShader=`
+          varying vec3 scenery;
+          uniform vec3 actors[2];
+          float cover(vec3 actor,vec2 radius){
+            vec3 delta=scenery-actor;
+            if(delta.z<0.04 || delta.y< -0.28) return 0.;
+            vec2 offset=(mat3(viewMatrix)*delta).xy/radius;
+            return (1.-smoothstep(.66,1.,dot(offset,offset)))*smoothstep(.04,.32,delta.z);
+          }
+        `+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+          #include <clipping_planes_fragment>
+          float opening=max(cover(actors[0],vec2(1.16,1.29)),cover(actors[1],vec2(.67,.76)));
+          if(opening>0. && opening>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))) discard;
+        `);
+      };
+      copies.set(source,copy);
+    }
+    mesh.material=copies.get(source)!;
+    mesh.userData.ownedMaterial=true;
+  });
+  return (player:T.Vector3,pet:T.Vector3)=>{
+    targets[0].copy(player).y+=.84;
+    targets[1].copy(pet).y+=.43;
+  };
+}

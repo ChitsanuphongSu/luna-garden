@@ -12,10 +12,10 @@ import { gardenWalk } from './gardenWalk';
 import { gardenActions } from './gardenActions';
 import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
-import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloudRain, Moon, Sun } from 'lucide-react';
-import { InstancedMesh, Object3D, type Mesh } from 'three';
+import { InstancedMesh, Object3D } from 'three';
 import { PCFShadowMap } from 'three';
 import { WeatherParticles } from '../components/scene/WeatherParticles';
 import type { GameState, PlotActionEffect, FloatingFeedback } from '../game/types';
@@ -109,7 +109,8 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
   useEffect(()=>()=>release(ground),[ground]);
   useEffect(()=>()=>{release(house);release(greenhouse)},[house,greenhouse]);
   useEffect(()=>()=>release(crops),[crops]);
-  useEffect(()=>()=>{release(player.base);release(mochi.base)},[player,mochi]);
+  useEffect(()=>()=>release(player.base),[player]);
+  useEffect(()=>()=>release(mochi.base),[mochi]);
   // Both layers cast into the cached shadow map. Only layer 1 redraws each frame.
   useLayoutEffect(()=>{
     gl.shadowMap.autoUpdate=false;
@@ -118,7 +119,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
   },[gl,ground,house,greenhouse,rain,mobile,quality,decorations]);
   const drifting=useRef<InstancedMesh>(null);
   const petal=useMemo(()=>new Object3D(),[]);
-  const ears=useRef<(Mesh|null)[]>([]);
+  const ears=mochi.ears;
   const gesture=useRef(0);
   const stats=useRef({frames:0,start:0});
   useFrame(({clock},delta)=>{
@@ -174,7 +175,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
         dog.base.position.x=(mobile?1.46:2.5)+Math.sin(t*.87)*(mobile?.81:1.46);
         dog.base.rotation.y=1.25*Math.tanh(Math.cos(t*.87)*4);
       }
-      ears.current.forEach((ear,i)=>{
+      ears.forEach((ear,i)=>{
         if(!ear)return;
         const flick=Math.pow(Math.max(0,Math.sin(t*1.68+i*.52)),8);
         ear.rotation.z=(i?1:-1)*(.43+.22*Math.sin(10*t+i)*flick+.035*Math.sin(t*3.42));
@@ -188,7 +189,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
         activeTrip.current=null;
         onClickPlot(arrived);
       }
-      if(wind && !steering)chores.frame(delta,mobile,ears.current);
+      if(wind && !steering)chores.frame(delta,mobile,ears);
     }
     const cameraOffset=pan(walk.pos,Math.min(.06,delta),mobile,reduced);
     // Reserve space for the tool dock on short landscape screens.
@@ -303,12 +304,6 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
     <primitive object={player.base} position={[mobile?-2.26:-3.858,0,4.375]} scale={mobile?.855:1.216} rotation-y={.38}/>
     <group>
       <primitive object={mochi.base} position={[mobile?-2.92:-5.13,0,5.49]} rotation-y={.35} scale={mobile?1.05:1.246}/>
-      {createPortal([-1,1].map((v,i)=><mesh layers-mask={2} key={v} ref={el=>{ears.current[i]=el}} position={[.425*v,.694,.105]} scale={[.257,.686,.28]} rotation-z={v*.43}>
-        <sphereGeometry args={[.5,18,14]}/><meshStandardMaterial color="#ffe2bc"/>
-        <mesh layers-mask={2} position={[0,-.045,.275]} scale={[.63,.76,.52]}>
-          <sphereGeometry args={[.5,16,12]}/><meshStandardMaterial color="#ffb6a2"/>
-        </mesh>
-      </mesh>),mochi.head)}
     </group>
   </>;
 }
