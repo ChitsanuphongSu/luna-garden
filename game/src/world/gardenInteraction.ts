@@ -2,22 +2,14 @@ import type {GameState} from '../game/types';
 import {getEffectiveGrowDays} from '../game/engine';
 import {CROP_MAP} from '../game/data';
 import {clearLine,distance,type Point} from './gardenCollision';
-import {residents} from '../game/residents';
 
-export type Friend='may'|'ruang';
+
+
 export type Pet='mochi'|'pangpond'|'marmalade';
-export type Target=Point & {name:string;verb:string;id:Pet|Friend|'shop'|number};
-export const people:Friend[]=['may','ruang'];
-export function visitors(mobile:boolean):Target[]{
-  const x=mobile?1.87:2.4;
-  return [
-    {id:'shop',name:'ร้านค้า',verb:'เข้า',x,z:-1.26},
-    ...people.map((id,i)=>({id,name:residents[id][0],verb:'ทัก',x:x+(i?1:-1)*.94,z:-1.14})),
-  ];
-}
+export type Target=Point & {name:string;verb:string;id:Pet|'gate'|number};
 const verbs={HOE:'พรวน',WATER:'รดน้ำ',SEED:'ปลูก',FERTILIZER:'ใส่ปุ๋ย',HARVEST:'เก็บ',DECOR:'ตกแต่ง'};
 export function bedsInReach(state:GameState):Target[]{
-  return state.plots.filter(p=>p.zone===1).map(p=>{
+  return state.plots.filter(p=>p.zone<=state.unlockedZones).map(p=>{
     const crop=p.cropId && CROP_MAP[p.cropId];
     const mature=crop && p.growthDays>=getEffectiveGrowDays(p,crop);
     return {id:p.index,name:crop?crop.nameTh:'แปลง '+(p.index+1),x:p.col,z:p.row,

@@ -1,3 +1,7 @@
+import {VillageUI,LightTown,type Panel} from './components/VillageUI';
+import type {Door,Location} from './game/village';
+import type {Stop} from './world/Town';
+const Town=lazy(()=>import('./world/Town'));
 import { Component, lazy, Suspense, useEffect, useCallback, useState, type ReactNode } from 'react';
 import { ActionDock } from './components/ActionDock';
 import { AlmanacModal } from './components/AlmanacModal';
@@ -61,6 +65,28 @@ export default function App() {
 
   const [menu,onMenu]=useState(false);
   const [editor,setEditor]=useState<'new'|'edit'|null>(null);
+  const [panel,show]=useState<Panel>();
+  const [destination,guide]=useState<Door>();
+  const [light,setLight]=useState<boolean>();
+  const [version,reset]=useState(0);
+  const night=light??state.timePhase==='NIGHT';
+  const garden=state.locationId==='garden';
+  const paused=menu || !!panel || state.activeModal!=='NONE' || !!sleepConfirmInfo || state.screen!=='PLAYING';
+  function travel(to:Location,entry='entrance'){
+    setHoveredPlotIndex(null);onMenu(false);show(undefined);guide(undefined);
+    actions.travel(to,entry);
+    reset(v=>v+1);
+  }
+  function useStop(s:Stop){
+    if(s.door)travel(s.door);
+    else if(s.npc){actions.greet(s.npc);show(s.npc)}
+    else if(s.task==='exit')travel('plaza',state.locationId);
+    else if(s.task==='sleep')actions.requestSleep();
+    else if(s.task==='closet')setEditor('edit');
+    else if(s.task==='note')show('note');
+    else if(s.task)actions.handleOpenModal(s.task);
+  }
+  useEffect(()=>{setLight(undefined)},[state.day,state.timePhase]);
   const legacy=!editor && state.screen==='PLAYING' && !state.avatar;
   if(editor || legacy) return <Wardrobe mode={editor??'legacy'}
     initial={editor==='new'?starter:state.avatar??starter}
@@ -109,12 +135,17 @@ export default function App() {
     <div className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
       {/* Full-Viewport Multi-Layer Living Storybook GardenScene */}
       <div className="absolute inset-0">
-        {world ? <SceneBoundary exit={exit}>
+        {!garden ? world?<SceneBoundary exit={()=>{travel('plaza');exit()}}>
+          <Suspense fallback={<div className="grid h-full place-items-center">กำลังเดินทาง…</div>}>
+            <Town revision={version} state={state} night={night} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
+          </Suspense>
+        </SceneBoundary>:<LightTown state={state} night={night} use={useStop}/> : world ? <SceneBoundary exit={exit}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
             <Garden3D actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
               onHoverPlot={setHoveredPlotIndex} exit={exit}
-              onShop={()=>actions.handleOpenModal('SHOP')} onPet={actions.handlePetClick}
-              paused={menu || state.activeModal !== 'NONE' || !!sleepConfirmInfo || state.screen !== 'PLAYING'}/>
+              onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
+              expand={actions.handleClickExpandSign} assign={actions.handleAssignDecorToSlot}
+              paused={paused}/>
           </Suspense>
         </SceneBoundary> : <GardenScene
           state={state}
@@ -147,11 +178,23 @@ export default function App() {
         onRequestSleep={actions.requestSleep}
         onToggleSound={actions.handleToggleSound}
         onOpenSettings={() => actions.handleOpenModal('SETTINGS')}
-        onBackToTitle={actions.handleBackToTitle}
+        onBackToTitle={()=>{show(undefined);onMenu(false);setLight(undefined);actions.handleBackToTitle()}}
       />
 
+      {state.screen==='PLAYING' && <VillageUI state={state} night={night} light={()=>setLight(!night)}
+        show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
+        visit={d=>{
+          show(undefined);
+          if(!d)travel('plaza');
+          else if(!world)travel(d);
+          else{
+            if(!garden && state.locationId!=='plaza')travel('plaza',state.locationId);
+            if(garden)travel('plaza','garden');
+            guide(d);
+          }
+        }}/>}
       {/* C-7: Floating Day-1 Mochi Tutorial Bubble */}
-      {!world && state.screen === 'PLAYING' &&
+      {garden && !world && state.screen === 'PLAYING' &&
         state.activeModal === 'NONE' &&
         !sleepConfirmInfo &&
         state.tutorialStep !== null && (
@@ -162,14 +205,14 @@ export default function App() {
         )}
 
       {/* Floating Bottom Action Dock */}
-      <ActionDock onMenu={onMenu}
+      {garden && <ActionDock onMenu={onMenu}
         state={state}
         hoveredPlotIndex={hoveredPlotIndex}
         highlightTool={tutorialHighlightTool}
         onSelectTool={actions.handleSelectTool}
         onSelectSeed={actions.handleSelectSeed}
         onOpenModal={actions.handleOpenModal}
-      />
+      />}
 
       {/* Active Feature Modals */}
       {state.activeModal === 'SHOP' && (

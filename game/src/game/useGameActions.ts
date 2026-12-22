@@ -1,3 +1,4 @@
+import {credit,socialize,type Gift,type Villager,type Location} from './village';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SleepConfirmInfo } from '../components/SleepConfirmModal';
 import {
@@ -175,7 +176,7 @@ export function useGameActions() {
   // Keyboard shortcuts (1-6 switches tools; Escape is managed by ModalShell focus stack)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (state.screen !== 'PLAYING' || !state.avatar || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
+      if (state.screen !== 'PLAYING' || state.locationId!=='garden' || !state.avatar || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
         document.querySelector('[aria-modal="true"],dialog[open],[data-wardrobe]')) return;
       if (state.activeModal !== 'NONE' || sleepConfirmInfo !== null) return;
       const target = e.target as HTMLElement | null;
@@ -1254,6 +1255,7 @@ export function useGameActions() {
             harvested: nextHarvested,
             seeds: nextSeeds,
             orders: prev.orders.map((o) => (o.id === orderId ? replacement : o)),
+            bonds:credit(prev.bonds,order),
             ordersCompletedTotal: prev.ordersCompletedTotal + 1,
             todayStats: {
               ...prev.todayStats,
@@ -1439,6 +1441,10 @@ export function useGameActions() {
       handleStartNew,
       handleOpenModal,
       handleCloseModal,
+      travel:(locationId:Location,spawnId='entrance')=>applyTransition(prev=>({
+        next:{...prev,locationId,spawnId,activeModal:'NONE'},
+      })),
+      greet:(id:Villager,gift?:Gift)=>applyTransition(prev=>({next:socialize(prev,id,gift)})),
       handleClickExpandSign,
       handleOpenDecorShop,
       handleBackToTitle,

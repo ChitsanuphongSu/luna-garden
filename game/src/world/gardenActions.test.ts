@@ -260,7 +260,7 @@ it('keeps accessories attached for all hair, hat and body combinations during a 
 });
 
 import {slide,clearLine,distance} from './gardenCollision';
-import {choose,visitors,reachable,type Target} from './gardenInteraction';
+import {choose,reachable,type Target} from './gardenInteraction';
 import {follow} from './gardenView';
 
 it('moves equally for one second at 30/60 FPS, caps suspended frames and slides along a corner',()=>{
@@ -292,11 +292,6 @@ it('resolves a single reachable target by direction, distance and stable ID, wit
   assert.equal(choose(p,0,[a,b,c],5),c);
   assert.equal(choose(p,0,[{...a,z:1.41}],3),undefined);
   assert.equal(reachable({x:2.7,z:0},{...a,x:3.1,z:0}),false);
-  for(const mobile of [true,false]){
-    const group=visitors(mobile);
-    const front={x:group[0].x,z:-.55};
-    for(const actor of group)assert.equal(choose(front,Math.PI,group,actor.id),actor);
-  }
 });
 
 it('halts a pending trip on modal entry and suppresses camera drift with reduced motion',()=>{

@@ -1,3 +1,5 @@
+import {patron} from '../game/village';
+import {residents} from '../game/residents';
 import React from 'react';
 import { CheckCircle2, Coins, RefreshCw, Sparkles, X } from 'lucide-react';
 import { CROP_MAP, GAME_ECONOMY } from '../game/data';
@@ -88,7 +90,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-story text-base font-bold text-[#46362c]">
-                        {order.customerName}
+                        {order.customerName} · {residents[patron(order)][0]} ฝากส่ง +5 ♥
                       </h3>
                       <span className="text-xs font-medium text-[#6b5749]">
                         · {order.customerRole}

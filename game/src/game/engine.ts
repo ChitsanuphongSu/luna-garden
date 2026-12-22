@@ -1,3 +1,4 @@
+import {bonds,restoreLocation} from './village';
 import {normalizeAvatar} from './avatar';
 import {
   ALMANAC_MILESTONES,
@@ -294,6 +295,7 @@ export function createNewGameState(): GameState {
   return {
     saveVersion: CURRENT_SAVE_VERSION,
     avatar: null,
+    bonds:bonds(),
     locationId: 'garden',
     spawnId: 'entrance',
     screen: 'TITLE_MENU',
@@ -625,6 +627,8 @@ export function migrateSave(raw: unknown): GameState {
   return {
     ...defaults,
     saveVersion: CURRENT_SAVE_VERSION,
+    ...restoreLocation(raw.locationId,raw.spawnId),
+    bonds:bonds(raw.bonds),
     screen: restoredSummary ? 'DAY_SUMMARY' : 'TITLE_MENU',
     day: dayVal,
     dayOfSeason: Math.min(

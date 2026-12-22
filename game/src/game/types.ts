@@ -159,8 +159,9 @@ export interface DaySummaryReport {
 
 export interface GameState {
   avatar: import('./avatar').Avatar | null;
-  locationId: 'garden';
-  spawnId: 'entrance';
+  locationId: import('./village').Location;
+  spawnId: string;
+  bonds: import('./village').Bonds;
   saveVersion: number;
   screen: GameScreen;
   day: number; // 1..∞

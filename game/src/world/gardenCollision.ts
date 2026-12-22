@@ -26,7 +26,7 @@ export function clearLine(a:Point,b:Point){
     return start<=end;
   });
 }
-export function slide(pos:Point,vector:Point,seconds:number,plots:PlotTile[]){
+export function slide(pos:Point,vector:Point,seconds:number,plots:PlotTile[],zones=1){
   const length=Math.hypot(vector.x,vector.z);
   const amount=Math.min(seconds,.06)*2.25/Math.max(1,length);
   function push(x:number,z:number,r:number){
@@ -42,16 +42,16 @@ export function slide(pos:Point,vector:Point,seconds:number,plots:PlotTile[]){
     // A seed can be planted under the gardener via the action key.
     // Allow steps out of the new crop, but never deeper into it.
     const open=(x:number,z:number)=>!plots.some(p=>{
-      if(p.zone!==1 || !p.cropId)return false;
+      if(p.zone>zones || !p.cropId)return false;
       const next=(x-p.col)**2+(z-p.row)**2;
       return next<.36**2 && next<=(pos.x-p.col)**2+(pos.z-p.row)**2;
     });
     const x=pos.x+vector.x*amount/steps,z=pos.z+vector.z*amount/steps;
     if(open(x,pos.z))pos.x=x;
     if(open(pos.x,z))pos.z=z;
-    for(const w of walls)push(clamp(pos.x,w.left,w.right),clamp(pos.z,w.top,w.bottom),radius);
+    for(const w of walls)if(!(zones>1 && (w.left===2.97||w.top===3.15)))push(clamp(pos.x,w.left,w.right),clamp(pos.z,w.top,w.bottom),radius);
 
-    pos.x=clamp(pos.x,-1.76,3.06);
-    pos.z=clamp(pos.z,-.63,3.04);
+    pos.x=clamp(pos.x,-1.76,zones===4?5.81:zones>1?4.82:3.06);
+    pos.z=clamp(pos.z,-.63,zones>=3?3.82:3.04);
   }
 }

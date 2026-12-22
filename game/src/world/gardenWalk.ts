@@ -35,7 +35,7 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
   }
   function route(dest:Point){
     path.length=0;
-    const viaX=Math.min(2.5,pos.x<-.5?Math.max(-1.55,pos.x):Math.round(pos.x+.5)-.5);
+    const viaX=Math.min(5.5,pos.x<-.5?Math.max(-1.55,pos.x):Math.round(pos.x+.5)-.5);
     const add=(x:number,z:number)=>{
       if(distance(path.at(-1)??pos,{x,z})>.0001)path.push({x,z});
     };
@@ -65,7 +65,7 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       atHome=true;
     }
   }
-  function frame(delta:number,mobile:boolean,input?:Point,plots:PlotTile[]=[],reduced=false){
+  function frame(delta:number,mobile:boolean,input?:Point,plots:PlotTile[]=[],reduced=false,zones=1){
     const dt=Math.min(delta,.06);
     let moved=0;
     if(input && (input.x || input.z)){
@@ -75,7 +75,7 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       goal=null;
       path.length=0;
       const oldX=pos.x,oldZ=pos.z;
-      slide(pos,input,dt,plots);
+      slide(pos,input,dt,plots,zones);
       moved=Math.hypot(pos.x-oldX,pos.z-oldZ);
       heading=turn(heading,Math.atan2(input.x,input.z),dt);
     }
@@ -105,8 +105,8 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
     const d=mobile?1.26:1.81;
     const ox=(mobile?.6:.643)-d,oz=2.73-d;
     const elevation=(x:number,z:number)=>.26*T.MathUtils.smoothstep(x,-.79,-.39)
-      *(1-T.MathUtils.smoothstep(z,2.42,2.65))
-      *(1-T.MathUtils.smoothstep(x,2.43,2.7));
+      *(zones>=3?1:1-T.MathUtils.smoothstep(z,2.42,2.65))
+      *(zones>1?1:1-T.MathUtils.smoothstep(x,2.43,2.7));
     const size=mobile?.855:1.216;
     const scale=size*(1-.264*blend);
     const base=player.base;

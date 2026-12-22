@@ -40,7 +40,7 @@ function falloff(power:number) {
 }
 const shadow=new T.MeshBasicMaterial({map:falloff(2.3),transparent:true,depthWrite:false,opacity:.46});
 const halo=new T.MeshBasicMaterial({map:falloff(4),transparent:true,depthWrite:false,opacity:.56,blending:T.AdditiveBlending});
-const grass=finish('turf'), woodGrain=finish('timber'), strawWeave=finish('straw');
+export const grass=finish('turf'), woodGrain=finish('timber'), strawWeave=finish('straw');
 const clay=finish('clay'),linen=finish('linen'),locks=finish('locks');
 const leafSurface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94});
 
@@ -96,12 +96,12 @@ matte.onBeforeCompile=shader=>{
     vColor.rgb *= mix(vec3(.75,.68,.69),vec3(1.10,1.06,1.),smoothstep(-.55,.36,position.y));
   `);
 };
-const glow=new T.MeshBasicMaterial();
+export const glow=new T.MeshBasicMaterial();
 const glass=new T.MeshStandardMaterial({transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide});
 const pi=Math.PI;
 
 // Group repeated shapes by geometry and material, keeping individual instance colours.
-class Batch {
+export class Batch {
   wind?:WindKind;
   private materials=new Map<string,T.Material>();
   constructor(private time?:Breeze,private fabric?:T.Material){}
@@ -149,7 +149,7 @@ export function release(group:T.Group){
   });
   owned.forEach(material=>material.dispose());
 }
-function bloom(b:Batch,x:number,y:number,z:number,c:string,r:number){
+export function bloom(b:Batch,x:number,y:number,z:number,c:string,r:number){
   const spin=Math.sin(13*x+7*z)*1.4;
   const tilt=-.65+.31*Math.sin(5*x-13*z);
   const size=2.05*r;
@@ -158,7 +158,7 @@ function bloom(b:Batch,x:number,y:number,z:number,c:string,r:number){
 
 }
 
-function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
+export function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
   const bronze='#6b392d';
   b.add('tube',bronze,x,y,z,.288,.422,.288);
   b.add('tube',night?'#fff5ab':'#ffd283',x,y,z,.296,.323,.296,0,0,0,glow);
@@ -167,7 +167,7 @@ function lantern(b:Batch,x:number,y:number,z:number,night:boolean){
   for(const i of [-1,1])b.add('block',bronze,x+i*.099,y,z+.124,.023,.355,.036);
   if(night)b.light(x,y+.04,z+.199,1.56);
 }
-export function building(house:boolean,night:boolean,time?:Breeze){
+export function building(house:boolean,night:boolean,time?:Breeze,roof?:string){
   const b=new Batch(time);
   const light=night?'#ffc153':'#649793';
   b.add('soft','#b68d73',0,.13,0,4.05,.29,3.1);
@@ -186,7 +186,7 @@ export function building(house:boolean,night:boolean,time?:Breeze){
         for(let k=0;k<7;k++){
           const tile=['#ff895e','#ec653e','#ff9060','#ee7154','#ff7958'][(k*7+j*3)%5];
           const drop=.024*Math.sin(4.7*k+j);
-          b.add('shingle',tile,mx+i*.092,my+.158+drop,k*.534-1.62,len+.218,.73,.519,i<0?a+pi+.105:a-.105);
+          b.add('shingle',roof?'#'+new T.Color(roof).multiplyScalar(.85+.055*((j+k)%5)).getHexString():tile,mx+i*.092,my+.158+drop,k*.534-1.62,len+.218,.73,.519,i<0?a+pi+.105:a-.105);
 
         }
       }
@@ -211,7 +211,7 @@ export function building(house:boolean,night:boolean,time?:Breeze){
       }
       if(night)b.light(x,1.48,1.83,2.15);
     }
-    for(let j=0;j<7;j++) b.add('soft','#ff9969',0,4.34,j*.535-1.62,.36,.21,.56);
+    for(let j=0;j<7;j++) b.add('soft',roof??'#ff9969',0,4.34,j*.535-1.62,.36,.21,.56);
     for(let j=0;j<9;j++) b.add('soft',j%2?'#e59063':'#f3a879',1.37,2.94+j*.183,-.55,.6,.184,.63);
     b.add('soft','#ffd3a2',1.37,4.56,-.55,.79,.24,.8);
     b.add('block','#663941',1.37,4.69,-.55,.47,.04,.48);
@@ -314,7 +314,7 @@ export function building(house:boolean,night:boolean,time?:Breeze){
   return b.build();
 }
 
-export function landscape(mobile:boolean,night:boolean,time?:Breeze){
+export function landscape(mobile:boolean,night:boolean,time?:Breeze,zones=1,season='SPRING'){
   const b=new Batch(time);
   // Start at the G.4 bank layout, independent of the old random water glints.
   let seed=1853286637;
@@ -323,7 +323,7 @@ export function landscape(mobile:boolean,night:boolean,time?:Breeze){
   const leaves=['#548341','#81a934','#92b443','#609236'];
   const petals=['#fff4d3','#ff9a64','#ffb524','#fff6e9','#ff7486'];
   const pink=night?['#9785ed','#e4a2ff','#c787f0','#ffb3ef']:['#ff9a9e','#ffb5b0','#ff959c','#ffc2be'];
-  b.add('block',night?'#648773':'#b3c75d',0,-.2,0,70,.4,60,0,0,0,grass);
+  b.add('block',season==='WINTER'?'#d2e8e9':season==='AUTUMN'?'#d6b755':night?'#648773':season==='SUMMER'?'#9fc358':'#b3c75d',0,-.2,0,70,.4,60,0,0,0,grass);
   // Place fans independently of the seeded layout, including on day/night switches.
   function spray(x:number,y:number,z:number,size:number,phase:number){
     for(let j=0;j<5;j++){
@@ -530,6 +530,49 @@ export function landscape(mobile:boolean,night:boolean,time?:Breeze){
     if(Math.abs(x)<1.04 || Math.abs(z+.24)<.61 || x< -2.47 && x> -4.03 && z>0)continue;
     if(j%4)b.add('tip',pick(['#93b344','#d7dc72','#859d42']),x,.064,z,.065,.17,.069,.28);
     else b.add('ball',pick(['#ffeabb','#ffc1b8','#f7a7a3']),x,.03,z,.081,.025,.081);
+  }
+  // Move the east flower bank and south fence as a group when a zone opens.
+  if(zones>1)for(const part of b.parts.values())for(const [matrix] of part.items){
+    const e=matrix.elements;
+    if(e[12]>(mobile?2.19:2.97) && e[14]>-.25)e[12]+=(zones===4?3:2)*(mobile?1.26:1.81);
+    if(zones>=3 && e[14]>5.55)e[14]+=mobile?1.26:1.81;
+  }
+  return b.build();
+}
+
+export function gardenDecor(slots:Record<string,string>,mobile:boolean,zones:number,night:boolean){
+  const b=new Batch(),d=mobile?1.26:1.81;
+  const right=(mobile?.6:.643)+(zones===1?2:zones===4?5:4)*d;
+  const bottom=2.73+(zones>=3?3.53:2.46)*d;
+  for(let i=0;i<6;i++){
+    const x=i<3?right:-.65+(i-3)*(right+.6)/2.65;
+    const z=i<3?1.8+i*1.42:bottom;
+    const id=slots['slot_'+i];
+    if(!id)continue;
+    b.shade(x,z,1.6,1);
+    if(id==='garden_lantern'){
+      b.add('tube',wood,x,.51,z,.12,1,.12);lantern(b,x,1.14,z,night);
+    }else if(id==='mini_pond'){
+      b.add('tube','#897e71',x,.1,z,1.38,.19,1.13);
+      b.add('tube','#4ccddd',x,.2,z,1.21,.04,.97);
+      bloom(b,x+.3,.28,z,'#ffaacc',.13);
+    }else if(id==='white_fence'){
+      for(let j=-2;j<=2;j++)b.add('soft',cream,x+j*.29,.42,z,.22,.86,.12);
+      b.add('block','#fff9dd',x,.38,z,1.6,.15,.15);
+    }else if(id==='scarecrow'){
+      b.add('tube',wood,x,.64,z,.11,1.28,.11);
+      b.add('block','#b15c37',x,.84,z,1.25,.21,.24);
+      b.add('ball',cream,x,1.23,z,.59,.56,.54);
+      b.add('tube',gold,x,1.49,z,.92,.09,.94);
+      b.add('pot',gold,x,1.62,z,.52,.26,.52);
+      for(const sign of [-1,1])b.add('ball',wood,x+.12*sign,1.27,z+.25,.08,.11,.07);
+    }else if(id==='rose_arch'){
+      for(const sign of [-1,1])b.add('tube',wood,x+.62*sign,.6,z,.12,1.3,.12);
+      for(let j=0;j<10;j++)bloom(b,x+.64*Math.cos(j*.35),1.27+.63*Math.sin(j*.35),z,'#ff6386',.19);
+    }else for(let j=-3;j<=3;j++){
+      b.add('tube',green,x+j*.18,.33,z,.053,.68,.06);
+      bloom(b,x+j*.18,.68+.11*Math.cos(j*4),z,j%2?'#ffd04c':'#c288f7',.18);
+    }
   }
   return b.build();
 }
@@ -1079,12 +1122,24 @@ function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean
   const c=CROP_MAP[id];
   const size=(mobile?.83:1.13)*(.42+progress*.58);
   let y=.31;
-  if(progress>0){
+  if(progress>0 && progress<.5 && !picked){
+    b.add('blade',c.palette.leaf,x,.43,z,.48,.54,.41,.39);
+    y=.53;
+  }else if(progress>0){
     const carrot=c.id==='carrot',berry=c.id==='strawberry';
     const col=golden?gold:carrot?'#ff730e':berry?'#f8324f':c.id==='radish'?'#fff5df':c.palette.primary;
     const h=(carrot?.61:.596)*size;
+    const pumpkin=id.includes('pumpkin')||id.includes('melon'),corn=id.includes('corn');
+    const cabbage=id.includes('cabbage'),tomato=id.includes('tomato');
+    if(pumpkin||cabbage)for(let j=0;j<8;j++){
+      const a=j*Math.PI/4;
+      b.add(cabbage?'blade':'ball',golden?gold:j%2?col:c.palette.secondary,x+Math.sin(a)*size*.29,.31+.25*size,z+Math.cos(a)*size*.29,.39*size,.59*size,.42*size,0,.52,a);
+    }
+    if(corn)for(let j=0;j<28;j++)b.add('ball',golden?gold:j%3?col:c.palette.accent,x+Math.sin(j*1.58)*.21*size,.43+j*.032*size,z+Math.cos(j*1.58)*.21*size,.22*size,.21*size,.22*size);
+    if(tomato||id.includes('berry'))for(const s of [-1,1])b.add('ball',golden?gold:col,x+s*size*.28,.31+.39*size,z+.11*size,.47*size,.51*size,.46*size);
+    if(c.isHybrid)for(let j=0;j<3;j++)bloom(b,x+.29*size*Math.sin(j*2.1),.31+.54*size,z+.29*size*Math.cos(j*2.1),golden?gold:c.palette.accent,size*(id==='luna_blossom'?.27:.106));
     if(!picked && (carrot || c.id==='radish')) b.add('ball','#935632',x,.307,z,.844*size,.06,.845*size);
-    b.add(carrot?'carrot':berry?'ball':'round',col,x,.31+h*.46,z,(carrot?.688:.83)*size,h*1.23,(carrot?.66:.77)*size);
+    b.add(carrot?'carrot':berry?'ball':'round',col,x,.31+h*.46,z,(corn?.43:carrot?.688:.83)*size,h*(corn?1.7:1.23),(corn?.45:carrot?.66:.77)*size);
     if(berry) for(let k=0;k<5;k++)b.add('ball','#ffe379',x+Math.sin(k*1.21)*size*.22,.34+h*(k%2?.3:.65),z+.31*size,.058,.069,.08);
     y+=h*.83;
   }

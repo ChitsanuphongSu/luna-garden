@@ -1,0 +1,85 @@
+import {it} from 'node:test';
+import assert from 'node:assert/strict';
+import {createNewGameState,advanceToNextDay,getAffectedIndices,migrateSave} from '../game/engine';
+import {center,doors,ids,route,walkable,spawn,restoreLocation,socialize,credit,patron,schedule,levels,hearts,favorites} from '../game/village';
+import {parseSave,serialize} from '../game/storage';
+import {CROPS,DECORATIONS} from '../game/data';
+import {beds,release,gardenDecor} from './models';
+
+it('reaches all thirteen doors from the fountain within ten seconds and restores safe return positions ten times',()=>{
+  const state=createNewGameState();
+  assert.equal(doors.length,13);
+  for(const d of doors){
+    const path=route(center,d);
+    assert.ok(path.length>0 && path.length*.5/5.55<=10,d.id);
+    assert.ok(path.every(p=>walkable(p)),d.id);
+    const back=spawn('plaza',d.id);
+    assert.ok(walkable(back),d.id);
+    assert.ok(route(back,center).length>0,d.id);
+    for(let i=0;i<10;i++){
+      for(const where of [{locationId:d.id,spawnId:'entrance'},{locationId:d.from,spawnId:d.id}]){
+        const loaded=parseSave(serialize({...state,...where}));
+        assert.ok(loaded.status==='ok');
+        assert.equal(loaded.state.locationId,where.locationId);
+        assert.equal(loaded.state.spawnId,where.spawnId);
+      }
+    }
+  }
+  assert.deepEqual(restoreLocation('invalid','bad'),{locationId:'plaza',spawnId:'entrance'});
+  for(const id of ids){
+    for(const time of ['AFTERNOON','EVENING'] as const){
+      const {start,end}=schedule(id,time);
+      assert.ok(walkable(start)&&walkable(end)&&route(start,end).length,id+' '+time);
+    }
+    assert.ok(schedule(id,'NIGHT').inside);
+  }
+});
+
+it('guards daily talk, favourite and ordinary gifts, and unique orders through reload and season changes',()=>{
+  const old=createNewGameState();
+  let s=migrateSave({...old,bonds:undefined,locationId:undefined});
+  const id='shopkeeper',crop=favorites[id];
+  assert.equal(s.bonds[id].score,0);
+  s.harvested[crop]={normal:2,golden:0};
+  s=socialize(s,id);
+  s=socialize(s,id,{crop,quality:'normal'});
+  assert.equal(s.bonds[id].score,5);
+  s=migrateSave(JSON.parse(serialize(s)));
+  assert.equal(socialize(s,id),s);
+  assert.equal(socialize(s,id,{crop,quality:'normal'}),s);
+  assert.equal(s.harvested[crop].normal,1);
+  const order=s.orders[0],npc=patron(order);
+  const before=s.bonds[npc].score;
+  s.bonds=credit(s.bonds,order);
+  s=migrateSave(JSON.parse(serialize(s)));
+  assert.equal(credit(s.bonds,order)[npc].score,before+5);
+  for(let i=0;i<8;i++)s=advanceToNextDay(s);
+  assert.notEqual(s.season,old.season);
+  assert.equal(s.bonds[npc].score,before+5);
+  assert.equal(socialize(s,'may',{crop,quality:'normal'}).bonds.may.score,s.bonds.may.score+2);
+  assert.deepEqual(levels.map(hearts),[0,1,2,3,4,5]);
+});
+
+it('checks 9/15/20/24 fixed beds, every tool footprint, 88 growth models and six decorations',()=>{
+  const state=createNewGameState();
+  for(const zone of [1,2,3,4]){
+    assert.equal(state.plots.filter(p=>p.zone<=zone).length,[0,9,15,20,24][zone]);
+    for(const p of state.plots)for(const level of [1,2,3] as const){
+      const cells=getAffectedIndices(p.index,level,state.plots,zone);
+      assert.equal(cells.length===0,p.zone>zone);
+      for(const i of cells){
+        const cell=state.plots[i];
+        assert.ok(cell.zone<=zone && Math.abs(cell.row-p.row)<=(level===3?1:0) && Math.abs(cell.col-p.col)<=(level===1?0:1));
+      }
+    }
+  }
+  assert.equal(CROPS.length,22);
+  for(const c of CROPS)for(const ratio of [0,.25,.65,1]){
+    const g=beds([{...state.plots[0],cropId:c.id,growthDays:c.growDays*ratio,tilled:true}],false);
+    assert.ok(g.children.length>0);release(g);
+  }
+  for(const d of DECORATIONS){
+    const g=gardenDecor({slot_0:d.id},false,4,true);
+    assert.ok(g.children.length>0);release(g);
+  }
+});

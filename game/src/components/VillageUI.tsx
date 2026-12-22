@@ -1,0 +1,101 @@
+import {PaperDoll} from './Wardrobe';
+import {useState} from 'react';
+import {Map,BookHeart,Sun,Moon,Home,X} from 'lucide-react';
+import {ModalShell} from './ModalShell';
+import {CROPS,CROP_MAP} from '../game/data';
+import {residents} from '../game/residents';
+import {benefits,levels,hearts,ranks,doors,places,ids,schedule,favorites,type Door,type Gift,type Villager} from '../game/village';
+import type {GameState} from '../game/types';
+import type {Stop} from '../world/Town';
+import dayMap from '../../../docs/Art Direction/village-02-day.png';
+import nightMap from '../../../docs/Art Direction/village-02-night.png';
+import './village.css';
+
+export type Panel='map'|'book'|'note'|Villager;
+const lines:Record<Villager,string>={
+  may:'ดอกไม้ในสวนสีสวยจัง อยากเอาไปปักลายบนหมวกเลย',
+  ruang:'เห็นผึ้งตัวจิ๋วไหมครับ พวกเขามาหาน้ำหวานตั้งแต่เช้าเลย',
+  rose:'วันนี้ฉันกำลังจัดช่อดอกไม้ให้คนที่เดินผ่านตรอกนี้ค่ะ',
+  muang:'ได้กลิ่นอะไรไหมจ๊ะ ซุปหม้อใหม่เริ่มหอมแล้ว',
+  ton:'ลองเอาผักต่างชนิดไปผสมที่เรือนกระจกดูสิ อาจเจอต้นพิเศษก็ได้นะ',
+  saithan:'มองผ่านสะพานลงไปสิ ปลาตัวเล็กชอบว่ายทวนกระแสน้ำ',
+  win:'เสียงกังหันหมุนนี่แหละ เสียงเพลงของโรงสีเรา',
+  shopkeeper:'ยินดีต้อนรับจ้ะ แวะมาดูเมล็ดพันธุ์ที่ร้านได้เสมอนะ',
+};
+type Props={
+  state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
+  visit:(d?:Door)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
+}
+export function VillageUI({state,night,light,panel,show,visit,give,reset}:Props){
+  const [gift,pick]=useState<Gift>();
+  const close=()=>{pick(undefined);show()};
+  const id=panel && Object.hasOwn(residents,panel)?panel as Villager:undefined;
+  const where=state.locationId;
+  const label=where==='plaza'?'ลานจันทร์เสี้ยว':places[where][0];
+  function profile(n:Villager){
+    const b=state.bonds[n],h=hearts(b.score);
+    const [name,role]=residents[n],plan=schedule(n,state.timePhase);
+    return <article className="bond" key={n}>
+      <div className="friend-portrait" aria-hidden><PaperDoll avatar={residents[n][3]} close/></div>
+      <b>{name} · {role}</b>
+      <div><span className="hearts">{'♥'.repeat(h)}{'♡'.repeat(5-h)}</span> {ranks[h]} · {b.score}/100</div>
+      <div className="bond-track"><div style={{width:b.score+'%'}}/></div>
+      <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้าบ้านหรือร้าน':state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
+      {h<5 && <small>ถัดไป {levels[h+1]} คะแนน · {benefits[h+1]}{h>=1?' (เตรียมไว้สำหรับเฟสถัดไป)':''}</small>}
+    </article>
+  }
+  return <>
+    <nav className={'town-nav '+(where==='garden'?'at-garden':'')}>
+      <button onClick={()=>show('map')} aria-label="แผนที่หมู่บ้าน"><Map size={19}/><span>{where==='garden'?'หมู่บ้าน':label}</span></button>
+      <button onClick={()=>show('book')} aria-label="สมุดชาวบ้าน"><BookHeart size={20}/></button>
+      {where!=='garden' && <>
+        <button onClick={light} aria-label={night?'ดูแสงกลางวัน':'ดูแสงกลางคืน'}>{night?<Sun size={19}/>:<Moon size={19}/>}</button>
+        <button onClick={reset} aria-label="กลับลานน้ำพุ"><Home size={19}/></button>
+      </>}
+    </nav>
+    {panel && <ModalShell panelClassName="friend-panel" onClose={close} ariaLabel="หมู่บ้านลูน่า" maxWidthClass={panel==='map'?'max-w-4xl':'max-w-lg'}>
+      <div className="town-panel">
+        <header><strong>{id?residents[id][0]:panel==='book'?'สมุดชาวบ้าน':panel==='map'?'แผนที่หมู่บ้านลูน่า':'สมุดเจ้าบ้าน'}</strong>
+        <button onClick={close} aria-label="ปิดหน้าต่างหมู่บ้าน"><X/></button></header>
+        {panel==='map' && <>
+          <img src={night?nightMap:dayMap} alt="ภาพต้นแบบหมู่บ้านลูน่า"/>
+          <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
+          <div className="directions">
+            <button onClick={()=>visit()}>ลานน้ำพุ</button>
+            {doors.map(d=><button key={d.id} onClick={()=>visit(d.id)} disabled={where===d.id}>
+              <i style={{background:d.color}}/>{d.name}</button>)}
+          </div>
+        </>}
+        {panel==='book' && <><p>ทัก +1 · ให้ของ +2 หรือของโปรด +4 วันละครั้งต่อคน · ส่งงาน +5 ต่อใบ</p>{ids.map(profile)}</>}
+        {panel==='note' && Object.hasOwn(residents,where) && <>{profile(where as Villager)}<p>{lines[where as Villager]}</p></>}
+        {id && <>
+          {profile(id)}
+          <p className="greeting">{hearts(state.bonds[id].score)?'ดีใจที่ได้เจอกันอีกนะ '+(state.avatar?.name??'เพื่อน')+'! ':''}{lines[id]}</p>
+          {state.bonds[id].gift===state.day?<p>วันนี้ให้ของแล้ว ขอบคุณนะ ♥</p>:gift?
+            <div><p>ให้{CROP_MAP[gift.crop].nameTh}{gift.quality==='golden'?'สีทอง':''} 1 ชิ้นแก่{residents[id][0]} (+{favorites[id]===gift.crop?4:2}) ใช่ไหม?</p>
+            <button onClick={()=>{give(id,gift);pick(undefined)}}>ยืนยันให้ของ</button> <button onClick={()=>pick(undefined)}>ยกเลิก</button></div>:
+            <><b>เลือกของขวัญจากตะกร้า</b><div className="directions">
+            {CROPS.flatMap(c=>(['normal','golden'] as const).map(quality=>
+              state.harvested[c.id]?.[quality]>0?<button key={c.id+quality} onClick={()=>pick({crop:c.id,quality})}>{c.nameTh}{quality==='golden'?' ★':''} ×{state.harvested[c.id][quality]}</button>:null))}
+            </div>{!Object.values(state.harvested).some(v=>v.normal||v.golden) && <p>ยังไม่มีผักในตะกร้า</p>}</>}
+          <button className="farewell" onClick={close}>ไว้คุยกันนะ</button>
+        </>}
+      </div>
+    </ModalShell>}
+  </>
+}
+
+export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(s:Stop)=>void}){
+  const d=state.locationId;
+  const tasks:Partial<Record<Door,Stop['task'][]>>={home:['sleep','closet'],shop:['SHOP'],hall:['ORDERS'],library:['ALMANAC'],glass:['HYBRID']};
+  const names:Record<string,string>={sleep:'เข้านอน',closet:'ตู้เสื้อผ้า',SHOP:'ร้านค้า',ORDERS:'กระดานงาน',ALMANAC:'สมุดพืช',HYBRID:'โต๊ะผสมพันธุ์',note:'สมุดเจ้าบ้าน'};
+  const base={x:0,z:0,name:'',verb:''};
+  return <div className="light-town" style={{backgroundImage:'url('+(night?nightMap:dayMap)+')'}}>
+    <section className="town-panel directions">
+      {d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
+        {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
+        <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
+      {ids.filter(n=>{const s=schedule(n,state.timePhase);return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}
+    </section>
+  </div>
+}

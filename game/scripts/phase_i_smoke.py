@@ -58,10 +58,10 @@ with sync_playwright() as pw:
         page.keyboard.up(key)
     def save():return page.evaluate("JSON.parse(localStorage.getItem('luna-garden-save-v3'))")
     original=save()
-    actor('may').click()
-    page.get_by_text('เดินเข้าใกล้เมย์อีกนิด').wait_for()
+    actor('gate').click()
+    page.get_by_text('เดินขึ้นมาที่ทางออก แล้วกดไปหมู่บ้าน').wait_for()
     assert save()==original
-    initial_y=actor('may').bounding_box()['y']
+    initial_y=actor('gate').bounding_box()['y']
     # Thai keyboard produces ไ in the physical W position.
     page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',key:'ไ'}))")
     page.wait_for_timeout(460)
@@ -69,35 +69,29 @@ with sync_playwright() as pw:
     page.get_by_label('ปิดร้านค้า').click()
     action.wait_for()
     page.wait_for_timeout(1200)
-    def camera():return actor('may').evaluate('el=>el.parentElement.style.transform')
+    def camera():return actor('gate').evaluate('el=>el.parentElement.style.transform')
     stopped=camera()
-    stationary=actor('may').bounding_box()['y']
+    stationary=actor('gate').bounding_box()['y']
     page.wait_for_timeout(400)
     assert stationary>initial_y+4
-    assert camera()==stopped or abs(actor('may').bounding_box()['y']-stationary)<1
+    assert camera()==stopped or abs(actor('gate').bounding_box()['y']-stationary)<1
     assert save()['energy']==original['energy']
     hold("ArrowUp",1600)
-    hold("ArrowRight",1700)
-    capture('I-shop')
-    print('near',action.inner_text())
-    for npc in ['may','ruang']:
-        actor(npc).click()
-        focus(npc)
-        page.keyboard.down('e')
-        page.get_by_role('dialog').wait_for()
-        if npc=='may':capture('I-chat')
-        click('ไว้คุยกันนะ')
-        page.keyboard.down('e')
-        page.keyboard.up('e')
-        page.wait_for_timeout(300)
-        assert not page.locator('dialog[open]').count()
-        assert not page.get_by_label('ปิดร้านค้า').count()
-    actor('shop').click()
-    focus('shop')
+    # The Phase I shop entrance and test guests moved into the village.
+    # phase_j_smoke checks both the real counter and the resident dialog.
+    hold("ArrowRight",890)
+    actor('gate').click()
+    focus('gate')
+    page.keyboard.down('e')
+    page.locator('[data-town="plaza"]').wait_for()
+    page.keyboard.down('e')
+    page.keyboard.up('e')
+    page.wait_for_timeout(400)
+    assert save()['locationId']=='plaza'
+    focus(0)
     page.keyboard.press('e')
-    page.get_by_label('ปิดร้านค้า').click()
-    action.wait_for()
-    print('dialog OK')
+    page.locator('[data-plot="6"]').wait_for()
+    print('gate and held E OK')
     for w,h in [(844,390),(768,1024),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         capture('I-'+str(w))
