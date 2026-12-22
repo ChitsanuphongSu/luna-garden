@@ -1,7 +1,7 @@
 import {it} from 'node:test';
 import assert from 'node:assert/strict';
 import {createNewGameState,advanceToNextDay,getAffectedIndices,migrateSave} from '../game/engine';
-import {center,doors,ids,route,walkable,spawn,restoreLocation,socialize,credit,patron,schedule,levels,hearts,favorites} from '../game/village';
+import {findResident,center,doors,ids,route,walkable,spawn,restoreLocation,socialize,credit,patron,schedule,levels,hearts,favorites} from '../game/village';
 import {parseSave,serialize} from '../game/storage';
 import {CROPS,DECORATIONS} from '../game/data';
 import {bunny,beds,release,gardenDecor} from './models';
@@ -141,5 +141,18 @@ it('builds distinct interiors and finite scenery in both light modes',()=>{
       if(mesh instanceof InstancedMesh)assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
     });
     release(plaza);
+  }
+});
+
+it('guides to residents by day and their own door at night without mixing up names',()=>{
+  for(const npc of ids){
+    const home=npc==='shopkeeper'?'shop':npc;
+    for(const time of ['MORNING','AFTERNOON','EVENING'] as const){
+      assert.deepEqual(findResident(npc,time,'garden'),{location:'plaza',target:{npc}});
+      const {start,end}=schedule(npc,time);
+      for(const p of [start,end])assert.ok(route(center,p).length,npc+' '+time);
+    }
+    assert.deepEqual(findResident(npc,'NIGHT','plaza'),{location:home,target:home});
+    assert.deepEqual(findResident(npc,'NIGHT',home),{location:home,target:{npc}});
   }
 });

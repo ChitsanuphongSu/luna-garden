@@ -74,3 +74,7 @@
 @media (min-width:1024px) and (hover:hover){
   .town-scene[data-wide=true] .town-stop::before{content:'';position:absolute;inset:-25px -5px}
 }
+
+.bond-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;clear:both;margin-top:8px}
+.town-panel .bond-actions button{background:#426748;color:#fff9e7;min-height:44px;padding:6px 15px}
+.town-panel .bond-actions button:hover{background:#314e37}

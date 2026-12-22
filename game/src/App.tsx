@@ -1,5 +1,5 @@
 import {VillageUI,LightTown,type Panel} from './components/VillageUI';
-import type {Door,Location} from './game/village';
+import {findResident,type Destination,type Location} from './game/village';
 import type {Stop} from './world/Town';
 const Town=lazy(()=>import('./world/Town'));
 import { Component, lazy, Suspense, useEffect, useCallback, useState, type ReactNode } from 'react';
@@ -66,7 +66,7 @@ export default function App() {
   const [menu,onMenu]=useState(false);
   const [editor,setEditor]=useState<'new'|'edit'|null>(null);
   const [panel,show]=useState<Panel>();
-  const [destination,guide]=useState<Door>();
+  const [destination,guide]=useState<Destination>();
   const [light,setLight]=useState<boolean>();
   const [version,reset]=useState(0);
   const night=light??state.timePhase==='NIGHT';
@@ -183,6 +183,16 @@ export default function App() {
 
       {state.screen==='PLAYING' && <VillageUI state={state} night={night} light={()=>setLight(!night)}
         show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
+        locate={npc=>{
+          const {location,target}=findResident(npc,state.timePhase,state.locationId);
+          show(undefined);
+          if(!world){
+            if(location!==state.locationId)travel(location);
+            return;
+          }
+          if(state.locationId!==location && state.locationId!=='plaza')travel('plaza',state.locationId);
+          guide(target);
+        }}
         visit={d=>{
           show(undefined);
           if(!d)travel('plaza');

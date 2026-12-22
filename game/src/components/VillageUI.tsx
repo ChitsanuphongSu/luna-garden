@@ -22,11 +22,21 @@ const lines:Record<Villager,string>={
   win:'เสียงกังหันหมุนนี่แหละ เสียงเพลงของโรงสีเรา',
   shopkeeper:'ยินดีต้อนรับจ้ะ แวะมาดูเมล็ดพันธุ์ที่ร้านได้เสมอนะ',
 };
+const remarks:Record<Villager,[string,string,string,string]>={
+  may:['ผ้าชุดใหม่แห้งพอดีเลย ลองจับดูสิ นุ่มไหม','แสงเย็นทำให้ด้ายสีฟ้าดูม่วงนิด ๆ เลยนะ','ขอเย็บกระดุมเม็ดนี้ให้เสร็จแล้วจะไปพักแล้วล่ะ','คราวหน้ามาช่วยฉันเลือกสีด้ายให้หมวกใบใหม่หน่อยนะ'],
+  ruang:['ผึ้งกลับรังมาพร้อมเกสรเต็มขาเลยครับ','พอแดดอ่อน ผึ้งก็ทยอยกลับบ้านเหมือนกันครับ','ฟังสิครับ รังข้างหน้าต่างเงียบสนิทเลย','ผมจำเสียงฝีเท้าคุณได้แล้ว ผึ้งก็คงจำได้เหมือนกัน'],
+  rose:['ดอกเล็ก ๆ ที่ริมทางพอรวมกันแล้วได้ช่อใหญ่เลยค่ะ','ฉันชอบสีดอกไม้ตอนพระอาทิตย์ใกล้ตกที่สุดค่ะ','กำลังตัดก้านดอกไม้แช่น้ำไว้ให้สดถึงเช้าค่ะ','ถ้าจัดช่อให้คุณ ฉันอยากเลือกสีที่เหมือนสวนของคุณค่ะ'],
+  muang:['ลองดมดูสิจ๊ะ เดาออกไหมว่าใส่ผักอะไรในซุป','เย็นนี้ขนมปังกับซุปร้อน ๆ คงเข้ากันดีนะ','ครัวปิดแล้วจ้ะ แต่ยังมีเก้าอี้ให้นั่งคุยนะ','เห็นหน้าเธอทีไร ป้าก็นึกสูตรใหม่ได้ทุกที'],
+  ton:['เมล็ดจากต้นเดียวกัน บางทีก็งอกไม่พร้อมกันนะ','ต้องจดไว้ก่อนว่าเช้านี้ต้นไหนแตกใบใหม่','ก่อนนอนผมชอบเรียงป้ายชื่อเมล็ดสำหรับพรุ่งนี้','ถ้าเจอต้นกล้าแปลก ๆ ในสวน เล่าให้ผมฟังด้วยนะ'],
+  saithan:['ใต้สะพานมีเงาไม้ให้ปลาหลบแดดด้วยนะ','เห็นแสงบนผิวน้ำไหม เหมือนปลาตัวเล็กกระโดดเลย','วันนี้เก็บเบ็ดแล้ว มานั่งฟังเสียงน้ำตกด้วยกันสิ','วันไหนอยากนั่งเงียบ ๆ มาหาฉันที่ริมลำธารได้นะ'],
+  win:['วันนี้โม่แป้งได้ละเอียดดีทีเดียว','ลมเย็นมาแล้ว ใบพัดหมุนคล่องเลย','ปัดฝุ่นแป้งทั้งวัน ยังติดปลายจมูกอยู่ไหม','แวะมาทีไร โรงสีก็คึกคักทุกทีเลยนะ'],
+  shopkeeper:['กำลังเรียงผลไม้ตามสีอยู่เลยจ้ะ','แสงเย็นทำให้แอปเปิลดูแดงขึ้นนะว่าไหม','กำลังนับถุงเมล็ดสำหรับพรุ่งนี้จ้ะ','ฉันรอฟังเรื่องจากสวนของเธออยู่พอดีเลย']
+};
 type Props={
   state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
-  visit:(d?:Door)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
+  locate:(id:Villager)=>void;visit:(d?:Door)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
-export function VillageUI({state,night,light,panel,show,visit,give,reset}:Props){
+export function VillageUI({state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
   const close=()=>{pick(undefined);show()};
   const id=panel && Object.hasOwn(residents,panel)?panel as Villager:undefined;
@@ -40,8 +50,12 @@ export function VillageUI({state,night,light,panel,show,visit,give,reset}:Props)
       <b>{name} · {role}</b>
       <div><span className="hearts">{'♥'.repeat(h)}{'♡'.repeat(5-h)}</span> {ranks[h]} · {b.score}/100</div>
       <div className="bond-track"><div style={{width:b.score+'%'}}/></div>
-      <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้าบ้านหรือร้าน':state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
+      <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้า'+places[plan.home][0]:state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
       {h<5 && <small>ถัดไป {levels[h+1]} คะแนน · {benefits[h+1]}{h>=1?' (เตรียมไว้สำหรับเฟสถัดไป)':''}</small>}
+      {panel==='book' && <div className="bond-actions">
+        <small>{b.talk===state.day?'ทักแล้ว':'ยังไม่ได้ทัก'} · {b.gift===state.day?'ให้ของแล้ว':'ยังไม่ได้ให้ของ'}</small>
+        <button onClick={()=>locate(n)}>ไปหา{name}</button>
+      </div>}
     </article>
   }
   return <>
@@ -70,7 +84,8 @@ export function VillageUI({state,night,light,panel,show,visit,give,reset}:Props)
         {panel==='note' && Object.hasOwn(residents,where) && <>{profile(where as Villager)}<p>{lines[where as Villager]}</p></>}
         {id && <>
           {profile(id)}
-          <p className="greeting">{hearts(state.bonds[id].score)?'ดีใจที่ได้เจอกันอีกนะ '+(state.avatar?.name??'เพื่อน')+'! ':''}{lines[id]}</p>
+          <p className="greeting">{hearts(state.bonds[id].score)?'ดีใจที่ได้เจอกันอีกนะ '+(state.avatar?.name??'เพื่อน')+'! ':''}{state.timePhase==='MORNING'?lines[id]:remarks[id][state.timePhase==='AFTERNOON'?0:state.timePhase==='EVENING'?1:2]}</p>
+          {hearts(state.bonds[id].score)>0 && <p>{remarks[id][3]}</p>}
           {state.bonds[id].gift===state.day?<p>วันนี้ให้ของแล้ว ขอบคุณนะ ♥</p>:gift?
             <div><p>ให้{CROP_MAP[gift.crop].nameTh}{gift.quality==='golden'?'สีทอง':''} 1 ชิ้นแก่{residents[id][0]} (+{favorites[id]===gift.crop?4:2}) ใช่ไหม?</p>
             <button onClick={()=>{give(id,gift);pick(undefined)}}>ยืนยันให้ของ</button> <button onClick={()=>pick(undefined)}>ยกเลิก</button></div>:

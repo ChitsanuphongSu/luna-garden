@@ -111,3 +111,12 @@ export function schedule(id:Villager,time:TimePhase){
   const [x,z]=time==='AFTERNOON'?market:evening;
   return {home,start,end:time==='MORNING'?start:{x,z},inside:time==='NIGHT'};
 }
+
+// A separate target keeps a resident distinct from their front door.
+export type Destination=Door|{npc:Villager};
+export function findResident(npc:Villager,time:TimePhase,where:Location){
+  const {home,inside}=schedule(npc,time);
+  const location:Location=inside?home:'plaza';
+  const target:Destination=inside && where!==home?home:{npc};
+  return {location,target};
+}

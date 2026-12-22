@@ -5,14 +5,14 @@ import {Direction,GardenStick} from './GardenStick';
 import {sightline} from './sightline';
 import {village,room} from './townModels';
 import {dressedFarmer,release,bunny} from './models';
-import {dist,doors,ids,route,schedule,spawn,walkable,type Villager,type Door,type Point} from '../game/village';
+import {dist,doors,ids,route,schedule,spawn,walkable,type Destination,type Villager,type Door,type Point} from '../game/village';
 import type {GameState,ModalTab} from '../game/types';
 import {residents} from '../game/residents';
 import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
 export type Stop=Point & {name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'};
-type Props={revision:number;state:GameState;paused:boolean;night:boolean;destination?:Door;arrive:()=>void;use:(s:Stop)=>void};
+type Props={revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
   const list:Stop[]=[];
@@ -57,8 +57,9 @@ export default function Town(props:Props){
   const aim=useRef<number|undefined>(undefined);
   const target=site.list[active??-1];
   useEffect(()=>{
-    if(props.destination && outside){
-      aim.current=site.list.findIndex(t=>t.door===props.destination);
+    const target=props.destination;
+    if(target){
+      aim.current=site.list.findIndex(t=>typeof target==='string'?t.door===target:t.npc===target.npc);
       zoom(false);props.arrive();
     }
   },[props.destination,outside,site]);
@@ -104,7 +105,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
   const view=useMemo(()=>sightline(plaza),[plaza]);
   const interior=useMemo(()=>outside?null:room(location,night),[location,night]);
   const landscape=interior??plaza;
-  const guests=useMemo(()=>Array.from(site.paths.keys(),s=>({s,rig:dressedFarmer(residents[s.npc!][3],true)})),[site]);
+  const guests=useMemo(()=>Array.from(site.paths.keys(),s=>({s,near:false,wave:0,rig:dressedFarmer(residents[s.npc!][3],true)})),[site]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   const memory=useMemo(()=>({path:[] as Point[],x:pos.x,z:pos.z,
     pin:site.list.findIndex(s=>s.door===state.spawnId),focus:-2,goal:-1}),[pos,site,state.spawnId]);
@@ -184,13 +185,26 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       }
       if(!m.path.length){m.pin=m.goal;m.goal=-1;pos.yaw=Math.atan2(s.x-pos.x,s.z-pos.z)}
     }
-    for(const {s,rig} of guests){
+    for(const guest of guests){
+      const {s,rig}=guest;
       const path=paths.get(s)!;
       const next=path[0];
-      const walking=next && !paused && dist(s,pos)>1.25;
-      const yaw=walking?Math.atan2(next.x-s.x,next.z-s.z):.2;
+      const gap=dist(s,pos);
+      const walking=next && !paused && gap>1.48;
+      const yaw=gap<=1.48?Math.atan2(pos.x-s.x,pos.z-s.z):walking?Math.atan2(next.x-s.x,next.z-s.z):.2;
+      if(!paused && !guest.near && gap<=1.48){
+        guest.near=true;
+        guest.wave=reduced?0:1.24;
+      }
+      if(gap>2.3)guest.near=false;
       if(walking && advance(s,next,dt*1.36))path.shift();
       animate(rig,s,yaw,t,!!walking,outside);
+      if(guest.wave>0){
+        if(!paused)guest.wave=Math.max(0,guest.wave-dt);
+        const lift=Math.min(1,guest.wave*4,(1.24-guest.wave)*4);
+        rig.followHands(lift*(1.63+.34*Math.sin(guest.wave*14)));
+        rig.emote(0,lift*.82);
+      }
     }
     if(sign.current){
       const goal=list[m.goal];
