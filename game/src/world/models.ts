@@ -838,11 +838,32 @@ export function farmer(colorsOverride:Partial<typeof farmerColors>={},avatar:Ava
   pair.frustumCulled=false;
   const arm=new T.Object3D(), up=new T.Vector3(0,1,0);
   const wrist=new T.Vector3(), cuff=new T.Vector3(), direction=new T.Vector3();
-  function followHands(){
+  // In the mirror the right mitten can move independently of the tool grip.
+  const handMesh=parts.hands.children[0] as T.InstancedMesh;
+  const restHand=relaxed?[2,3].map(i=>{
+    const m=new T.Matrix4();
+    handMesh.getMatrixAt(i,m);
+    return m;
+  }):null;
+  const waveMatrix=new T.Matrix4(),offsetHand=new T.Matrix4();
+  let previousLift=0;
+  function followHands(lift=0){
     for(let j=0;j<2;j++){
       const side=j?1:-1;
       wrist.set(side*reach,.004,.058).applyQuaternion(grip.quaternion).add(grip.position);
       cuff.set(side*.5,.943,.138);
+      if(j===1&&restHand&&(lift||previousLift)){
+        const dx=wrist.x-cuff.x,dy=wrist.y-cuff.y;
+        // Swing the wrist around the cuff rather than stretching the arm.
+        const x=dx*Math.cos(lift)-dy*Math.sin(lift)-dx;
+        const y=dy*Math.cos(lift)+dx*Math.sin(lift)-dy;
+        wrist.x+=x;
+        wrist.y+=y;
+        waveMatrix.makeTranslation(x,y,0);
+        restHand.forEach((matrix,index)=>handMesh.setMatrixAt(2+index,offsetHand.multiplyMatrices(waveMatrix,matrix)));
+        handMesh.instanceMatrix.needsUpdate=true;
+        previousLift=lift;
+      }
       direction.subVectors(wrist,cuff);
       arm.position.lerpVectors(cuff,wrist,.5);
       arm.scale.set(.195,direction.length()+.152,.191);

@@ -1,3 +1,4 @@
+import {pose,duration,type Gesture} from './fittingMotion';
 import {residents} from '../game/residents';
 import {randomAvatar,normalizeAvatar} from '../game/avatar';
 import {dressedFarmer,companion} from './models';
@@ -217,4 +218,25 @@ it('restores the selected face immediately if a harvest is interrupted',()=>{
   assert.equal(player.expression.lips.scale.y,1);
   assert.equal(player.expression.arches[1].rotation.z,0);
   dispose();
+});
+
+it('finishes each fitting gesture at rest and waves independently of the other hand',()=>{
+  for(const gesture of Object.keys(duration) as Gesture[]){
+    const rest=pose(gesture,0);
+    assert.deepEqual(pose(gesture,duration[gesture]),rest);
+    assert.deepEqual(pose(gesture,10),rest);
+    assert.ok(pose(gesture,duration[gesture]/2).smile>0);
+  }
+  const model=dressedFarmer(randomAvatar(),true);
+  model.grip.position.set(0,.615,.084);
+  model.followHands();
+  const mesh=model.parts.hands.children[0] as InstancedMesh;
+  const rest=Array.from(mesh.instanceMatrix.array);
+  model.followHands(pose('wave',.41).arm);
+  const wave=Array.from(mesh.instanceMatrix.array);
+  assert.deepEqual(wave.slice(0,32),rest.slice(0,32));
+  assert.ok(wave[45]>rest[45]+.4);
+  model.followHands(0);
+  assert.deepEqual(Array.from(mesh.instanceMatrix.array),rest);
+  release(model.base);
 });

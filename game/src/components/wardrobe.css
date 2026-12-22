@@ -1,5 +1,5 @@
 .dressing{
-  height:100dvh;isolation:isolate;position:relative;overflow:hidden;
+  height:100dvh;isolation:isolate;position:relative;overflow:clip;
   display:grid;grid-template-columns:41% 59%;grid-template-rows:1fr auto;
   align-items:center;padding:5vh 4vw 6vh 1vw;
   font-size:clamp(15px,1.46vw,22px);font-weight:650;color:#69442b;
@@ -104,3 +104,85 @@
 @media(orientation:landscape) and (min-width:681px){
   .mirror[data-close=true]{mask-image:linear-gradient(black 85%,transparent 100%)}
 }
+
+/* Illustrated wardrobe, sized independently of the face editor. */
+.vista{filter:blur(4px) saturate(1.16);opacity:.83}
+.closet{
+  background:radial-gradient(ellipse at 25% 20%,#fffef4,transparent 62%),linear-gradient(155deg,#fff9e9,#fbeacf);
+  border-color:#fffdf2;box-shadow:inset 0 0 0 2px #f0d7ab,0 7px 0 #c59463,0 18px 48px #573c2450;
+  height:min(81dvh,710px);
+}
+.closet h1{background:linear-gradient(#92b957,#628b39);border:3px solid #b6d27c;box-shadow:0 4px 0 #517432,0 10px 15px #5a442539}
+.closet nav button{border-radius:1.1em;gap:.16em;font-size:.82em;background:linear-gradient(#fffcf2,#f7e3c2)}
+.closet nav button[aria-pressed=true]{background:linear-gradient(#91b14b,#638632)}
+.closet nav button[aria-pressed=true]::after{content:"";position:absolute;bottom:-.57em;width:.88em;height:.88em;transform:rotate(45deg);background:#638632;box-shadow:3px 3px #506825}
+.closet nav button{position:relative}
+.closet nav svg{width:2.45em;height:2.3em}
+.closet nav button:nth-child(-n+2) svg{width:1.85em}
+.outfit-art{display:block;filter:drop-shadow(0 3px 1px #79462c21);pointer-events:none}
+.styles{padding:.52em .35em}
+.pick.outfits,.pick.bodies,.pick.dye{padding:.87em .12em}
+.outfits>b{display:none}
+.pick.outfits>div{display:flex;flex-flow:row nowrap;gap:.66em;justify-content:center}
+.pick.outfits button,.pick.bodies button{
+  position:relative;background:linear-gradient(#fffdf5,#fff3df);border:2px solid #edd6b5;
+  box-shadow:0 3px 0 #dcb68162;min-width:0;border-radius:1.12em;font-size:.85em;
+}
+.pick.outfits button{flex-direction:column;padding:.53em .05em;gap:.28em}
+.outfits .outfit-art{height:clamp(56px,10dvh,100px);width:90%}
+.bodies .outfit-art{width:3.4em;height:3.4em}
+.pick.bodies button{gap:.7em;font-size:1em;padding:.5em .9em}
+.pick.outfits button[aria-pressed=true],.pick.bodies button[aria-pressed=true]{
+  border-color:#789846;background:linear-gradient(#f9ffdf,#e9efbc);box-shadow:0 3px 0 #708938;
+}
+.outfits .lucide-check,.bodies .lucide-check{position:absolute;top:-.45em;right:-.26em;border-radius:50%;background:#729a3c;color:white;padding:.16em;width:1.54em;height:1.54em;border:2px solid #fffceb;stroke-width:3}
+.dye small{display:block;color:#8c613c;font-size:.73em;font-weight:500}
+.dye .paints{justify-items:center;row-gap:.43em}
+.dye .paints button{max-width:2.55em;transition:transform .15s,box-shadow .15s}
+.dye .paints button[aria-pressed=true]{border:3px solid ivory;box-shadow:0 0 0 3px #7a9c43,0 4px 8px #80532536}
+.hat-note{text-align:center;font-size:.9em;color:#89603d;padding:1em}
+.mirror-tools button{box-shadow:0 4px #c69865,0 8px 15px #6d4d2738}
+.branches{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.branches i{position:absolute;width:1em;height:1.3em;border-radius:80% 15% 70% 25%;background:linear-gradient(130deg,#ffe7dc,#f9a3a7);opacity:.84;filter:blur(1px);transform:rotate(34deg);left:4%;top:13%}
+.branches i:nth-child(2){left:29%;top:6%;rotate:76deg;scale:.7}
+.branches i:nth-child(3){left:35%;top:72%;rotate:130deg;scale:.84}
+.branches i:nth-child(4){left:4%;top:59%;rotate:71deg;scale:.58}
+.branches i:nth-child(5){left:8%;top:84%;rotate:139deg;filter:blur(2px);scale:1.4}
+.branches i:nth-child(6){left:91%;top:4%;rotate:62deg}
+.branches i:nth-child(7){left:86%;top:26%;rotate:26deg;scale:.65}
+.branches i:nth-child(8){left:34%;top:33%;rotate:147deg;scale:.54}
+@media(min-width:991px) and (min-height:740px){
+  .styles{padding-inline:.6em}
+  .pick.outfits,.pick.bodies,.pick.dye{padding-block:1.15em}
+}
+@media(orientation:portrait),(max-width:680px){
+  .closet{height:100%;padding-inline:.62em}
+  .pick.outfits,.pick.bodies,.pick.dye{padding:.65em .1em}
+  .pick.outfits>div{gap:.42em}
+  .pick.bodies>div{gap:.66em}
+  .pick.outfits button{font-size:clamp(10.5px,2.95vw,15px);padding:.44em 0}
+  .outfits .outfit-art{height:clamp(41px,6.8dvh,82px)}
+  .dye .paints button{max-width:2.42em}
+  .dye b{min-width:3.5em}
+  .dye .paints{gap:.63em .43em}
+  .closet nav button{padding:.46em 0}
+  .closet nav svg{width:2.2em;height:2.1em}
+  .closet nav button:nth-child(-n+2) svg{width:1.57em}
+}
+@media(max-height:740px){
+  .pick.outfits,.pick.bodies,.pick.dye{padding:.47em .12em}
+  .dye .paints button{max-width:2em}
+  .outfits .outfit-art{height:clamp(32px,6.25dvh,55px)}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .closet{height:87dvh}
+  .closet nav svg{display:none}
+  .dye .paints button{max-width:1.8em}
+}
+@media(prefers-reduced-motion:no-preference){
+  .styles{animation:unfold .21s ease-out}
+  .outfits button[aria-pressed=true] .outfit-art{animation:try-on .36s ease-out}
+  @keyframes unfold{from{opacity:.4;transform:translateY(5px)}}
+  @keyframes try-on{40%{transform:scale(1.08) rotate(-6deg)}80%{transform:rotate(2deg)}}
+}
+@media(prefers-reduced-motion:reduce){.dressing button{transition:none}}

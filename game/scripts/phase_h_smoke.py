@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     page.on("console",lambda msg:print(msg.text) if msg.type=="error" else None)
     page.goto(url+"?world=3d")
     click("เริ่มปลูกผักเลย")
-    page.set_default_timeout(5000)
+    page.set_default_timeout(15000)
     def btn(name):page.get_by_role('button',name=name,exact=True).click()
     page.locator('canvas').wait_for()
     page.wait_for_timeout(1100)
@@ -63,6 +63,14 @@ with sync_playwright() as pw:
         click(gender)
         for category,expected in zip(["ทรงผม","หมวก","เสื้อ","ท่อนล่าง","รองเท้า"],items):
             click(category)
+            assert page.locator('.outfits .outfit-art').count()==(3 if category in ['ท่อนล่าง','รองเท้า'] else 4)
+            # Check the Thai label itself. The selected check mark straddles the border.
+            assert page.locator('.outfits button').evaluate_all('''items=>items.every(el=>{
+              const text=Array.from(el.childNodes).find(n=>n.nodeType===Node.TEXT_NODE)
+              const range=document.createRange()
+              range.selectNodeContents(text)
+              return range.getBoundingClientRect().width<=el.clientWidth
+            })''')
             assert page.locator(".pick button[aria-pressed=true]").first.inner_text()==expected
             page.locator(".pick").first.locator("button").last.click()
         click("ร่างกาย")
@@ -123,7 +131,12 @@ with sync_playwright() as pw:
     assert saved()['avatar']==a
     click('ตู้เสื้อผ้า · แต่งตัวฟรี')
     click('หญิง')
+    click('เสื้อ')
+    click('เสื้อยืด')
+    click('เสื้อปกโบ')
     click('บันทึก')
+    page.locator('.dressing').wait_for(state='detached')
+    assert saved()['avatar']['partIds']['top']==2
     assert saved()['avatar']['bodyId']=='girl'
     page.reload()
     click('เริ่มสวนใหม่')
@@ -136,6 +149,7 @@ with sync_playwright() as pw:
     page.reload()
     click("เข้าสวนต่อจากเดิม")
     click("ชุดเริ่มต้น")
+    page.get_by_title('กลับหน้าปก').wait_for()
     page.wait_for_timeout(1900)
     capture('H-pets')
     assert saved()['day']==5 and saved()['coins']==456 and saved()['pets']['pangpond']['owned']
@@ -171,6 +185,8 @@ with sync_playwright() as pw:
     click('กระเล็ก')
     btn('ตาทะเล')
     assert page.locator('.mirror svg ellipse[fill="#3875a4"]').count()==2
+    click('เสื้อ')
+    assert page.locator('.outfits .outfit-art').count()==4
     click('กลับ')
     print('legacy pets fallback OK',errors)
     assert not errors,errors
