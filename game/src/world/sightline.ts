@@ -9,13 +9,16 @@ export function sightline(plaza:T.Group){
     if(!(mesh instanceof T.InstancedMesh))return;
     const source:T.Material=mesh.material;
     if(!copies.has(source)){
-      const copy=source.clone();
-      copy.customProgramCacheKey=()=>source.customProgramCacheKey()+'-sightline';
+      // Wind and water already own scene-local uniforms. Preserve their compile hooks.
+      const copy=mesh.userData.ownedMaterial?source:source.clone();
+      const compile=source.onBeforeCompile.bind(source);
+      const key=source.customProgramCacheKey();
+      copy.customProgramCacheKey=()=>key+'-sightline';
       copy.onBeforeCompile=(shader,renderer)=>{
-        source.onBeforeCompile(shader,renderer);
+        compile(shader,renderer);
         shader.uniforms.actors={value:targets};
-        shader.vertexShader='varying vec3 scenery;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-          #include <project_vertex>
+        shader.vertexShader='varying vec3 scenery;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
           scenery=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
         `);
         shader.fragmentShader=`

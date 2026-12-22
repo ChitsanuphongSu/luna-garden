@@ -116,3 +116,30 @@ it('keeps both floppy ears on Mochi when the scene creates a new companion',()=>
     release(pet.base);
   }
 });
+
+import {room,village} from './townModels';
+import {sightline} from './sightline';
+it('builds distinct interiors and finite scenery in both light modes',()=>{
+  for(const night of [false,true]){
+    const layouts=new Set<string>();
+    for(const door of doors.filter(d=>d.id!=='garden')){
+      const g=room(door.id,night);
+      const layout:number[]=[];
+      g.traverse(mesh=>{
+        if(!(mesh instanceof InstancedMesh))return;
+        const values=mesh.instanceMatrix.array;
+        assert.ok(values.every(Number.isFinite),door.id);
+        layout.push(mesh.count,Array.from(values).reduce((a,b)=>a+b,0));
+      });
+      layouts.add(layout.join(','));
+      release(g);
+    }
+    assert.equal(layouts.size,12);
+    const plaza=village(night,'SPRING');
+    sightline(plaza)(new Vector3(),new Vector3());
+    plaza.traverse(mesh=>{
+      if(mesh instanceof InstancedMesh)assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+    });
+    release(plaza);
+  }
+});

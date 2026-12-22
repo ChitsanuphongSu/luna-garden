@@ -99,7 +99,8 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
   const mochi=useMemo(bunny,[]);
   const farmer=useMemo(()=>dressedFarmer(state.avatar??undefined,true),[state.avatar]);
   // Keep the plaza on the same WebGL context during room visits.
-  const plaza=useMemo(()=>village(night,state.season),[night,state.season]);
+  const breeze=useMemo(()=>({value:0}),[]);
+  const plaza=useMemo(()=>village(night,state.season,breeze),[night,state.season,breeze]);
   const view=useMemo(()=>sightline(plaza),[plaza]);
   const interior=useMemo(()=>outside?null:room(location,night),[location,night]);
   const landscape=interior??plaza;
@@ -118,15 +119,22 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
   useFrame(({clock},elapsed)=>{
     const dt=Math.min(.06,elapsed),t=reduced?0:clock.elapsedTime;
     if(outside && drops.current){
-      for(let i=0;i<96;i++){
+      breeze.value=t;
+      for(let i=0;i<144;i++){
         const u=(t*(i<48?.86:1.15)+i*.618)%1,a=i%8*Math.PI/4;
         if(i<48){
           const r=.37+.96*u;
           bead.position.set(r*Math.sin(a),1.31+.42*Math.sin(u*Math.PI)-.68*u,r*Math.cos(a));
           bead.scale.set(.034,.064,.034);
         }else{
-          bead.position.set(10.25+(i%12)*.192,2.81-2.49*u,-11.75+.38*u);
-          bead.scale.set(.038,.155,.04);
+          const x=10.14+(i%16)*.155;
+          if(i<96){
+            bead.position.set(x,2.83-2.52*u*u,-11.76+.48*u);
+            bead.scale.set(.026,.052+.146*u,.028);
+          }else{
+            bead.position.set(x+.097*Math.sin(a),.22+.42*Math.sin(u*Math.PI),-11.41+u*.94);
+            bead.scale.setScalar(.025+.066*(1-u));
+          }
         }
         bead.updateMatrix();drops.current.setMatrixAt(i,bead.matrix);
       }
@@ -213,7 +221,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     mochi.ears.forEach((ear,i)=>ear.rotation.z=(i?1:-1)*(.43+.035*Math.sin(t*3.42)));
     mochi.update(t);
     const w=size.width,h=size.height;
-    const scale=outside?(wide?Math.min(w/40,h/25):Math.min(w/12,h/10,Math.max(w/24,h/16))):Math.min(w/10,h/10);
+    const scale=outside?(wide?Math.min(w/40,h/25):Math.min(w/12,h/10,Math.max(w/24,h/16))):Math.min(w/9.65,h/9.8);
     const damp=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,8,dt);
     m.x=damp(m.x,!outside||wide?0:T.MathUtils.clamp(pos.x,-16,16));
     m.z=damp(m.z,!outside||wide?0:pos.z);
@@ -237,10 +245,12 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     <hemisphereLight intensity={night?.92:1.86} color={night?'#b4bcff':'#fff9ef'} groundColor={night?'#8463b8':'#ffd59d'}/>
     <directionalLight position={[-7,14,6]} intensity={night?.79:2.04} color={night?'#a7acff':'#fff0d4'} castShadow
       shadow-mapSize={[2048,2048]} shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={21} shadow-camera-bottom={-21} shadow-normalBias={.035} shadow-bias={-.00012}/>
+    {night && outside && <pointLight position={[11.3,2.8,-10.6]} intensity={11} distance={5.8} color="#69eaff"/>}
     {night && outside && [[-8,-4],[5,-3],[6,7],[-6,7],[11,0],[-2,-5]].map(([x,z])=>
-      <pointLight key={x} position={[x,1.9,z]} intensity={13} distance={6} color="#ffad46"/>)}
-    {night && <pointLight position={[0,3,0]} intensity={21} distance={8} color="#ffb349"/>}
-    {outside && <instancedMesh ref={drops} args={[undefined,undefined,96]} frustumCulled={false}>
+      <pointLight key={x} position={[x,1.9,z]} intensity={9} distance={6} color="#ffad46"/>)}
+    {!outside && [-1,1].map(s=><pointLight key={s} position={[s*3.24,2.6,-2.22]} intensity={night?8:3} distance={5.4} color={night?'#ffac5e':'#ffebbc'}/>)}
+    {night && <pointLight position={[0,3,0]} intensity={outside?14:10} distance={8} color="#ffb349"/>}
+    {outside && <instancedMesh ref={drops} args={[undefined,undefined,144]} frustumCulled={false}>
       <sphereGeometry args={[1,6,5]}/><meshBasicMaterial color="#bdffff"/>
     </instancedMesh>}
     <primitive key={landscape.uuid} object={landscape}/>

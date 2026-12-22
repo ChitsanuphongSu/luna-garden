@@ -1,3 +1,4 @@
+import {brook} from './townWater';
 import {townHouse} from './townArchitecture';
 import * as T from 'three';
 import {Batch,bloom,lantern,glow,grass} from './models';
@@ -40,10 +41,10 @@ function notice(b:Batch,x:number,z:number){
     for(let k=0;k<3;k++)b.add('block','#bb8f67',x+j*.7,1.3-k*.16,z+.24,.33,.034,.025);
   }
 }
-export function village(night:boolean,season:Season){
+export function village(night:boolean,season:Season,clock={value:0}){
   let seed=907;
   const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
-  const b=new Batch(),group=new T.Group();
+  const b=new Batch(clock),group=new T.Group();
   const ground=season==='WINTER'?'#cce2e0':season==='AUTUMN'?'#ccad55':'#abca59';
   b.add('block',ground,0,-.14,0,80,.28,70,0,0,0,grass);
   const paths:number[][]=[];
@@ -109,13 +110,7 @@ export function village(night:boolean,season:Season){
       for(const y of [.3,.68])b.add('soft','#c78446',px-side*.575,y,10.92,1.18,.127,.109);
     }
   }
-  // River and bridges on the east bank.
-  b.add('block',night?'#156299':'#47c9cd',11.3,.09,11,2.68,.09,48);
-  for(let i=0;i<165;i++){
-    const z=rnd()*29-14.5;
-    b.add('ball','#acfbff',10.2+rnd()*2.2,.15,z,.12+rnd()*.42,.018,.056);
-    if(bridges.every(v=>Math.abs(v-z)>1.15))b.add('ball',i%3?'#998e8e':'#748b65',11.3+(i%2?1:-1)*1.34,.17,z,.6,.62*rnd()+.31,.59);
-  }
+  const movingWater=brook(b,night,clock);
   for(const z of bridges)for(let j=-5;j<=5;j++){
     const y=.18+.26*Math.cos(j*.3),x=11.3+j*.32;
     b.add('soft',j%2?'#c87b40':'#eaac68',x,y,z,.34,.16,1.96,0,0,0);
@@ -131,8 +126,7 @@ export function village(night:boolean,season:Season){
   for(let j=-5;j<=5;j++){
     b.add('ball','#9a959a',11.3+j*.45,1.24,-12.62,1.25,3+Math.cos(j)*.51,1.24);
     b.add('tuft','#669442',11.3+j*.45,2.95,-12.7,1.05,.7,1.24);
-    b.add('tube','#6bbdea',11.3+j*.23,1.39,-12,.38,2.7,.44);
-    b.add('ball','#c7f8ff',11.3+j*.26,.33,-11.8+rnd()*.6,.77,.52,.84);
+
   }
   for(const d of doors){
     const {x,z,id}=d;
@@ -215,6 +209,7 @@ export function village(night:boolean,season:Season){
     lamp(b,x-1.43,z+.12,night);
     for(let i=0;i<8;i++)flower(b,x+(i%2?1:-1)*(1.35+rnd()),z+rnd()*.69,['#ff88af','#ffdf6d','#fff1ce'][i%3]);
   }
+  // Layered orchard edge with alternating flowering crowns and evergreens.
   const petals=season==='AUTUMN'?'#fd9960':season==='WINTER'?'#f9f3ff':night?'#df8bfa':'#ffadc2';
   for(let i=0;i<1600;i++){
     const x=rnd()*42-21,z=rnd()*33-17;
@@ -225,73 +220,67 @@ export function village(night:boolean,season:Season){
       for(let j=0;j<4;j++)flower(b,x+Math.sin(j*4)*.6,z+Math.cos(j*4)*.42,j%2?'#ffd7e5':'#ff7aa1',.3);
     }
     if((Math.abs(x)>18.7 || z< -12.7 || z>14.2) && i%3===0){
-      const pink=i%4!==0;
+      const pink=i%4!==0,scale=.82+.32*rnd(),h=1.86+rnd()*.65;
       b.shade(x,z,4,3.3);
-      b.add('pot',wood,x,1,z,.46,2.2,.46);
-      for(let j=0;j<8;j++){
-        const a=j*2.4;
-        if(pink)for(let k=0;k<4;k++)bloom(b,x+Math.cos(a)*1.28+Math.sin(k*4)*.27,2.88+rnd()*.55,z+Math.sin(a)*1.25+.32*Math.cos(k),k%2?'#ffe2e3':petals,.15);
-        b.add('tuft',pink?(j%3?petals:'#ff829b'):(j%2?'#649735':'#95ba49'),x+Math.cos(a)*.92,2.24+rnd(),z+Math.sin(a)*.83,1.7,1.6,1.7);
+      b.add('pot',wood,x,h*.5,z,.44,h,.47);
+      for(const side of [-1,1])b.add('tube',wood,x+side*.36,h*.82,z,.22,1.32,.24,-side*.72);
+      b.wind='tree';
+      if(!pink && i%8===0){
+        for(let k=0;k<3;k++)b.add('tip',season==='WINTER'?'#bcded5':['#447562','#5a9874','#83ae73'][k],x,h-.37+k*.82,z,2.92-k*.62,2.26,2.92-k*.62);
+      }else for(let j=0;j<7;j++){
+        const a=j*2.4,r=j===6?0:scale*(.75+rnd()*.41);
+        const px=x+r*Math.cos(a),pz=z+r*Math.sin(a),py=h+(j===6?1.36:.34+rnd()*.66);
+        const tint=pink?(j===6?(night?'#f6bfff':'#ffe3e6'):j%3?petals:season==='WINTER'?'#d9e3ff':'#ff899e'):(j%2?'#649735':'#a4c754');
+        b.add(pink?'crown':'tuft',tint,px,py,pz,1.83*scale,1.52*scale,1.88*scale,a,.26,a);
+        if(pink)for(let k=0;k<3;k++)bloom(b,px+.38*Math.sin(k*4),py+.53*scale,pz+.45*scale+.19*Math.cos(k*4),k?'#fff6e8':petals,.12+.057*rnd());
       }
+      b.wind=undefined;
     }else{
       b.shade(x,z,1.2,.9);
-      if(i%3===0)flower(b,x,z,['#fff5ed','#ff8eaf','#ffce43','#cdb3ff'][i%4],.14+rnd()*.2);
+      b.wind='flower';
+      if(i%6===0){
+        for(let j=-1;j<=1;j++){
+          const h=.34+rnd()*.35,px=x+j*.21;
+          b.add('tube','#50864a',px,h*.5,z,.032,h,.028);
+          b.add('blade','#86bc48',px+.07,h*.41,z,.12,.39,.14,-.71);
+          bloom(b,px,h,z,['#ffa6bd','#ffd55c','#fffbd6','#c79afd'][Math.floor(i/6)%4],.13);
+        }
+      }else if(i%3===0)flower(b,x,z,['#fff5ed','#ff8eaf','#ffce43','#cdb3ff'][i%4],.14+rnd()*.2);
       else b.add('ball',i%2?'#84ae3f':'#69993e',x,.16,z,.76,.33+rnd()*.46,.74);
+      b.wind=undefined;
     }
   }
-  if(night)for(let i=0;i<126;i++){
+  const fireflies=new Batch();
+  if(night)for(let i=0;i<96;i++){
     const x=rnd()*35-17,z=rnd()*24-12,y=.32+rnd();
-    b.add('ball','#ffef70',x,y,z,.066,.077,.066,0,0,0,glow);
-    b.light(x,y,z,.56,'#ffb427');
+    fireflies.add('ball','#ffef70',x,y,z,.066,.077,.066,0,0,0,glow);
+    fireflies.light(x,y,z,.56,'#ffb427');
   }
-  group.add(b.build());
+  if(night){
+    const lights=fireflies.build();
+    for(const mesh of lights.children){
+      if(!(mesh instanceof T.InstancedMesh))continue;
+      const mat=mesh.material.clone();
+      mat.onBeforeCompile=(shader:T.WebGLProgramParametersWithUniforms)=>{
+        shader.uniforms.fireTime=clock;
+        shader.vertexShader='uniform float fireTime;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+          vec3 p=instanceMatrix[3].xyz;
+          float phase=fireTime*1.51+p.x*2.1+p.z;
+          vec3 drift=vec3(.29*sin(phase*.59),.19*sin(phase),.22*cos(phase*.71));
+          transformed*=.68+.32*sin(phase*1.61);
+          transformed+=inverse(mat3(instanceMatrix))*drift;
+          #include <project_vertex>
+        `);
+      };
+      mesh.material=mat;
+      mesh.userData.ownedMaterial=true;
+    }
+    group.add(lights);
+  }
+  const terrain=b.build();
+  for(const mesh of terrain.children)if(mesh instanceof T.InstancedMesh && movingWater.includes(mesh.material))mesh.userData.ownedMaterial=true;
+  group.add(terrain);
   return group;
 }
 
-export function room(id:Door,night:boolean){
-  const b=new Batch();
-  const roof=doors.find(d=>d.id===id)!.color;
-  b.add('soft','#60383a',0,-.28,0,9,.48,7.8);
-  for(let i=0;i<18;i++)b.add('soft',i%2?'#d89865':'#edae75',0,0,-3.4+i*.4,8.45,.12,.39);
-  b.add('block','#ffdfad',0,1.72,-3.5,8.6,3.44,.25);
-  for(const s of [-1,1]){
-    b.add('block',wood,s*4.17,.72,0,.24,1.45,7.2);
-    b.add('arch',wood,s*2.43,2,-3.3,1.59,2.29,.26);
-    b.add('arch',night?'#ffb440':'#90ddea',s*2.43,2,-3.13,1.35,2,.09,0,0,0,glow);
-    b.add('block',cream,s*2.43,2,-3,.1,2,.15);
-    b.add('block',cream,s*2.43,2,-3,1.4,.11,.15);
-    lantern(b,s*3.83,2.55,-3,night);
-    flower(b,s*3.54,-2,'#ff93aa',.47);
-  }
-  for(const sign of [-1,1]){
-    b.add('soft',wood,3.81*sign,.24,.22,.43,.46,4.24);
-    for(let k=0;k<5;k++)b.add('block','#ffce85',3.81*sign,.52,k*.87-1.53,.36,.08,.66);
-    b.add('soft',gold,sign*1.54,.157,1.61,.11,.026,.11);
-    b.add('soft',gold,sign*1.54,.157,-.3,.11,.026,.11);
-  }
-  b.add('block',roof,0,3.5,-3.45,8.9,.24,.5);
-  b.add('soft',cream,0,.089,.65,4.65,.045,2.83);
-  b.add('soft',roof,0,.115,.65,4.41,.04,2.62);
-  b.add('crescent',gold,0,2.45,-3,.53,.53,.3);
-  if(id==='home'){
-    b.add('soft',cream,-1.9,.45,-2.26,2.3,.77,1.72);
-    b.add('soft','#ea8688',-1.49,.79,-2.26,1.54,.32,1.76);
-    b.add('soft','#fffdfa',-2.62,.93,-2.23,.61,.33,1.22);
-    for(const s of [-1,1]){
-      b.add('soft',wood,1.9+s*.53,1.25,-2.55,1.05,2.42,1.14);
-      b.add('ball',gold,1.9+s*.21,1.32,-1.96,.17,.17,.16);
-    }
-  }else if(id==='shop')awning(b,0,-2.3,'#ff7957');
-  else if(id==='hall')notice(b,0,-2.3);
-  else if(id==='glass'){
-    b.add('soft',wood,0,.46,-2.33,4.7,.9,1.25);
-    for(let i=-3;i<=3;i++)flower(b,i*.66,-2.3,['#ff6077','#fff199','#dfa1ff'][(i+3)%3],.31);
-  }else if(id==='library')for(const x of [-2,0,2])shelves(b,x,-2.32);
-  else{
-    shelves(b,-2.35,-2.54);
-    b.add('soft',roof,2.15,.55,-2.4,2.83,1,1.32);
-    b.add('soft',cream,0,.46,-2.47,1.28,.87,1.26);
-    flower(b,0,-2.47,'#ff8f91',.37);
-  }
-  return b.build();
-}
+export {room} from './townRooms';
