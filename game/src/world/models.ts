@@ -330,7 +330,7 @@ export function building(house:boolean,night:boolean,time?:Breeze,style?:Facade)
   return b.build();
 }
 
-export function landscape(mobile:boolean,night:boolean,time?:Breeze,zones=1,season='SPRING'){
+export function landscape(mobile:boolean,night:boolean,time?:Breeze,zones=1,season='SPRING',placements:Placement[]=[]){
   const b=new Batch(time);
   // Start at the G.4 bank layout, independent of the old random water glints.
   let seed=1853286637;
@@ -553,20 +553,42 @@ export function landscape(mobile:boolean,night:boolean,time?:Breeze,zones=1,seas
     if(e[12]>(mobile?2.19:2.97) && e[14]>-.25)e[12]+=(zones===4?3:2)*(mobile?1.26:1.81);
     if(zones>=3 && e[14]>5.55)e[14]+=mobile?1.26:1.81;
   }
+  // Clear only the planted border beneath furniture, retaining the terrain and paths.
+  if(placements.length){
+    const sites=placements.map(p=>decorSite(p,mobile,zones));
+    for(const part of b.parts.values())part.items=part.items.filter(([matrix])=>{
+      const e=matrix.elements;
+      return e[13]<0||!sites.some(site=>Math.abs(e[12]-site.x)<site.rx&&Math.abs(e[14]-site.z)<site.rz);
+    });
+  }
   return b.build();
 }
 
-export function gardenDecor(slots:Record<string,string>,mobile:boolean,zones:number,night:boolean){
-  const b=new Batch(),d=mobile?1.26:1.81;
-  const right=(mobile?.6:.643)+(zones===1?2:zones===4?5:4)*d;
-  const bottom=2.73+(zones>=3?3.53:2.46)*d;
-  for(let i=0;i<6;i++){
-    const x=i<3?right:-.65+(i-3)*(right+.6)/2.65;
-    const z=i<3?1.8+i*1.42:bottom;
-    const id=slots['slot_'+i];
-    if(!id)continue;
-    b.shade(x,z,1.6,1);
-    if(id==='garden_lantern'){
+import {pieces} from '../game/decorArt';
+import {repair,type Placement} from '../game/layout';
+
+function decorSite(p:Placement,mobile:boolean,zones:number){
+  const d=mobile?1.26:1.81;
+  const maxCol=zones===1?2:zones===4?5:4,maxRow=zones>=3?3:2;
+  const gx=p.gridX+(p.footprint[0]-1)/2,gz=p.gridZ+(p.footprint[1]-1)/2;
+  const col=gx<2?-2.3+(gx-1)*.75:gx>7?maxCol+1.56+(gx-8)*.75:(gx-2)*(maxCol+2)/5-1;
+  const row=gz>5?maxRow+1.51+(gz-6)*.75:(gz-2)*(maxRow+1.15)/3-.51;
+  return {x:(mobile?.6:.643)+(col-1)*d,z:2.73+(row-1)*d,rx:d*(p.footprint[0]*.36+.19),rz:d*(p.footprint[1]*.36+.19)};
+}
+
+export function gardenDecor(input:Placement[]|Record<string,string>,mobile:boolean,zones:number,night:boolean){
+  const list=Array.isArray(input)?input:repair(undefined,input,Object.values(input)).list;
+  const group=new T.Group(),d=mobile?1.26:1.81;
+  for(const p of list){
+    const b=new Batch(),id=p.decorId,x=0,z=0;
+    const site=decorSite(p,mobile,zones);
+    b.shade(0,0,1.36,.91);
+    if(id==='flower_bed'){
+      for(let j=-3;j<=3;j++){
+        b.add('tube',green,j*.18,.33,0,.053,.68,.06);
+        bloom(b,j*.18,.68+.11*Math.cos(j*4),0,j%2?'#ffd04c':'#c288f7',.18);
+      }
+    }else if(id==='garden_lantern'){
       b.add('tube',wood,x,.51,z,.12,1,.12);lantern(b,x,1.14,z,night);
     }else if(id==='mini_pond'){
       b.add('tube','#897e71',x,.1,z,1.38,.19,1.13);
@@ -585,12 +607,18 @@ export function gardenDecor(slots:Record<string,string>,mobile:boolean,zones:num
     }else if(id==='rose_arch'){
       for(const sign of [-1,1])b.add('tube',wood,x+.62*sign,.6,z,.12,1.3,.12);
       for(let j=0;j<10;j++)bloom(b,x+.64*Math.cos(j*.35),1.27+.63*Math.sin(j*.35),z,'#ff6386',.19);
-    }else for(let j=-3;j<=3;j++){
-      b.add('tube',green,x+j*.18,.33,z,.053,.68,.06);
-      bloom(b,x+j*.18,.68+.11*Math.cos(j*4),z,j%2?'#ffd04c':'#c288f7',.18);
+    }else{
+      for(const part of pieces(id,night))b.add(part.shape,part.color,part.x,part.y,part.z,part.w,part.h,part.d,part.a);
+      if(night&&['star_light','camp_light','campfire','cloud'].includes(id))b.light(0,.1,0,1.45);
     }
+    const item=b.build();
+    item.name=p.instanceId;
+    item.scale.setScalar(d*.44);
+    item.position.set(site.x,0,site.z);
+    item.rotation.y=-p.rotation*Math.PI/180;
+    group.add(item);
   }
-  return b.build();
+  return group;
 }
 
 function eyes(b:Batch,i:number,x:number,y:number,z:number,r:number){

@@ -1,3 +1,5 @@
+import {DecorShop} from './GardenGifts';
+import {skills,type Claim} from '../game/rewards';
 import {Market} from './Market';
 import type {Trade} from '../game/market';
 import {count,reserved} from '../game/lessons';
@@ -20,7 +22,6 @@ import {
   BASE_CROPS,
   CROP_MAP,
   CROPS,
-  DECORATIONS,
   GAME_ECONOMY,
   HYBRID_CROPS,
   LAND_ZONES,
@@ -38,7 +39,7 @@ import {
 } from '../game/engine';
 import { GameState, ToolLevels } from '../game/types';
 import { ModalShell } from './ModalShell';
-import { CropIllustration, DecorSprite, PetSprite } from './StorybookArt';
+import { CropIllustration, PetSprite } from './StorybookArt';
 
 type ShopSubTab = 'MARKET' | 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
 
@@ -53,7 +54,8 @@ interface ShopModalProps {
   onSellAllCrops: (options: SellAllOptions) => void;
   onUpgradeTool: (tool: keyof ToolLevels) => void;
   onUnlockZone: (zone: 2 | 3 | 4) => void;
-  onBuyOrToggleDecor: (decorId: string) => void;
+  claim:Claim;
+  edit:()=>void;
   onAdoptPet: (petId: 'mochi' | 'pangpond' | 'marmalade') => void;
 }
 
@@ -67,7 +69,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onSellAllCrops,
   onUpgradeTool,
   onUnlockZone,
-  onBuyOrToggleDecor,
+  claim,edit,
   onAdoptPet,
 }) => {
   const [tab, setTab] = useState<ShopSubTab>(initialTab);
@@ -549,59 +551,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </div>
           )}
 
-          {/* TAB 5: GARDEN DECORATIONS */}
-          {tab === 'DECOR' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {DECORATIONS.map((decor) => {
-                const owned = state.ownedDecors.includes(decor.id);
-                const placed = state.placedDecors.includes(decor.id);
-                return (
-                  <div
-                    key={decor.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-[#e3d2ba] bg-[#fdfbf4] p-3.5"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5ede0] shrink-0">
-                        <DecorSprite decorId={decor.id} size={46} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-story text-sm font-bold text-[#46362c]">
-                          {decor.nameTh}
-                        </div>
-                        <p className="mt-0.5 text-xs text-[#665345] leading-snug">
-                          {decor.buffTh}
-                        </p>
-                      </div>
-                    </div>
-
-                    {owned ? (
-                      <button
-                        type="button"
-                        onClick={() => onBuyOrToggleDecor(decor.id)}
-                        className={`min-h-[44px] rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                          placed
-                            ? 'border border-[#549266] bg-[#e9f5ec] text-[#2e663d]'
-                            : 'border border-[#d7c1a3] bg-[#f8f0df] text-[#46362c]'
-                        }`}
-                      >
-                        {placed ? 'วางในสวนแล้ว' : 'นำมาวางในสวน'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={state.coins < decor.price}
-                        onClick={() => onBuyOrToggleDecor(decor.id)}
-                        className="min-h-[44px] rounded-xl bg-[#df7b4b] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#cc693a] disabled:opacity-40 whitespace-nowrap tabular-nums shrink-0 cursor-pointer"
-                      >
-                        ซื้อ ({decor.price})
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
+          {tab==='DECOR'&&<DecorShop state={state} claim={claim} edit={edit}/>}
           {/* TAB 6: ADORABLE FARM PETS */}
           {tab === 'PETS' && (
             <div className="space-y-4">
@@ -648,7 +598,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             {pet.abilityTh}
                           </p>
                           <p className="mt-0.5 text-xs text-[#3f7a4f]">
-                            {pet.petBonusTh}
+                            {pet.petBonusTh} · ♥ +1
+                            <br/>{skills[pet.id]} 1 แปลง · เมื่อรับหัวใจที่ 10 ช่วยได้ 2 แปลง
                           </p>
                         </div>
                       </div>

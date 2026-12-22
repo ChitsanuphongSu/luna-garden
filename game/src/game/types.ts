@@ -8,7 +8,7 @@ export type WeatherType = 'SUNNY' | 'CLOUDY' | 'RAINY' | 'STARFALL';
 
 export type ToolId = 'HOE' | 'WATER' | 'HARVEST' | 'SEED' | 'FERTILIZER' | 'DECOR';
 
-export type ModalTab = 'NONE' | 'SHOP' | 'ORDERS' | 'HYBRID' | 'ALMANAC' | 'SETTINGS';
+export type ModalTab = 'REWARDS' | 'LAYOUT' | 'NONE' | 'SHOP' | 'ORDERS' | 'HYBRID' | 'ALMANAC' | 'SETTINGS';
 
 export type CropQuality = 'normal' | 'golden';
 
@@ -84,6 +84,7 @@ export interface PetState {
 }
 
 export interface DecorDef {
+  collection?:number; icon?:string; width?:number;
   id: string;
   nameTh: string;
   price: number;
@@ -186,6 +187,9 @@ export interface GameState {
   waterLv3Uses: number;
   pets: Record<'mochi' | 'pangpond' | 'marmalade', PetState>;
   ownedDecors: string[];
+  placements:import('./layout').Placement[];
+  rewards:import('./rewards').Rewards;
+  layoutNotice?:string;
   placedDecors: string[];
   decorSlots: Record<string, string>; // slotId (e.g. 'slot_0') -> decorId
   orders: CustomerOrder[];

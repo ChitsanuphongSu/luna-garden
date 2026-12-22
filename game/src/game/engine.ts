@@ -1,3 +1,5 @@
+import {repair,commitLayout,legacySlots} from './layout';
+import {restoreRewards} from './rewards';
 import {marketFor} from './market';
 import {lesson,restoreLesson,restoreBoard,reserved,pair} from './lessons';
 import {bonds,restoreLocation} from './village';
@@ -348,6 +350,7 @@ export function createNewGameState(): GameState {
         facing: 'left',
       },
     },
+    rewards:restoreRewards(),placements:[],
     ownedDecors: [],
     placedDecors: [],
     decorSlots: {},
@@ -512,7 +515,12 @@ export function migrateSave(raw: unknown): GameState {
     }
   }
 
-  const placedDecors = Array.from(new Set(Object.values(decorSlots)));
+  const {list:placements,removed}=repair(Array.isArray(raw.placements)&&raw.placements.length?raw.placements:undefined,decorSlots,ownedDecors);
+  const placedDecors=placements.map(p=>p.decorId);
+  const rewards=restoreRewards(raw.rewards as GameState['rewards']);
+  if(!raw.rewards||(raw.board as GameState["board"])?.bouquet?.claimed)rewards.rose=true;
+  if((raw.board as GameState["board"])?.basket?.claimed)rewards.basket=true;
+  if(!raw.rewards&&raw.tutorialStep==null&&(raw.lesson as GameState['lesson'])?.status!=='active')rewards.petTip=true;
 
   // Seeds & Harvested merge
   const seeds: Record<string, number> = {};
@@ -547,7 +555,9 @@ export function migrateSave(raw: unknown): GameState {
     : defaults.orders;
 
   const rawStats = isPlainObject(raw.todayStats) ? raw.todayStats : {};
-  const maxEnergy = toSafeNumber(raw.maxEnergy, defaults.maxEnergy, 10);
+  const hadBed=Array.isArray(raw.placements)?Array.isArray(raw.placedDecors)&&raw.placedDecors.includes('flower_bed'):ownedDecors.includes('flower_bed');
+  const maxEnergy=Math.max(10,toSafeNumber(raw.maxEnergy,defaults.maxEnergy,10)+
+    (Number(placedDecors.includes('flower_bed'))-Number(hadBed))*GAME_ECONOMY.flowerBedMaxEnergy);
   const energy = Math.min(maxEnergy, toSafeNumber(raw.energy, maxEnergy, 0));
 
   const activeTool: ToolId = VALID_TOOLS.includes(raw.activeTool as ToolId)
@@ -638,9 +648,9 @@ export function migrateSave(raw: unknown): GameState {
       pangpond: mergePet('pangpond'),
       marmalade: mergePet('marmalade'),
     },
-    ownedDecors,
-    placedDecors,
-    decorSlots,
+    ownedDecors:[...new Set(ownedDecors)],placements,rewards,
+    placedDecors,decorSlots:legacySlots(placements),
+    layoutNotice:removed?'เก็บของที่วางไม่ได้กลับคลัง '+removed+' ชิ้น':typeof raw.layoutNotice==='string'?raw.layoutNotice:undefined,
     orders: rawOrders.length > 0 ? rawOrders : defaults.orders,
     ordersCompletedTotal: ordersCompletedVal,
     almanac: mergedAlmanac,
@@ -654,7 +664,7 @@ export function migrateSave(raw: unknown): GameState {
       : [],
     market:marketFor(dayVal,raw.market as GameState['market'],mergedAlmanac),
     lesson:restoreLesson(raw.lesson,raw.tutorialStep),board:restoreBoard(raw.board,dayVal),
-    activeTool,
+    activeTool:activeTool==="DECOR"?"HARVEST":activeTool,
     selectedSeedId,
     activeModal: 'NONE', // Transient UI state stripped
     ...(raw.avatar ? {avatar:normalizeAvatar(raw.avatar)} : {}),
@@ -670,7 +680,7 @@ export function migrateSave(raw: unknown): GameState {
 }
 
 function validSlot(id: string) {
-  return DECORATIONS.some(d => id === `slot_${d.slotIndex}`);
+  return /^slot_[0-5]$/.test(id);
 }
 
 export function placeDecor(state: GameState, slot: string, id: string | null, replaceId?: string): GameState {
@@ -684,7 +694,9 @@ export function placeDecor(state: GameState, slot: string, id: string | null, re
     for (const key of Object.keys(slots)) if (slots[key] === id) delete slots[key];
     slots[slot] = id;
   }
-  return { ...state, decorSlots: slots, placedDecors: [...new Set(Object.values(slots))] };
+  const {list}=repair(undefined,slots,state.ownedDecors);
+  const free=state.placements.filter(p=>!Object.values(state.decorSlots).includes(p.decorId)&&p.decorId!==id);
+  return commitLayout(state,[...free,...list]);
 }
 
 export function advanceToNextDay(state: GameState): GameState {

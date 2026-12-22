@@ -1,3 +1,5 @@
+import {reward,petSkill,skills,recordRewards,refresh,type Claim} from './rewards';
+import {commitLayout,type Placement} from './layout';
 import {trade,recordPlant} from './market';
 import {progress,lesson,saleProof,jobAction,reserved,count,type Job,type Step} from './lessons';
 import {credit,socialize,type Gift,type Villager,type Location} from './village';
@@ -7,7 +9,6 @@ import {
   ALMANAC_MILESTONES,
   CROP_MAP,
   CROPS,
-  DECORATIONS,
   GAME_ECONOMY,
   LAND_ZONES,
   PETS,
@@ -17,13 +18,11 @@ import {
 import {
   SellAllOptions,
   advanceToNextDay,
-  placeDecor,
   computeSellAllPlan,
   consumeHarvestedCrop,
   createNewGameState,
   generateCustomerOrder,
   getAffectedIndices,
-  getDefaultSlotIdForDecor,
   milestoneCount,
   getEffectiveGrowDays,
   getPairKey,
@@ -171,9 +170,10 @@ export function useGameActions() {
 
   const applyTransition = useCallback(
     (compute: (prev: GameState) => TransitionOutcome) => {
-      const outcome = compute(stateRef.current);
+      const prev=refresh(stateRef.current);
+      const outcome = compute(prev);
       if (outcome.next !== stateRef.current) {
-        outcome.next=progress(stateRef.current,outcome.next);
+        outcome.next=recordRewards(prev,progress(prev,outcome.next));
         stateRef.current = outcome.next;
         setState(() => outcome.next);
       }
@@ -181,6 +181,14 @@ export function useGameActions() {
     },
     [runEffects]
   );
+
+  useEffect(()=>{
+    if(state.screen!=='PLAYING')return;
+    const check=()=>applyTransition(prev=>({next:prev}));
+    const timer=window.setInterval(check,30000);
+    window.addEventListener('focus',check);
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',check)};
+  },[applyTransition,state.screen]);
 
   // Keyboard shortcuts (1-6 switches tools; Escape is managed by ModalShell focus stack)
   useEffect(() => {
@@ -210,7 +218,7 @@ export function useGameActions() {
       if (toolKeys[digit]) {
         const nextTool = toolKeys[digit];
         applyTransition((prev) => ({
-          next: { ...prev, activeTool: nextTool },
+          next: nextTool==='DECOR'?{...prev,activeModal:'LAYOUT'}:{ ...prev, activeTool: nextTool },
           effects: { sounds: [() => soundFX.playClick()] },
         }));
       }
@@ -344,7 +352,7 @@ export function useGameActions() {
   const handleSelectTool = useCallback(
     (tool: ToolId) => {
       applyTransition((prev) => ({
-        next: { ...prev, activeTool: tool },
+        next: tool==='DECOR'?{...prev,activeModal:'LAYOUT'}:{ ...prev, activeTool: tool },
         effects: { sounds: [() => soundFX.playClick()] },
       }));
     },
@@ -571,22 +579,8 @@ export function useGameActions() {
           };
         }
 
-        if (prev.activeTool === 'DECOR') {
-          return {
-            next: prev,
-            effects: {
-              sounds: [() => soundFX.playClick()],
-              feedbacks: [
-                {
-                  text: 'คลิกจุดวางโปร่งแสงรอบสวนเพื่อจัดวางของตกแต่งนะ',
-                  tone: 'magic',
-                },
-              ],
-            },
-          };
-        }
+        if(prev.activeTool==='DECOR')return {next:{...prev,activeModal:'LAYOUT'}};
 
-        // HOE TOOL
         if (prev.activeTool === 'HOE') {
           const indices = getAffectedIndices(
             plotIndex,
@@ -962,11 +956,15 @@ export function useGameActions() {
           }`;
         }
 
+        const assist=petSkill(prev,petId);
         const nextEnergy = Math.min(prev.maxEnergy, prev.energy + bonusEnergy);
+        if(petId==='mochi')message='โมจิ ♥ +1 · พลังงาน +'+(nextEnergy-prev.energy);
+        if(!assist.n)message+=' · ตอนนี้ไม่มีแปลงที่ต้องช่วย';
+        if(assist.n)message+=' · '+skills[petId]+' '+assist.n+' แปลง';
         return {
           next: {
             ...prev,
-            coins: prev.coins + bonusCoins,
+            plots:assist.plots,coins: prev.coins + bonusCoins,
             energy: nextEnergy,
             timePhase: afterWork(prev,nextEnergy),
             fertilizerCount: prev.fertilizerCount + bonusFert,
@@ -993,22 +991,6 @@ export function useGameActions() {
     [applyTransition]
   );
 
-  // A-6: Assign/remove decoration on a specific scene slot
-  const confirmReplacement = (old: string | undefined, id: string | null) =>
-    !old || !id || old === id || window.confirm('ช่องนี้มีของอยู่แล้ว เก็บชิ้นเดิมเข้าคลังแล้ววางชิ้นใหม่ไหม?');
-
-  const handleAssignDecorToSlot = useCallback(
-    (slotId: string, decorId: string | null) => {
-      const old = stateRef.current.decorSlots[slotId];
-      if (!confirmReplacement(old, decorId)) return;
-      applyTransition(prev => ({
-        next: placeDecor(prev, slotId, decorId, old),
-        effects: { sounds: [() => soundFX.playClick()] },
-      }));
-    }, [applyTransition]
-  );
-
-  // Shop Handlers
   const handleBuySeed = useCallback(
     (cropId: string, qty: number) => {
       applyTransition((prev) => {
@@ -1155,32 +1137,6 @@ export function useGameActions() {
       });
     },
     [applyTransition]
-  );
-
-  const handleBuyOrToggleDecor = useCallback(
-    (decorId: string) => {
-      const def = DECORATIONS.find(d => d.id === decorId);
-      if (!def) return;
-      const slot = getDefaultSlotIdForDecor(decorId);
-      const current = stateRef.current;
-      const old = current.decorSlots[slot];
-      const existing = Object.keys(current.decorSlots).find(k => current.decorSlots[k] === decorId);
-      if (!existing && !confirmReplacement(old, decorId)) return;
-      applyTransition(prev => {
-        if (existing) return { next: placeDecor(prev, existing, null), effects: { sounds: [() => soundFX.playClick()] } };
-        const buy = !prev.ownedDecors.includes(decorId);
-        if (buy && prev.coins < def.price) return { next: prev };
-        const extra = decorId === 'flower_bed' ? GAME_ECONOMY.flowerBedMaxEnergy : 0;
-        const purchased = buy ? {
-          ...prev, coins: prev.coins - def.price,
-          maxEnergy: prev.maxEnergy + extra, energy: prev.energy + extra,
-          ownedDecors: [...prev.ownedDecors, decorId],
-        } : prev;
-        const next = placeDecor(purchased, slot, decorId, old);
-        if (next === purchased) return { next: prev };
-        return { next, effects: { sounds: [() => buy ? soundFX.playCoin() : soundFX.playClick()] } };
-      });
-    }, [applyTransition]
   );
 
   const handleAdoptPet = useCallback(
@@ -1468,7 +1424,6 @@ export function useGameActions() {
       handleWakeUp,
       handleClickPlot,
       handlePetClick,
-      handleAssignDecorToSlot,
       openMarket:()=>{
         setShopInitialTab('MARKET');
         applyTransition(prev=>({next:{...prev,activeModal:'SHOP'}}));
@@ -1477,13 +1432,17 @@ export function useGameActions() {
         const next=trade(prev,key,day);
         return next===prev?{next}:{next,effects:{sounds:[()=>soundFX.playCoin()]}};
       }),
+      claim:((id,method,date)=>applyTransition(prev=>{
+        const next=reward(prev,id,method,date);
+        return next===prev?{next}:{next,effects:{sounds:[()=>soundFX.playCoin()]}};
+      })) as Claim,
+      saveLayout:(list:Placement[])=>applyTransition(prev=>({next:commitLayout(prev,list)})),
       handleBuySeed,
       handleBuyFertilizer,
       handleSellCrop,
       handleSellAllCrops,
       handleUpgradeTool,
       handleUnlockZone,
-      handleBuyOrToggleDecor,
       handleAdoptPet,
       handleDeliverOrder,
       handleRefreshOrder,

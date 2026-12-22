@@ -30,8 +30,6 @@ interface GardenSceneProps {
   onClickExpandSign: () => void;
   onHoverPlot: (plotIndex: number | null) => void;
   onPetClick: (petId: 'mochi' | 'pangpond' | 'marmalade') => void;
-  onAssignDecorToSlot: (slotId: string, decorId: string | null) => void;
-  onOpenDecorShop: () => void;
   onOpenModal: (tab: ModalTab) => void;
   onRequestSleep: () => void;
 }
@@ -63,8 +61,6 @@ export const GardenScene: React.FC<GardenSceneProps> = ({
   onClickExpandSign,
   onHoverPlot,
   onPetClick,
-  onAssignDecorToSlot,
-  onOpenDecorShop,
   onOpenModal,
   onRequestSleep,
 }) => {
@@ -758,8 +754,6 @@ export const GardenScene: React.FC<GardenSceneProps> = ({
       <SceneDecorations
         state={state}
         isNightOrEvening={isNightOrEvening}
-        onAssignDecorToSlot={onAssignDecorToSlot}
-        onOpenDecorShop={onOpenDecorShop}
       />
 
       <ScenePets

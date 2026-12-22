@@ -191,11 +191,23 @@ export const PetSprite: React.FC<{
   );
 };
 
+import {pieces} from '../game/decorArt';
+import {newDecorIds} from '../game/furnishings';
 export const DecorSprite: React.FC<{
   decorId: string;
   size?: number;
   isNight?: boolean;
 }> = ({ decorId, size = 48, isNight = false }) => {
+  if(newDecorIds.has(decorId))return <svg width={size} height={size} viewBox="-1 -1.92 2 2.12" aria-hidden>
+    <ellipse cy=".02" rx=".68" ry=".12" fill="#73533133"/>
+    {pieces(decorId,isNight).map(({shape,x,y,z,w,h,a,color},i)=>
+      <g key={i} transform={`translate(${x+z*.12} ${-y+z*.27}) rotate(${-a*180/Math.PI})`}
+        fill={color} stroke="#704a38" strokeWidth=".026">
+        {shape==='tip'?<path d={`M0 ${-h/2} L${w/2} ${h/2} H${-w/2}Z`}/>:
+         shape==='crescent'?<path d="M.26 -.4 A.47 .47 0 1 0 .36 .28 Q-.24 .23 .26 -.4"/>:
+         shape==='ball'?<ellipse rx={w/2} ry={h/2}/>:<rect x={-w/2} y={-h/2} width={w} height={h} rx=".04"/>}
+      </g>)}
+  </svg>;
   switch (decorId) {
     case 'white_fence':
       return (

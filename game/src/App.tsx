@@ -1,3 +1,4 @@
+import {Rewards,Layout} from './components/GardenGifts';
 import {tip,current} from './game/lessons';
 import {VillageUI,LightTown,type Panel} from './components/VillageUI';
 import {findResident,type Destination,type Location} from './game/village';
@@ -143,7 +144,7 @@ export default function App() {
             <Garden3D actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
               onHoverPlot={setHoveredPlotIndex} exit={exit}
               onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
-              expand={actions.handleClickExpandSign} assign={actions.handleAssignDecorToSlot}
+              expand={actions.handleClickExpandSign}
               paused={paused}/>
           </Suspense>
         </SceneBoundary> : <GardenScene
@@ -156,8 +157,6 @@ export default function App() {
           onClickExpandSign={actions.handleClickExpandSign}
           onHoverPlot={setHoveredPlotIndex}
           onPetClick={actions.handlePetClick}
-          onAssignDecorToSlot={actions.handleAssignDecorToSlot}
-          onOpenDecorShop={actions.handleOpenDecorShop}
           onOpenModal={actions.handleOpenModal}
           onRequestSleep={actions.requestSleep}
         />}
@@ -171,7 +170,7 @@ export default function App() {
         </div>
       )}
       {/* Translucent Floating Top HUD */}
-      <TopHud
+      <TopHud openGifts={()=>actions.handleOpenModal('REWARDS')}
         state={state}
         highlightSleep={tutorialHighlightSleep}
         onRequestSleep={actions.requestSleep}
@@ -216,8 +215,11 @@ export default function App() {
       />}
 
       {/* Active Feature Modals */}
+      {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
+      {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}
+      {state.layoutNotice&&!paused&&<button className="absolute top-1/3 left-3 z-30 coach-inline" onClick={()=>actions.handleOpenModal('LAYOUT')}>{state.layoutNotice} · ตรวจผัง</button>}
       {state.activeModal === 'SHOP' && (
-        <ShopModal
+        <ShopModal claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
           state={state}
           trade={actions.trade} initialTab={shopInitialTab}
           onClose={actions.handleCloseModal}
@@ -227,7 +229,6 @@ export default function App() {
           onSellAllCrops={actions.handleSellAllCrops}
           onUpgradeTool={actions.handleUpgradeTool}
           onUnlockZone={actions.handleUnlockZone}
-          onBuyOrToggleDecor={actions.handleBuyOrToggleDecor}
           onAdoptPet={actions.handleAdoptPet}
         />
       )}

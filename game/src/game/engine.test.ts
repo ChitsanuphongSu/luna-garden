@@ -468,3 +468,122 @@ describe('Phase L collection and village market',()=>{
     assert.ok(migrateSave(advanceToNextDay(delivered)).market.kitchen);
   });
 });
+
+import {CLASSIC_DECORS,DECORATIONS} from './data';
+import {position,commitLayout,invalid} from './layout';
+import {gifts,petSkill,recordRewards,refresh,reward,unlocked} from './rewards';
+import {pieces} from './decorArt';
+
+describe('Phase M gifts, companions and garden plans',()=>{
+ it('keeps the seven visits across missed dates, midnight, sleeping and reloading',()=>{
+   let s=createNewGameState();
+   const start=s.rewards.date;
+   for(let i=0;i<7;i++){
+     const date=start+i*2;
+     const day=refresh(s,date);
+     assert.equal(gifts(day)[0].name,'ของขวัญวันที่ '+(i+1)+' จาก 7');
+     s=reward(day,'visit','claim',date);
+     assert.equal(reward(s,'visit','claim',date),s);
+     s=migrateSave(advanceToNextDay(s));
+     assert.equal(s.rewards.visits,i+1);
+     assert.equal(reward(s,'visit','claim',date),s);
+     assert.equal(refresh(s,date-1),s);
+   }
+   assert.equal(s.rewards.stamps,7);
+   const day=refresh(s,start+14);
+   assert.equal(reward(day,'visit','claim',start+12),day);
+   assert.equal(gifts(day)[0].name,'ของขวัญวันที่ 1 จาก 7');
+   const exchanged=reward(day,'cake','stamp',day.rewards.date);
+   assert.equal(exchanged.coins,day.coins);
+   assert.equal(exchanged.rewards.stamps,5);
+   assert.equal(reward(exchanged,'cake','stamp',day.rewards.date),exchanged);
+ });
+ it('proves care, harvest and village actions separately and refuses premature claims',()=>{
+   const s=createNewGameState();s.screen='PLAYING';
+   assert.equal(reward(s,'care','claim',s.rewards.date),s);
+   const next=structuredClone(s);
+   next.pets.mochi.affection++;
+   next.todayStats.harvestedCount=3;next.bonds.rose.talk++;
+   const t=recordRewards(s,next);
+   assert.ok(gifts(t).filter(g=>g.id!=='bonus').every(g=>g.ready));
+   assert.equal(refresh(t,t.rewards.date+1).rewards.harvest,0);
+ });
+ it('credits rotating challenges only on real events, with no duplicate claim after sleep',()=>{
+   const s=createNewGameState();s.screen='PLAYING';
+   const date=Math.ceil(s.rewards.date/7)*7;
+   s.rewards.date=date;
+   const planted=structuredClone(s);
+   planted.plots[0].cropId='pea';planted.plots[1].cropId='pea';
+   const t=recordRewards(s,planted);
+   assert.equal(t.rewards.bonus,2);
+   const got=reward(t,'bonus','claim',date);
+   assert.equal(got.fertilizerCount,s.fertilizerCount+1);
+   const saved=migrateSave(advanceToNextDay(got));
+   assert.equal(reward(saved,'bonus','claim',date),saved);
+ });
+ it('applies species skills to eligible beds only and boosts at heart ten',()=>{
+   const s=createNewGameState();
+   assert.equal(petSkill(s,'pangpond').n,0);
+   s.pets.pangpond.owned=true;s.pets.marmalade.owned=true;
+   assert.equal(petSkill(s,'mochi').plots[7].watered,true);
+   assert.equal(petSkill(s,'mochi').plots[6].watered,false);
+   assert.equal(petSkill(s,'pangpond').n,1);
+   s.pets.pangpond.affection=9;
+   assert.equal(petSkill(s,'pangpond').n,2);
+   assert.equal(petSkill(s,'marmalade').plots[7].fertilized,true);
+   s.pets.marmalade.pettedToday=true;
+   assert.equal(petSkill(s,'marmalade').n,0);
+   s.plots.forEach(p=>p.watered=true);
+   assert.equal(petSkill(s,'mochi').n,0);
+ });
+ it('separates the six legacy bonuses, 24 store items and ten gifts',()=>{
+   assert.equal(DECORATIONS.length,40);
+   assert.equal(new Set(DECORATIONS.map(d=>d.id)).size,40);
+   assert.equal(DECORATIONS.filter(d=>d.collection===5).length,10);
+   for(const d of DECORATIONS.slice(6))assert.ok(pieces(d.id).length);
+   const s=createNewGameState();s.coins=900;s.screen='PLAYING';
+   assert.equal(reward(s,'rose_arch','buy',s.rewards.date),s);
+   assert.equal(unlocked(s,'friend_ton'),false);
+   s.bonds.ton.score=100;
+   assert.equal(unlocked(s,'friend_ton'),true);
+   s.harvested.strawberry={normal:3,golden:0};
+   const berries=reward(s,'ribbon','buy',s.rewards.date);
+   assert.equal(berries.harvested.strawberry.normal,2);
+   assert.equal(reward(berries,'ribbon','buy',s.rewards.date),berries);
+   const a=jobAction(berries,'bouquet','accept',1);
+   const b=recordRewards(a,jobAction(a,'bouquet','deliver',1));
+   assert.ok(unlocked(b,'rose_arch'));
+   assert.ok(unlocked(migrateSave({...b,day:22}),'rose_arch'));
+ });
+ it('migrates all six original slots and repairs invalid overlap without selling anything',()=>{
+   const s=createNewGameState();
+   const ownedDecors=CLASSIC_DECORS.map(d=>d.id);
+   const decorSlots=Object.fromEntries(ownedDecors.map((id,i)=>['slot_'+i,id]));
+   const old=migrateSave({...s,ownedDecors,decorSlots,placements:undefined,rewards:undefined,maxEnergy:50});
+   assert.equal(old.placements.length,6);
+   assert.deepEqual(old.decorSlots,decorSlots);
+   assert.equal(old.maxEnergy,50);
+   const bad=migrateSave({...old,placements:[position('white_fence',2,7),position('flower_bed',2,7)]});
+   assert.equal(bad.placements.length,1);
+   assert.equal(bad.maxEnergy,40);
+   assert.equal(bad.coins,s.coins);
+   assert.ok(bad.layoutNotice);
+   assert.deepEqual(bad.ownedDecors,ownedDecors);
+   assert.equal(migrateSave(bad).maxEnergy,40);
+ });
+ it('checks bounds, gate, spawn, beds, overlapping, blocked routes and forged footprints',()=>{
+   const s=createNewGameState();s.ownedDecors=['swing','tea','cake','flower_bed'];
+   for(const list of [[position('swing',9,7)],[position('swing',3,0)],[position('swing',1,4)],
+     [position('tea',3,3)],[position('swing',1,7),position('cake',2,7)],
+     [position('tea',1,2),position('cake',8,2)],[position('tent',2,7)],
+     [{...position('swing',1,7),footprint:[1,1] as [number,number]}]]){
+     assert.ok(invalid(list,s.ownedDecors));assert.equal(commitLayout(s,list),s);
+   }
+   const a=commitLayout(s,[position('swing',9,4,90),position('flower_bed',2,7)]);
+   assert.equal(a.maxEnergy,50);
+   const b=migrateSave(commitLayout(a,a.placements));
+   assert.deepEqual(b.placements,a.placements);
+   const c=commitLayout(b,[]);
+   assert.equal(c.maxEnergy,40);assert.equal(c.energy,s.energy);assert.equal(c.coins,s.coins);
+ });
+});

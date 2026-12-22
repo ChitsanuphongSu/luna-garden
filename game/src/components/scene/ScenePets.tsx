@@ -40,9 +40,9 @@ const PERIMETER_WAYPOINTS: { x: number; y: number }[] = [
 
 /** Cozy sleeping spots right beside Luna Cottage (back-left) at evening/night */
 const COTTAGE_SLEEP_SPOTS: Record<PetId, { x: number; y: number }> = {
-  mochi: { x: 16, y: 36 },
-  pangpond: { x: 11, y: 40 },
-  marmalade: { x: 21, y: 38 },
+  mochi: { x: 13, y: 36 },
+  pangpond: { x: 12, y: 45 },
+  marmalade: { x: 28, y: 33 },
 };
 
 const INITIAL_MOTIONS: Record<PetId, PetMotion> = {
@@ -231,13 +231,6 @@ export const ScenePets: React.FC<ScenePetsProps> = ({
               })`}
               aria-label={`ลูบหัว${petDef.nameTh}`}
             >
-              {/* Unpetted gentle heart invitation */}
-              {!pState.pettedToday && !isSleepTime && (
-                <span className="pointer-events-none absolute -top-2 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-[#fdfbf4]/90 shadow-xs animate-float">
-                  <Heart className="h-3.5 w-3.5 fill-[#e67c93] text-[#e67c93]" />
-                </span>
-              )}
-
               {/* Sleeping Zzz at evening/night */}
               {isSleepTime && (
                 <span className="pointer-events-none absolute -top-4 right-0 font-story text-xs font-bold text-[#fdf7e2] hud-text-night animate-zzz">

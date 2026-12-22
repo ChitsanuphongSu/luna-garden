@@ -1,3 +1,4 @@
+import {position} from '../game/layout';
 import {it} from 'node:test';
 import assert from 'node:assert/strict';
 import {createNewGameState,advanceToNextDay,getAffectedIndices,migrateSave} from '../game/engine';
@@ -60,7 +61,7 @@ it('guards daily talk, favourite and ordinary gifts, and unique orders through r
   assert.deepEqual(levels.map(hearts),[0,1,2,3,4,5]);
 });
 
-it('checks 9/15/20/24 fixed beds, every tool footprint, 88 growth models and six decorations',()=>{
+it('checks 9/15/20/24 fixed beds, every tool footprint, 160 growth models and all decorations',()=>{
   const state=createNewGameState();
   for(const zone of [1,2,3,4]){
     assert.equal(state.plots.filter(p=>p.zone<=zone).length,[0,9,15,20,24][zone]);
@@ -79,7 +80,7 @@ it('checks 9/15/20/24 fixed beds, every tool footprint, 88 growth models and six
     assert.ok(g.children.length>0);release(g);
   }
   for(const d of DECORATIONS){
-    const g=gardenDecor({slot_0:d.id},false,4,true);
+    const g=gardenDecor([position(d.id,2,7)],false,4,true);
     assert.ok(g.children.length>0);release(g);
   }
 });

@@ -29,6 +29,7 @@ export function MochiTutorialBubble({world,state,info,onGo,onSkip,onFriends,onAl
         <button onClick={onSkip}>{finished?'จบ':'ข้าม'}</button>
       </div>
       <p role="status">{message}</p>
+      {there&&place==='garden'&&!state.rewards.petTip&&<div className="text-xs text-rose-800">แตะตัวโมจิในสวนเพื่อลูบหัว รับ ♥ และให้ช่วยรดน้ำ วันละครั้งต่อตัว</div>}
       <div className="flex gap-2 flex-wrap items-center">
         {ready && index!==undefined && there?<strong>แตะแปลง {index+1}{world?' หรือเดินเข้าใกล้แล้วแตะปุ่มทำงาน':''}</strong>:
           <button className="coach-go" onClick={onGo}>{finished&&there?'รับงาน':there?(tool?'เลือก':'')+labels[step]:'ไป'+places[place][0]}</button>}

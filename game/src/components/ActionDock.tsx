@@ -144,7 +144,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
       id: 'DECOR',
       keyNum: '6',
       label: 'ตกแต่ง',
-      badge: `${state.placedDecors.length}/6`,
+      badge: `${state.placedDecors.length}/${state.ownedDecors.length}`,
       icon: <Flower2 className="h-5 w-5" />,
     },
   ];
@@ -162,13 +162,6 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           {hoveredInfo && state.activeTool !== 'SEED' && (
             <div className="hidden md:block rounded-xl bg-[#fdfbf4]/92 border border-[#d7c1a3] px-3.5 py-1.5 text-xs font-medium text-[#46362c] shadow-sm">
               {hoveredInfo}
-            </div>
-          )}
-
-          {/* Decor Mode Quick Hint Banner */}
-          {state.activeTool === 'DECOR' && (
-            <div className="pointer-events-auto rounded-xl bg-[#fdfbf4]/95 border border-[#df7b4b] px-3.5 py-1.5 text-xs font-medium text-[#46362c] shadow-sm">
-              โหมดตกแต่งสวน · คลิกจุดวางโปร่งแสงในฉากเพื่อวางหรือเก็บของตกแต่ง
             </div>
           )}
 

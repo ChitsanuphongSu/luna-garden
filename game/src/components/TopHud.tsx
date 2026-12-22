@@ -1,3 +1,5 @@
+import {gifts} from '../game/rewards';
+import {Gift} from 'lucide-react';
 import React from 'react';
 import { Coins, Home, Moon, Settings, Volume2, VolumeX, Zap } from 'lucide-react';
 import { SEASON_INFO, TIME_PHASE_INFO, WEATHER_INFO } from '../game/data';
@@ -8,6 +10,7 @@ interface TopHudProps {
   state: GameState;
   highlightSleep?: boolean;
   onRequestSleep: () => void;
+  openGifts:()=>void;
   onToggleSound: () => void;
   onOpenSettings: () => void;
   onBackToTitle: () => void;
@@ -30,7 +33,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   state,
   highlightSleep = false,
   onRequestSleep,
-  onToggleSound,
+  openGifts,onToggleSound,
   onOpenSettings,
   onBackToTitle,
 }) => {
@@ -147,7 +150,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         <div
           className={`pointer-events-auto flex items-center justify-between md:justify-end gap-2 sm:gap-3.5 shrink-0 ${textTone}`}
         >
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-1 sm:gap-4">
             {/* Energy Meter with explicit label & tabular nums (>= 12px) */}
             <div
               className="flex items-center gap-1.5"
@@ -165,7 +168,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                     {state.energy}/{state.maxEnergy}
                   </span>
                 </div>
-                <div className="mt-1 h-2 w-16 sm:w-22 overflow-hidden rounded-full bg-black/20">
+                <div className="mt-1 h-2 w-10 sm:w-22 overflow-hidden rounded-full bg-black/20">
                   <div
                     className="h-full rounded-full transition-transform duration-200 origin-left"
                     style={{
@@ -185,6 +188,9 @@ export const TopHud: React.FC<TopHudProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-[#fff3d6] text-rose-700 shrink-0 cursor-pointer" aria-label="ของขวัญประจำวัน" onClick={openGifts}>
+              <Gift size={20}/>{gifts(state).some(g=>g.ready&&!state.rewards.claimed.includes(g.id))&&<span className="absolute top-1 right-1 rounded-full bg-rose-500 h-2 w-2"/>}
+            </button>
             {/* Audio Toggle >= 44x44px */}
             <button
               type="button"
@@ -238,7 +244,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                 />
               )}
               <Moon className="h-4 w-4 shrink-0" />
-              <span className="sm:hidden">นอน</span>
+              <span className="max-[420px]:sr-only sm:hidden">นอน</span>
               <span className="hidden sm:inline">เข้านอนข้ามวัน</span>
             </button>
           </div>
@@ -247,7 +253,7 @@ export const TopHud: React.FC<TopHudProps> = ({
 
       {/* C-3: Gentle non-blocking night sleep hint */}
       {isNight && (
-        <div className="mx-auto mt-1.5 flex w-full max-w-[1440px] justify-center md:justify-end">
+        <div className="mx-auto mt-1.5 hidden md:flex w-full max-w-[1440px] justify-end">
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#f5d57e]/50 bg-[#1f264c]/85 px-3 py-1 text-xs font-medium text-[#fdf6e2] shadow-sm">
             <Moon className="h-3.5 w-3.5 text-[#fce488] shrink-0" />
             <span>ค่ำแล้ว ไปนอนพักผ่อนกันเถอะ</span>

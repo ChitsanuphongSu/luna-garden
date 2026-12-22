@@ -552,7 +552,8 @@ export const PETS: PetDef[] = [
   },
 ];
 
-export const DECORATIONS: DecorDef[] = [
+import {extras} from './furnishings';
+export const CLASSIC_DECORS: DecorDef[] = [
   {
     id: 'white_fence',
     nameTh: 'รั้วไม้สีครีมพาสเทล',
@@ -597,6 +598,7 @@ export const DECORATIONS: DecorDef[] = [
   },
 ];
 
+export const DECORATIONS=[...CLASSIC_DECORS,...extras];
 export const ALMANAC_MILESTONES: AlmanacMilestone[] = [
   {
     id: 'm_4',
