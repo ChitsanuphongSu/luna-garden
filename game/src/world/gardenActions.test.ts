@@ -153,3 +153,26 @@ it('analog speed is proportional, diagonals normalized, plants protected',()=>{
   assert.ok(player.base.position.x<center(plots[6],false)[0]-.5);
   dispose();
 });
+
+it('keeps appearance attachments independent from the animated tool grip',()=>{
+  const rig=farmer({boots:'#ebbebb',cloth:'#8289bb'});
+  const {hair,hat,shirt,overalls,shoes,trousers,hands}=rig.parts;
+  hat.visible=false;
+  rig.update(.5);
+  assert.ok(hair.visible && hair.parent===rig.head);
+  assert.ok(shirt!==overalls && shirt.parent===overalls.parent);
+  assert.equal(hands.parent,rig.grip);
+  shoes.forEach((shoe,i)=>assert.ok(shoe!==trousers[i] && shoe.parent===rig.legs[i]));
+  release(rig.base);
+});
+
+it('adds a rising sparkle only when the harvested tile was golden',()=>{
+  const {actions,plots,dots,tick,dispose}=scene();
+  actions.begin([{id:1,plotIndex:6,kind:'harvest',cropId:'radish'}],plots);
+  tick(26);
+  const ordinary=dots.count;
+  actions.begin([{id:2,plotIndex:6,kind:'harvest',cropId:'radish',golden:true}],plots);
+  tick(26);
+  assert.equal(dots.count,ordinary+10);
+  dispose();
+});

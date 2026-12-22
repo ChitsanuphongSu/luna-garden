@@ -1,3 +1,4 @@
+import {soundFX} from '../game/sound';
 import * as T from 'three';
 import type { PlotActionEffect, PlotTile } from '../game/types';
 import { bunny, center, farmer, pickedCrop, release } from './models';
@@ -26,6 +27,7 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
   let picked:T.Group|undefined;
   let warming=false;
   let elapsed=0;
+  const golden=new Set<number>();
   let kind:Kind|undefined;
   let targets:PlotTile[]=[];
   const {grip,tools}=player;
@@ -67,6 +69,8 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     targets=events.filter(e=>e.kind===event.kind && !e.automatic)
       .map(e=>plots[e.plotIndex]).filter(p=>p?.zone===1);
     if(!targets.length)return;
+    golden.clear();
+    for(const e of events)if(e.golden)golden.add(e.plotIndex);
     kind=event.kind;
     elapsed=0;
     if(kind==='harvest' && event.cropId){
@@ -90,6 +94,7 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
   function frame(delta:number,mobile:boolean,ears:(T.Mesh|null)[]){
     if(!kind)return;
     // Limit time lost to compiling the first frame of a newly planted crop.
+    const previous=elapsed/durations[kind];
     elapsed+=Math.min(delta,.06);
     const t=elapsed/durations[kind];
     if(t>=1){reset();return;}
@@ -117,6 +122,9 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     const alert=pulse(t,.12,.33,.69,.98);
     const jump=(a:number,b:number)=>arc(T.MathUtils.clamp((t-a)/(b-a),0,1));
     const bounce=hoe?.155*jump(.39,.67):plant?0:water?.09*jump(.41,.69):.32*jump(.29,.57)+.19*jump(.59,.84);
+    for(const beat of hoe?[.39]:plant?[]:water?[.41]:[.29,.59]){
+      if(previous<beat && t>=beat)soundFX.hop();
+    }
     mochi.hop.position.y=bounce;
     mochi.neck.rotation.y+=.38*alert;
     mochi.neck.rotation.z+=plant?-.29*alert:water?.17*alert*Math.sin(26*t):.12*alert;
@@ -141,6 +149,13 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     }
     for(const tile of targets){
       const [x,z]=center(tile,mobile);
+      if(kind==='harvest' && golden.has(tile.index)){
+        const size=.055*pulse(t,.05,.25,.45,.78);
+        for(let j=0;j<10;j++){
+          const angle=j*.628+2*t;
+          dot(x+.64*Math.cos(angle),.51+t*1.8,z+.64*Math.sin(angle),size,'#ffce39',2.6);
+        }
+      }
       if(water || plant){
         const n=water?22:6;
         for(let j=0;j<n;j++){

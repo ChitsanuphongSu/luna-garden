@@ -1,3 +1,4 @@
+import {changeOptions,levels,usePreferences,type Level} from '../game/preferences';
 import React, { useState } from 'react';
 import { BookOpen, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_ECONOMY } from '../game/data';
@@ -19,6 +20,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onExport, onResetGame,
   onClose,
 }) => {
+  const prefs=usePreferences();
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
@@ -48,6 +50,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 text-sm text-[#5a473b]">
+        <section className="rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4 space-y-3">
+          <label className="flex items-center justify-between font-bold">ภาพสวน 3D
+            <select className="rounded-xl bg-white p-2" value={prefs.quality}
+              onChange={e=>changeOptions({quality:e.target.value as Level})}>
+              {levels.map((v,i)=><option key={v} value={v}>{['อัตโนมัติ','ต่ำ','กลาง','สูง'][i]}</option>)}
+            </select>
+          </label>
+          {(['music','ambient','effects'] as const).map((k,i)=>
+            <label key={k} className="grid grid-cols-[6rem_1fr_3rem] items-center gap-2">
+              {['ดนตรีสวน','บรรยากาศ','กิจกรรม'][i]}
+              <input className="w-full accent-[#49866a]" type="range" min="0" max="100"
+                value={prefs[k]} onChange={e=>changeOptions({[k]:Number(e.target.value)})}/>
+              <span>{prefs[k]}%</span>
+            </label>)}
+          {!soundEnabled && <p>ปิดเสียงหลักอยู่</p>}
+        </section>
         <div className="space-y-2 rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4 text-xs sm:text-sm leading-relaxed">
           <h3 className="font-story text-base font-bold text-[#46362c]">
             วิธีดูแลสวนผักลูน่า

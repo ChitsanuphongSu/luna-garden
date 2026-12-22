@@ -53,6 +53,7 @@ interface ActionSideEffects {
   plotFx?: {
     plotIndex: number;
     kind: PlotActionEffect['kind'];
+    golden?: boolean;
     cropId?: string;
   }[];
 }
@@ -132,12 +133,12 @@ export function useGameActions() {
       plotIndex: number,
       kind: PlotActionEffect['kind'],
       cropId?: string,
-      automatic = false
+      automatic = false, golden = false
     ) => {
       const id = effectIdRef.current++;
       setActionEffects((prev) => [
         ...prev.slice(-16),
-        { id, plotIndex, kind, cropId, automatic },
+        { id, plotIndex, kind, cropId, automatic, golden },
       ]);
       const duration = kind === 'harvest' ? 650 : 280;
       schedule(() => {
@@ -151,7 +152,7 @@ export function useGameActions() {
     (effects?: ActionSideEffects) => {
       if (!effects) return;
       effects.sounds?.forEach((fn) => fn());
-      effects.plotFx?.forEach((fx) => pushPlotFx(fx.plotIndex, fx.kind, fx.cropId));
+      effects.plotFx?.forEach((fx) => pushPlotFx(fx.plotIndex, fx.kind, fx.cropId, false, fx.golden));
       effects.feedbacks?.forEach((fb) =>
         pushFeedback(fb.text, fb.tone, fb.plotIndex)
       );
@@ -515,7 +516,7 @@ export function useGameActions() {
                   : 'normal',
             };
 
-            fxList.push({ plotIndex: idx, kind: 'harvest', cropId: c.id });
+            fxList.push({ plotIndex: idx, kind: 'harvest', cropId: c.id, golden:p.quality==='golden' });
             fbList.push({
               text:
                 p.quality === 'golden' ? `★ ${c.nameTh} +1` : `${c.nameTh} +1`,

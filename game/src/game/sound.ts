@@ -1,9 +1,28 @@
+import {preferences,subscribe} from './preferences';
 class CozySoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private buses=new Map<'music'|'ambient'|'effects',GainNode>();
+  constructor(){subscribe(()=>this.mix())}
+  private mix(){
+    for(const [key,bus] of this.buses){
+      bus.gain.setTargetAtTime(this.enabled?preferences()[key]/100:0,bus.context.currentTime,.035);
+    }
+  }
+  private bus(ctx:AudioContext,key:'music'|'ambient'|'effects'){
+    let bus=this.buses.get(key);
+    if(!bus){
+      bus=ctx.createGain();
+      bus.gain.value=preferences()[key]/100;
+      bus.connect(ctx.destination);
+      this.buses.set(key,bus);
+    }
+    return bus;
+  }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
+    this.mix();
   }
 
   private getContext(): AudioContext | null {
@@ -29,7 +48,8 @@ class CozySoundEngine {
     type: OscillatorType = 'sine',
     volume = 0.12,
     delay = 0,
-    slideToFreq?: number
+    slideToFreq?: number,
+    channel: 'music'|'ambient'|'effects'='effects'
   ) {
     const ctx = this.getContext();
     if (!ctx) return;
@@ -49,10 +69,61 @@ class CozySoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.bus(ctx,channel));
 
     osc.start(now);
     osc.stop(now + duration + 0.02);
+  }
+
+  step(grass:boolean){
+    this.playTone(grass?176:128,.075,'triangle',.042,0,68);
+  }
+  hop(){this.playTone(335,.105,'sine',.041,0,568)}
+
+  garden(night:boolean,rain:boolean){
+    const ctx=this.getContext();
+    if(!ctx)return;
+    const noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+    const data=noise.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    const source=ctx.createBufferSource();
+    source.buffer=noise;
+    source.loop=true;
+    // Water hiss and slow, filtered gusts share a noise source.
+    const wind=ctx.createBiquadFilter(),water=ctx.createBiquadFilter();
+    wind.frequency.value=410;
+    water.type='bandpass';
+    water.frequency.value=rain?2600:1400;
+    const lfo=ctx.createOscillator(),depth=ctx.createGain();
+    lfo.frequency.value=.115;
+    depth.gain.value=195;
+    lfo.connect(depth).connect(wind.frequency);
+    const volume=ctx.createGain();
+    volume.gain.value=0;
+    volume.gain.setTargetAtTime(rain?.103:.065,ctx.currentTime,.5);
+    source.connect(wind).connect(volume);
+    source.connect(water).connect(volume);
+    volume.connect(this.bus(ctx,'ambient'));
+    source.start();
+    lfo.start();
+    let beat=0;
+    const timer=window.setInterval(()=>{
+      if(ctx.state!=='running')return;
+      const note=[392,493.88,587.33,740,659.25,493.88,440,329.63][beat%8];
+      this.playTone(note*(night?.5:1),1.35,'sine',.052,0,undefined,'music');
+      if(!rain && beat%(night?3:6)===1){
+        for(let i=0;i<(night?4:2);i++)this.playTone(night?3810:1680+i*340,
+          night?.065:.19,'sine',night?.012:.029,i*(night?.105:.24),night?3980:2670,'ambient');
+      }
+      beat++;
+    },1050);
+    return ()=>{
+      clearInterval(timer);
+      volume.gain.setTargetAtTime(0,ctx.currentTime,.03);
+      source.stop(ctx.currentTime+.16);
+      lfo.stop(ctx.currentTime+.16);
+      source.onended=()=>{volume.disconnect();depth.disconnect()};
+    };
   }
 
   playClick() {

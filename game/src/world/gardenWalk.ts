@@ -1,3 +1,4 @@
+import {soundFX} from '../game/sound';
 import * as T from 'three';
 import type { PlotTile } from '../game/types';
 import type { farmer, bunny } from './models';
@@ -74,7 +75,10 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       path.length=0;
       const speed=dt*2.25/Math.max(1,Math.hypot(input.x,input.z));
       const oldX=pos.x,oldZ=pos.z;
-      const clear=(x:number,z:number)=>!plots.some(p=>p.zone===1 && p.cropId &&
+      // The side fences end at the edges of the three beds. Leave the
+      // approach to the cottage clear, and slide along blocked axes.
+      const clear=(x:number,z:number)=>!(z<.39 && (x<-.62 || x>2.55)) &&
+        !(z<-.42 && x>.05) && !plots.some(p=>p.zone===1 && p.cropId &&
         (x-p.col)**2+(z-p.row)**2<.36**2);
       const x=T.MathUtils.clamp(oldX+input.x*speed,mobile?-1.54:-1.76,mobile?2.76:3.06);
       const z=T.MathUtils.clamp(oldZ+input.z*speed,-.58,3.04);
@@ -103,7 +107,9 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
     const approach=(value:number,target:number,speed:number)=>T.MathUtils.damp(value,target,speed,dt);
     blend=approach(blend,rest?0:1,6);
     stride=reduced?0:approach(stride,walking?1:0,18);
+    const foot=Math.floor(step/Math.PI);
     step+=moved*6.1;
+    if(foot!==Math.floor(step/Math.PI))soundFX.step(pos.x>-.8);
     const d=mobile?1.26:1.81;
     const ox=(mobile?.6:.643)-d,oz=2.73-d;
     const elevation=(x:number,z:number)=>.26*T.MathUtils.smoothstep(x,-.79,-.39)
@@ -143,14 +149,17 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
       pet.x+=(petTarget.x-pet.x)*amount/gap;
       pet.z+=(petTarget.z-pet.z)*amount/gap;
     }
+    if(pet.z<.39 && (pet.x<-.62 || pet.x>2.55))pet.z=.39;
     const separation=distance(pet,pos);
-    if(separation<.57){
+    if(separation<.68){
       const away=Math.atan2(pet.x-pos.x,pet.z-pos.z);
-      pet.x=pos.x+.57*Math.sin(away);
-      pet.z=pos.z+.57*Math.cos(away);
+      pet.x=pos.x+.68*Math.sin(away);
+      pet.z=pos.z+.68*Math.cos(away);
     }
     pet.x=Math.max(pet.x,mobile?-2.18:-2.43);
+    const previousHop=Math.floor(petStep/Math.PI);
     petStep+=amount*7.1;
+    if(amount>.02 && previousHop!==Math.floor(petStep/Math.PI))soundFX.hop();
     const follow=reduced?0:T.MathUtils.smoothstep(gap,.02,.42);
     const look=gap>.26?Math.atan2(pos.x-pet.x,pos.z-pet.z):rest?.35:.53;
     petHeading=turn(petHeading,look,dt);

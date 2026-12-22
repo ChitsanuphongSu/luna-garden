@@ -1,3 +1,8 @@
+import {GardenLife} from './GardenLife';
+import {usePreferences} from '../game/preferences';
+import {soundFX} from '../game/sound';
+import {getEffectiveGrowDays} from '../game/engine';
+import {Droplet,Star} from 'lucide-react';
 import { Direction, GardenStick } from './GardenStick';
 import { gardenWalk } from './gardenWalk';
 import { gardenActions } from './gardenActions';
@@ -29,7 +34,9 @@ function framing(w:number,h:number){
 }
 
 type Destination={index:number;tool:GameState['activeTool'];seed:string};
-function World({state,actionEffects,night,rain,exit,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+function World({quality,target,state,actionEffects,night,rain,exit,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+  quality:number;
+  target:(index:number|null)=>void;
   input:Direction;
   request:React.MutableRefObject<Destination|null>;
   night:boolean; rain:boolean; measure:(s:string)=>void;
@@ -81,7 +88,7 @@ function World({state,actionEffects,night,rain,exit,measure,request,input,onClic
     gl.shadowMap.autoUpdate=false;
     gl.shadowMap.needsUpdate=true;
     return ()=>{gl.shadowMap.autoUpdate=true};
-  },[gl,ground,house,greenhouse,rain,mobile]);
+  },[gl,ground,house,greenhouse,rain,mobile,quality]);
   const drifting=useRef<InstancedMesh>(null);
   const petal=useMemo(()=>new Object3D(),[]);
   const ears=useRef<(Mesh|null)[]>([]);
@@ -90,18 +97,21 @@ function World({state,actionEffects,night,rain,exit,measure,request,input,onClic
     const t=clock.elapsedTime;
     const steering=!paused && !!(input.x || input.z);
     if(steering){
+      if(request.current)target(null);
       request.current=null;
       activeTrip.current=null;
       chores.reset();
     }
     const trip=request.current;
     if(trip && (paused || trip.tool!==state.activeTool || (trip.tool==='SEED' && trip.seed!==state.selectedSeedId))){
+      target(null);
       request.current=null;
       activeTrip.current=null;
       walk.cancel();
     }else if(trip && trip!==activeTrip.current){
       activeTrip.current=trip;
       if(reduced){
+        target(null);
         request.current=null;
         onClickPlot(trip.index);
       }else{
@@ -124,6 +134,7 @@ function World({state,actionEffects,night,rain,exit,measure,request,input,onClic
     if(!paused){
       const arrived=walk.frame(delta,mobile,input,state.plots,reduced);
       if(arrived!==null && request.current?.index===arrived){
+        target(null);
         request.current=null;
         activeTrip.current=null;
         onClickPlot(arrived);
@@ -131,7 +142,7 @@ function World({state,actionEffects,night,rain,exit,measure,request,input,onClic
       if(wind && !steering)chores.frame(delta,mobile,ears.current);
     }
     if(drifting.current && !reduced){
-      for(let i=0;i<24;i++){
+      for(let i=0;i<(quality+1)*8;i++){
         const phase=t*(.09+.015*(i%5))+i*1.618;
         const y=4.5*(1-phase%1);
         const x=(i%2?-1:1)*((mobile?3:5.7)+1.14*Math.sin(phase*5+i));
@@ -156,15 +167,16 @@ function World({state,actionEffects,night,rain,exit,measure,request,input,onClic
   const x=mobile?1.98:3.88;
   const z=mobile?-2.34:-2.16;
   return <>
+    {!reduced && <GardenLife night={night} rain={rain} mobile={mobile} density={quality+1}/>}
     <RunningWater night={night} rain={rain} reduced={reduced}/>
     <GardenLight night={night} geometry={ground}/>
-    {!reduced && !rain && <instancedMesh ref={drifting} args={[undefined,undefined,24]} frustumCulled={false} layers-mask={2}>
+    {!reduced && !rain && <instancedMesh ref={drifting} args={[undefined,undefined,(quality+1)*8]} frustumCulled={false} layers-mask={2}>
       <sphereGeometry args={[1,7,5]}/><meshStandardMaterial color="#ffafba"/>
     </instancedMesh>}
     <hemisphereLight args={[night?'#a49aff':'#fff7ed',night?'#ac85d2':'#ffd7bc',night?1.34:rain?1.62:1.68]}/>
     <directionalLight position={[-5,8,5]} intensity={night?1.14:rain?.9:1.86}
       color={night?'#b2a1ff':rain?'#c4deff':'#ffefd7'} castShadow
-      shadow-camera-layers-mask={3} shadow-radius={mobile?3.7:6.4} shadow-mapSize={mobile?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
+      shadow-camera-layers-mask={3} shadow-radius={mobile?3.7:6.4} key={quality} shadow-mapSize={quality===0?[512,512]:quality===1?[1024,1024]:[2048,2048]} shadow-camera-left={-10} shadow-camera-right={10}
       shadow-camera-top={10} shadow-camera-bottom={-10} shadow-intensity={.8} shadow-normalBias={.022} shadow-bias={-.00012}/>
     <directionalLight position={[4,4,-6]} intensity={night?1.31:1.04} color={night?'#aaa3ff':'#ffdc9e'}/>
     {night && <>
@@ -194,7 +206,20 @@ function World({state,actionEffects,night,rain,exit,measure,request,input,onClic
 
 export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,paused}:Props){
   const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
+  const [destination,target]=useState<number|null>(null);
+  const {quality:setting}=usePreferences();
+  const [adaptive,setAdaptive]=useState(()=>innerWidth<800?1:2);
+  const quality=setting==='auto'?adaptive:setting==='low'?0:setting==='medium'?1:2;
   const [stats,setStats]=useState('');
+  const slow=useRef(0);
+  function measure(value:string){
+    setStats(value);
+    slow.current=setting==='auto' && !document.hidden && parseFloat(value)<42?slow.current+1:0;
+    if(slow.current>=2){
+      setAdaptive(q=>Math.max(0,q-1));
+      slow.current=0;
+    }
+  }
   const [size,setSize]=useState([innerWidth,innerHeight]);
   const input=useMemo(()=>new Direction(),[]);
   const request=useRef<Destination|null>(null);
@@ -208,11 +233,21 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   const {mobile,angle,zoom}=framing(w,h);
   const night=preview?preview==='night':state.timePhase==='NIGHT';
   const rain=preview?preview==='rain':state.weather==='RAINY';
+  useEffect(()=>{
+    let stop:(()=>void)|undefined;
+    function sync(){
+      stop?.();
+      stop=state.soundEnabled && !document.hidden?soundFX.garden(night,rain):undefined;
+    }
+    sync();
+    document.addEventListener('visibilitychange',sync);
+    return ()=>{stop?.();document.removeEventListener('visibilitychange',sync)};
+  },[night,rain,state.soundEnabled]);
   const last=feedbacks.at(-1);
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
-    <Canvas orthographic dpr={[1,1.25]} shadows={{type:PCFShadowMap}}
+    <Canvas orthographic dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
-      <World input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={setStats}/>
+      <World input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={measure} quality={quality} target={target}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night
@@ -220,26 +255,27 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         :rain?'linear-gradient(#48658030,#5588ac20)'
         :'radial-gradient(ellipse at 19% 5%, #ffdf8d36, transparent 52%), radial-gradient(ellipse, transparent 57%, #99642323)'
     }}/>
-    {night && !rain && <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
-      {Array.from({length:28},(_,i)=><i key={i} className="absolute rounded-full motion-safe:animate-pulse" style={{
-        width:4,height:4,background:'#fff49e',boxShadow:'0 0 7px 2px #ffc342bb',
-        animationDelay:(i*.41)+'s',left:(i%2?84+i*11%16:i*7%11)+'%',top:(28+i*23%49)+'%'
-      }}/>)}
-    </div>}
     {rain && <WeatherParticles season={state.season} weather="RAINY"/>}
     {state.plots.filter(p=>p.zone===1).map(p=>{
       const [x,z]=center(p,mobile);
       const y=(z-.75)*Math.sin(angle)+.6*Math.cos(angle);
       const d=(mobile?1.26:1.81)*zoom;
+      const mature=p.cropId && p.growthDays>=getEffectiveGrowDays(p,CROP_MAP[p.cropId]);
+      const thirsty=p.cropId && !mature && !p.watered && state.weather!=='RAINY';
+      const selected=destination===p.index;
       return <button key={p.index} data-plot={p.index} disabled={paused}
-        aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh:'ว่าง'}`}
+        aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh :'ว่าง'}${mature?' พร้อมเก็บ':thirsty?' ต้องรดน้ำ':''}`}
         onClick={()=>{
           input.stop();
+          target(p.index);
           request.current={index:p.index,tool:state.activeTool,seed:state.selectedSeedId};
         }}
         onPointerEnter={()=>onHoverPlot(p.index)} onPointerLeave={()=>onHoverPlot(null)}
-        className="absolute cursor-pointer rounded-xl hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
-        style={{left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
+        className="absolute cursor-pointer rounded-xl transition-shadow hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
+        style={{boxShadow:selected?'inset 0 0 0 3px #fff6ab,0 0 13px #ffd749':undefined,left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
+        {(selected || mature || thirsty) && <i aria-hidden className="absolute pointer-events-none right-0 top-0 p-1 rounded-full shadow bg-[#fff9e4]">
+          {selected?<b className="text-amber-700">▼</b>:mature?<Star size={14} fill="#ffcb47" color="#c17a2c"/>:<Droplet size={14} color="#377ca5" fill="#81dafa"/>}
+        </i>}
         {p.cropId && <span className="absolute left-1/4 bottom-full w-1/2 h-[40%] rounded-t-full" />}
       </button>;
     })}

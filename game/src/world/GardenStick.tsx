@@ -35,6 +35,7 @@ export function GardenStick({input}:{input:Direction}){
     window.addEventListener('keydown',key);
     window.addEventListener('keyup',key);
     window.addEventListener('blur',stop);
+    window.addEventListener('resize',stop);
     document.addEventListener('visibilitychange',stop);
     return ()=>{
       stop();
@@ -42,6 +43,7 @@ export function GardenStick({input}:{input:Direction}){
       window.removeEventListener('keydown',key);
       window.removeEventListener('keyup',key);
       window.removeEventListener('blur',stop);
+      window.removeEventListener('resize',stop);
       document.removeEventListener('visibilitychange',stop);
     };
   },[input]);

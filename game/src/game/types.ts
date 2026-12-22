@@ -131,6 +131,7 @@ export interface FloatingFeedback {
 
 export interface PlotActionEffect {
   automatic?: boolean;
+  golden?: boolean;
   id: number;
   plotIndex: number;
   kind: 'hoe' | 'plant' | 'water' | 'harvest' | 'fertilizer';
