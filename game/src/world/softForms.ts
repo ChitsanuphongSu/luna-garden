@@ -68,3 +68,15 @@ export function face(blush='#ff8366',strength=.79){
   geo.computeVertexNormals();
   return geo;
 }
+// A curled tip and fuller root make overlapping locks read as one cut.
+export function lock(){
+  const geo=new T.SphereGeometry(.5,16,12);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const t=.5-p.getY(i);
+    const taper=1.11-.86*t*t;
+    p.setXYZ(i,p.getX(i)*taper,p.getY(i),p.getZ(i)*taper+.15*t*t-.042);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}

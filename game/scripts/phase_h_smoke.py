@@ -139,6 +139,27 @@ with sync_playwright() as pw:
     page.wait_for_timeout(1900)
     capture('H-pets')
     assert saved()['day']==5 and saved()['coins']==456 and saved()['pets']['pangpond']['owned']
+    # Exercise each expression in a fresh isolated garden. Plot 6 stays tilled after harvest.
+    page.reload()
+    click('เริ่มสวนใหม่')
+    click('ยืนยันเริ่มใหม่')
+    click('หมวก')
+    click('ถอดหมวก')
+    page.wait_for_timeout(880)
+    capture('H-hair')
+    click('เข้าสวน')
+    page.get_by_title('กลับหน้าปก').wait_for()
+    page.wait_for_timeout(1600)
+    for step,(key,plot,action,delay) in enumerate([
+            ('4',6,'harvest',640),('1',12,'hoe',430),('2',12,'plant',605),('3',12,'water',680)],1):
+        page.keyboard.press(key)
+        page.locator(f'[data-plot="{plot}"]').click()
+        page.mouse.move(6,340)
+        page.wait_for_function("step=>JSON.parse(localStorage.getItem('luna-garden-save-v3')).tutorialStep===step",arg=step)
+        page.wait_for_timeout(delay)
+        page.screenshot(path=out/f'H-{action}.jpg',quality=96)
+        page.wait_for_timeout(1070)
+    assert saved()['plots'][12]['watered'] and saved()['avatar']['bodyId']=='girl'
     page.add_init_script("HTMLCanvasElement.prototype.getContext=new Proxy(HTMLCanvasElement.prototype.getContext,{apply(t,c,a){return a[0]=='webgl2'?null:Reflect.apply(t,c,a)}})")
     page.reload()
     click("เริ่มสวนใหม่")

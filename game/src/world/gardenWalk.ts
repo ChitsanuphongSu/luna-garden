@@ -131,6 +131,8 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
     player.torso.position.y=.5+.052*stride*Math.abs(Math.cos(step));
     player.torso.rotation.z+=.048*stride*Math.sin(step);
     player.neck.rotation.x+=.065*stride;
+    player.hairTips.rotation.z+=.064*stride*Math.sin(step-.46);
+    player.hairTips.rotation.x+=.048*stride*Math.cos(2*step-.63);
 
     // Follow the same bends a short distance behind. Keep to the side
     // when turning back so the two silhouettes don't pass through each other.

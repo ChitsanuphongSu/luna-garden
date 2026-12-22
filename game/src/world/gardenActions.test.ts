@@ -34,8 +34,15 @@ for(const kind of ['hoe','plant','water','harvest'] as const){
     const {player,mochi,plots,actions,dots,tick,dispose}=scene();
     const before=JSON.stringify(plots);
     actions.begin([{id:1,plotIndex:6,kind,cropId:'radish'}],plots);
-    tick(kind==='water'?40:30);
+    tick(kind==='water'||kind==='harvest'?40:30);
     assert.ok(player.torso.rotation.y>0);
+    const {lips,happy,arches}=player.expression;
+    assert.ok(player.lids.position.y<1.804 || kind==='harvest');
+    if(kind==='harvest'){
+      assert.equal(happy.visible,true);
+      assert.ok(lips.scale.x>1 && arches[0].position.y>1.985);
+    }else if(kind==='water')assert.ok(lips.scale.x>1);
+    else assert.ok(lips.scale.x<1);
     assert.ok(mochi.neck.rotation.y>.28);
     assert.equal(player.tools.can.visible,kind==='water');
     assert.equal(player.tools.pouch.visible,kind==='plant');
@@ -48,6 +55,9 @@ for(const kind of ['hoe','plant','water','harvest'] as const){
     assert.equal(dots.count,0);
     assert.equal(mochi.hop.position.y,0);
     assert.equal(player.torso.rotation.y,0);
+    assert.equal(lips.scale.x,1);
+    assert.equal(happy.visible,false);
+    assert.equal(player.lids.visible,true);
     assert.ok(player.tools.can.visible);
     assert.equal(JSON.stringify(plots),before);
     dispose();
@@ -195,4 +205,16 @@ it('builds resident outfits and twenty random looks using the same animated rig'
     pet.update(2);
     release(pet.base);
   }
+});
+
+it('restores the selected face immediately if a harvest is interrupted',()=>{
+  const {player,plots,actions,tick,dispose}=scene();
+  actions.begin([{id:1,plotIndex:6,kind:'harvest',cropId:'radish'}],plots);
+  tick(44);
+  assert.ok(player.expression.happy.visible);
+  actions.reset();
+  assert.ok(player.lids.visible && !player.expression.happy.visible);
+  assert.equal(player.expression.lips.scale.y,1);
+  assert.equal(player.expression.arches[1].rotation.z,0);
+  dispose();
 });

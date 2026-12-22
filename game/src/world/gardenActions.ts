@@ -32,6 +32,7 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
   let targets:PlotTile[]=[];
   const {grip,tools}=player;
   function reset(){
+    player.emote();
     grip.rotation.set(0,0,0);
     grip.position.set(.08,.95,.54);
     player.followHands();
@@ -104,11 +105,20 @@ export function gardenActions(player:ReturnType<typeof farmer>,mochi:ReturnType<
     const strike=pulse(t,.23,.39,.46,.76);
     const hoe=kind==='hoe', plant=kind==='plant', water=kind==='water';
     const lean=hoe?.22*strike-.072*lift:plant?.14*work:water?.09*work:.23*lift-.07*work;
+    // Look down before contact, soften on the pour and beam as the crop comes up.
+    const reveal=kind==='harvest'?pulse(t,.26,.46,.71,.95):0;
+    if(hoe)player.emote(.34*lift+.91*strike,0,ready,0);
+    else if(plant)player.emote(.32*work,.58*pulse(t,.49,.69,.77,.97),work,0);
+    else if(water)player.emote(0,.47*work,.62*ready,.77*work);
+    else player.emote(.7*lift,reveal,lift,0);
+    player.hairTips.rotation.x+=.16*lean;
+    player.hairTips.rotation.z-=.22*lean;
     player.torso.rotation.y=.21*ready;
     player.torso.rotation.z-=lean;
     player.torso.rotation.x=lean*.54;
-    player.neck.rotation.x+=.14*ready+.28*lean;
-    player.neck.rotation.y+=.19*ready;
+    player.neck.rotation.x+=.092*ready+.19*lean-.183*reveal;
+    player.neck.rotation.y-=.29*ready+.245*reveal;
+    player.neck.rotation.z+=.093*reveal+(water?.059*work:0);
     grip.position.x=.08+.045*ready;
     grip.position.y=.95+(hoe?.12*lift-.10*strike:plant?.095*work:water?.215*work:.145*work-.14*lift);
     grip.position.z=.54+.14*ready;

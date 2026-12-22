@@ -15,6 +15,22 @@ noise.generateMipmaps=true;
 noise.needsUpdate=true;
 
 const patterns={
+  // Actor-space grain follows the skeleton. Fade individual threads before they alias.
+  linen:`
+    vec2 weave=vec2(p.x+p.z*.64,p.y)*182.;
+    vec2 visibility=1.-smoothstep(vec2(.7),vec2(3.),fwidth(weave));
+    float crossing=dot(visibility,cos(weave)*vec2(.048,.055));
+    float thread=grain(p.xy*vec2(.42,1.6)+p.z*.13);
+    float folds=sin(p.x*23.+p.y*5.+sin(p.y*10.))*smoothstep(.19,.49,abs(p.x));
+    diffuseColor.rgb*=1.+crossing+thread*.15+.061*folds;
+    diffuseColor.rgb+=vec3(.015,.011,.007)*smoothstep(.25,.49,localPoint.y);`,
+  locks:`
+    float sweep=localPoint.x+localPoint.y*localPoint.y*.27+localPoint.z*.11;
+    float strand=grain(vec2(sweep*.66,localPoint.y*.023));
+    float ribbons=sin(39.*sweep+2.*sin(9.*sweep))*(1.-smoothstep(.015,.069,fwidth(sweep)));
+    float sheen=exp(-pow(abs(localPoint.y-.12+.045*sin(sweep*9.))*7.,2.));
+    diffuseColor.rgb*=.93+.18*localPoint.y+strand*.19+.05*ribbons;
+    diffuseColor.rgb+=vec3(.059,.036,.021)*sheen*(.91+.27*ribbons+strand*.34);`,
   loam:`
     vec2 uv=(p.xz+p.y*.41)*.11;
     float v=grain(uv)*.26+grain(uv*.35)*.23+grain(uv*4.)*.19;
