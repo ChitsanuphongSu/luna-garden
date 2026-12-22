@@ -1,5 +1,5 @@
 import {PaperDoll} from './Wardrobe';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Map,BookHeart,Sun,Moon,Home,X} from 'lucide-react';
 import {ModalShell} from './ModalShell';
 import {CROPS,CROP_MAP} from '../game/data';
@@ -38,6 +38,9 @@ type Props={
 }
 export function VillageUI({state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
+  const [previous,remember]=useState(state.bonds);
+  // Retain the pre-conversation rank until the dialog closes.
+  useEffect(()=>{if(!panel || !Object.hasOwn(residents,panel))remember(state.bonds)},[panel,state.bonds]);
   const close=()=>{pick(undefined);show()};
   const id=panel && Object.hasOwn(residents,panel)?panel as Villager:undefined;
   const where=state.locationId;
@@ -86,7 +89,9 @@ export function VillageUI({state,night,light,panel,show,locate,visit,give,reset}
           {profile(id)}
           <p className="greeting">{hearts(state.bonds[id].score)?'ดีใจที่ได้เจอกันอีกนะ '+(state.avatar?.name??'เพื่อน')+'! ':''}{state.timePhase==='MORNING'?lines[id]:remarks[id][state.timePhase==='AFTERNOON'?0:state.timePhase==='EVENING'?1:2]}</p>
           {hearts(state.bonds[id].score)>0 && <p>{remarks[id][3]}</p>}
-          {state.bonds[id].gift===state.day?<p>วันนี้ให้ของแล้ว ขอบคุณนะ ♥</p>:gift?
+          {hearts(state.bonds[id].score)>hearts(previous[id].score) &&
+            <p role="status" className="bond-up">♥ สนิทกับ{residents[id][0]}ขึ้นแล้ว · {ranks[hearts(state.bonds[id].score)]}</p>}
+          {state.bonds[id].gift===state.day?<p role="status">{previous[id].gift!==state.day?'ขอบคุณสำหรับของขวัญนะ ♥':'วันนี้ให้ของแล้ว ขอบคุณนะ ♥'}</p>:gift?
             <div><p>ให้{CROP_MAP[gift.crop].nameTh}{gift.quality==='golden'?'สีทอง':''} 1 ชิ้นแก่{residents[id][0]} (+{favorites[id]===gift.crop?4:2}) ใช่ไหม?</p>
             <button onClick={()=>{give(id,gift);pick(undefined)}}>ยืนยันให้ของ</button> <button onClick={()=>pick(undefined)}>ยกเลิก</button></div>:
             <><b>เลือกของขวัญจากตะกร้า</b><div className="directions">

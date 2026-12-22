@@ -156,3 +156,31 @@ it('guides to residents by day and their own door at night without mixing up nam
     assert.deepEqual(findResident(npc,'NIGHT',home),{location:home,target:{npc}});
   }
 });
+
+import {occupation,reaction} from './residentLife';
+import {dressedFarmer} from './models';
+import {residents} from '../game/residents';
+it('animates eight jobs, pauses celebrations in dialogue and never replays a saved bond',()=>{
+  const base=createNewGameState().bonds.may;
+  const gifted={...base,score:4,gift:1};
+  const level={...gifted,score:10};
+  assert.equal(reaction(base,gifted),'gift');
+  assert.equal(reaction(base,level),'level');
+  assert.equal(reaction(level,{...level}),undefined);
+  for(const id of ids){
+    const rig=dressedFarmer(residents[id][3],true);
+    const act=occupation(id,rig);
+    const [work,heart]=rig.base.children.slice(-2);
+    act(0,.05,false,true,true,false,gifted);
+    assert.ok(work.visible && !heart.visible);
+    act(1,.05,true,false,false,true,level);
+    assert.ok(!work.visible && !heart.visible);
+    act(2,.05,false,false,false,true,level);
+    assert.ok(heart.visible);
+    act(3,3,false,false,false,true,level);
+    assert.ok(!heart.visible);
+    rig.base.updateMatrixWorld();
+    rig.base.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+    release(rig.base);
+  }
+});

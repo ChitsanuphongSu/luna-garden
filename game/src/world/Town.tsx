@@ -2,6 +2,7 @@ import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {Direction,GardenStick} from './GardenStick';
+import {occupation} from './residentLife';
 import {sightline} from './sightline';
 import {village,room} from './townModels';
 import {dressedFarmer,release,bunny} from './models';
@@ -105,9 +106,16 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
   const view=useMemo(()=>sightline(plaza),[plaza]);
   const interior=useMemo(()=>outside?null:room(location,night),[location,night]);
   const landscape=interior??plaza;
-  const guests=useMemo(()=>Array.from(site.paths.keys(),s=>({s,near:false,wave:0,rig:dressedFarmer(residents[s.npc!][3],true)})),[site]);
+  const guests=useMemo(()=>Array.from(site.paths.keys(),s=>{
+    const rig=dressedFarmer(residents[s.npc!][3],true);
+    rig.tools.can.visible=false;
+    return {s,near:false,wave:0,rig,act:occupation(s.npc!,rig)};
+  }),[site]);
+  const wheel=useMemo(()=>plaza.getObjectByName('wheel'),[plaza]);
+  const mill=useMemo(()=>plaza.getObjectByName('sails'),[plaza]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
-  const memory=useMemo(()=>({path:[] as Point[],x:pos.x,z:pos.z,
+  const celebrating=useMemo(()=>new Set<Stop>(),[site]);
+  const memory=useMemo(()=>({path:[] as Point[],zoom:1,x:pos.x,z:pos.z,
     pin:site.list.findIndex(s=>s.door===state.spawnId),focus:-2,goal:-1}),[pos,site,state.spawnId]);
   useEffect(()=>()=>release(plaza),[plaza]);
   useEffect(()=>()=>{if(interior)release(interior)},[interior]);
@@ -140,9 +148,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
         bead.updateMatrix();drops.current.setMatrixAt(i,bead.matrix);
       }
       drops.current.instanceMatrix.needsUpdate=true;
-      const wheel=landscape.getObjectByName('wheel');
       if(wheel)wheel.rotation.z=t*.39;
-      const mill=landscape.getObjectByName('sails');
       if(mill)mill.rotation.z=-t*.31;
     }
     const m=memory,{list,paths}=site;
@@ -185,13 +191,15 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       }
       if(!m.path.length){m.pin=m.goal;m.goal=-1;pos.yaw=Math.atan2(s.x-pos.x,s.z-pos.z)}
     }
+    celebrating.clear();
     for(const guest of guests){
       const {s,rig}=guest;
       const path=paths.get(s)!;
       const next=path[0];
       const gap=dist(s,pos);
       const walking=next && !paused && gap>1.48;
-      const yaw=gap<=1.48?Math.atan2(pos.x-s.x,pos.z-s.z):walking?Math.atan2(next.x-s.x,next.z-s.z):.2;
+      const fishing=s.npc==='saithan' && outside && s.x>12.6 && s.x<14.6;
+      const yaw=gap<=1.48?Math.atan2(pos.x-s.x,pos.z-s.z):walking?Math.atan2(next.x-s.x,next.z-s.z):fishing?-Math.PI/2:.2;
       if(!paused && !guest.near && gap<=1.48){
         guest.near=true;
         guest.wave=reduced?0:1.24;
@@ -199,7 +207,10 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       if(gap>2.3)guest.near=false;
       if(walking && advance(s,next,dt*1.36))path.shift();
       animate(rig,s,yaw,t,!!walking,outside);
-      if(guest.wave>0){
+      if(guest.act(t,dt,paused,reduced,!next && gap>1.48 && guest.wave===0,fishing,state.bonds[s.npc!])){
+        celebrating.add(s);
+        guest.wave=0;
+      }else if(guest.wave>0){
         if(!paused)guest.wave=Math.max(0,guest.wave-dt);
         const lift=Math.min(1,guest.wave*4,(1.24-guest.wave)*4);
         rig.followHands(lift*(1.63+.34*Math.sin(guest.wave*14)));
@@ -237,21 +248,42 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     const w=size.width,h=size.height;
     const scale=outside?(wide?Math.min(w/40,h/25):Math.min(w/12,h/10,Math.max(w/24,h/16))):Math.min(w/9.65,h/9.8);
     const damp=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,8,dt);
-    m.x=damp(m.x,!outside||wide?0:T.MathUtils.clamp(pos.x,-16,16));
-    m.z=damp(m.z,!outside||wide?0:pos.z);
+    const companion=list[best];
+    const focus=outside && !wide && companion?.npc?companion:pos;
+    m.x=damp(m.x,!outside||wide?0:T.MathUtils.clamp((pos.x+focus.x)/2,-16,16));
+    m.z=damp(m.z,!outside||wide?0:(pos.z+focus.z)/2);
+    m.zoom=damp(m.zoom,focus===pos?1:1.15);
     camera.layers.enable(1);
     camera.position.set(m.x,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
-    camera.zoom=scale;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    camera.zoom=scale*(wide?1:m.zoom);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     if(outside)view(farmer.base.position,mochi.base.position);
+    const placed:{x:number;y:number;width:number}[]=[];
     list.forEach((s,i)=>{
       const el=buttons.current[i];if(!el)return;
-      const facade=s.door && (wide || dist(pos,s)<2.4);
+      const facade=!!s.door;
       const aboveDoor=facade && !wide;
-      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?2.25:s.task==='exit'?.28:outside?.17:2.05,
+      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?(celebrating.has(s)?3.74:2.82):s.task==='exit'?.28:outside?.17:2.05,
         s.z+(facade?-.45:s.door?.89:0)).project(camera);
       const hidden=Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
-      el.hidden=!!hidden;
-      el.style.transform='translate(-50%,-50%) translate('+((1+point.x)*w/2)+'px,'+((1-point.y)*h/2)+'px)';
+      if(el.hidden!==!!hidden)el.hidden=!!hidden;
+      if(hidden)return;
+      const width=s.name.length*8+26;
+      const x=T.MathUtils.clamp((1+point.x)*w/2,width/2,w-width/2);
+      let y=(1-point.y)*h/2;
+      if(!wide){
+        if(s.npc && Math.abs(s.x-pos.x)<1.4 && s.z>pos.z && s.z-pos.z<2)y-=Math.min(64,scale*.72);
+        const top=w<600?194:138;
+        if(s.npc && y<top && h>550)y=top;
+        const initial=y;
+        const direction=y<top+50?1:-1;
+        for(let k=0;k<placed.length;k++){
+          if(!placed.some(p=>Math.abs(p.x-x)<(p.width+width)/2 && Math.abs(p.y-y)<35))break;
+          y=initial+direction*36*(k+1);
+        }
+        placed.push({x,y,width});
+      }
+      const transform='translate(-50%,-50%) translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
+      if(el.style.transform!==transform)el.style.transform=transform;
     });
   });
   return <>
@@ -268,8 +300,8 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
       <sphereGeometry args={[1,6,5]}/><meshBasicMaterial color="#bdffff"/>
     </instancedMesh>}
     <primitive key={landscape.uuid} object={landscape}/>
-    <primitive object={farmer.base} scale={.69} onUpdate={()=>{farmer.grip.visible=false}}/>
+    <primitive object={farmer.base} scale={.69} onUpdate={()=>{farmer.tools.can.visible=false}}/>
     <primitive object={mochi.base} scale={.69}/>
-    {guests.map(({s,rig})=><primitive object={rig.base} key={s.name} scale={.62} onUpdate={()=>{rig.grip.visible=false}}/>)}
+    {guests.map(({s,rig})=><primitive object={rig.base} key={s.name} scale={.62}/>)}
   </>
 }

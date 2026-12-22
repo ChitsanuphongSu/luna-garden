@@ -78,3 +78,5 @@
 .bond-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;clear:both;margin-top:8px}
 .town-panel .bond-actions button{background:#426748;color:#fff9e7;min-height:44px;padding:6px 15px}
 .town-panel .bond-actions button:hover{background:#314e37}
+
+.bond-up{background:#ffe0dc;color:#943456;border-radius:14px;padding:10px 14px;font-weight:700}
