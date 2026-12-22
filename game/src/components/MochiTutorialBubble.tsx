@@ -1,89 +1,57 @@
-import React from 'react';
-import { PetSprite } from './StorybookArt';
+import {useState} from 'react';
+import {PetSprite} from './StorybookArt';
+import {places} from '../game/village';
+import {CROP_MAP,findHybridRecipe} from '../game/data';
+import {computeSellAllPlan} from '../game/engine';
+import type {GameState} from '../game/types';
+import type {Tip} from '../game/lessons';
 
-interface MochiTutorialBubbleProps {
-  step: number;
-  onSkip: () => void;
+interface Props{
+  world:boolean;state:GameState;info:Tip;onGo:()=>void;onSkip:()=>void;onFriends:()=>void;onAlmanac:()=>void;
+}
+const labels={harvest:'เก็บเกี่ยว',hoe:'พรวนดิน',plant:'ปลูก',water:'รดน้ำ',sleep:'เข้านอน',sell:'ขายผัก',breed:'ผสมพันธุ์',buy:'ซื้อเมล็ด',friends:'สำเร็จแล้ว',done:'จบ'};
+export function MochiTutorialBubble({world,state,info,onGo,onSkip,onFriends,onAlmanac}:Props){
+  const [mini,fold]=useState(false);
+  const [practice,train]=useState(-1);
+  const {step,place,index,tool,seed}=info;
+  const there=state.locationId===place,finished=step==='friends';
+  const ready=tool && tool===state.activeTool && (!seed || seed===state.selectedSeedId);
+  const message=!there&&!finished&&world&&state.locationId==='plaza'
+    ?'ไปที่'+places[place][0]+' แล้วแตะปุ่มเข้าที่หน้าประตูหรือกด E'
+    :!there&&!finished?'ไปที่'+places[place][0]+' เพื่อ'+labels[step]+'กันนะ':info.message;
+  const proof=state.lesson.proof;
+  return <aside className="coach" aria-label="โมจิแนะนำ">
+    <button className="coach-face" aria-label={mini?'เปิดคำแนะนำโมจิ':'ย่อคำแนะนำโมจิ'} onClick={()=>fold(!mini)}><PetSprite petId="mochi" size={38}/></button>
+    {!mini && <div className="coach-card">
+      <div className="flex justify-between items-center gap-2">
+        <b>โมจิ · {labels[step]}</b>
+        <span>{proof.sell?'✓':'○'} ขาย　{proof.breed?'✓':'○'} ผสม</span>
+        <button onClick={onSkip}>{finished?'จบ':'ข้าม'}</button>
+      </div>
+      <p role="status">{message}</p>
+      <div className="flex gap-2 flex-wrap items-center">
+        {ready && index!==undefined && there?<strong>แตะแปลง {index+1}{world?' หรือเดินเข้าใกล้แล้วแตะปุ่มทำงาน':''}</strong>:
+          <button className="coach-go" onClick={onGo}>{finished&&there?'รับงาน':there?(tool?'เลือก':'')+labels[step]:'ไป'+places[place][0]}</button>}
+        {finished && <><button onClick={onAlmanac}>ดูสมุดพืช</button><button onClick={onFriends}>ทักเพื่อน</button></>}
+        {step==='buy' && <button onClick={()=>train(0)}>แปลงฝึก</button>}
+      </div>
+      {step==='buy' && practice>=0 && <Practice state={state} stage={practice} set={train}/>}
+    </div>}
+  </aside>
 }
 
-const TUTORIAL_STEPS: { title: string; body: string }[] = [
-  {
-    title: 'เก็บเกี่ยวหัวไชเท้าที่สุกแล้ว',
-    body: 'คลิกแปลงหัวไชเท้าที่มีประกายวิบวับ (หรือเลือกปุ่ม 4 เก็บเกี่ยว) เพื่อเก็บผักเข้ายุ้งฉางกัน!',
-  },
-  {
-    title: 'พรวนดินเตรียมแปลงใหม่',
-    body: 'เลือกจอบ (ปุ่ม 1) แล้วคลิกบนแปลงหญ้าสีเขียวเพื่อพรวนดินให้พร้อมปลูกนะ',
-  },
-  {
-    title: 'ปลูกเมล็ดผักลงแปลง',
-    body: 'เลือกปลูกเมล็ด (ปุ่ม 2) เลือกเมล็ดจากถาดด้านล่าง แล้วคลิกลงแปลงดินที่พรวนไว้',
-  },
-  {
-    title: 'รดน้ำให้ชุ่มฉ่ำ',
-    body: 'เลือกบัวรดน้ำ (ปุ่ม 3) แล้วคลิกรดน้ำแปลงที่ปลูกไว้ ผักจะได้เติบโตในคืนนี้!',
-  },
-  {
-    title: 'เข้านอนข้ามวัน',
-    body: 'ทำสวนวันแรกครบแล้ว! กดปุ่มเข้านอนข้ามวันด้านบน (หรือคลิกกระท่อมลูน่า) เพื่อรับเช้าวันใหม่กันเถอะ',
-  },
-];
-
-export const MochiTutorialBubble: React.FC<MochiTutorialBubbleProps> = ({
-  step,
-  onSkip,
-}) => {
-  const info = TUTORIAL_STEPS[step];
-  if (!info) return null;
-
-  return (
-    <aside
-      aria-label="คำแนะนำเริ่มต้นจากน้องโมจิ"
-      className="pointer-events-none fixed inset-x-0 top-[94px] sm:top-[76px] z-30 flex justify-center px-3"
-    >
-      <div className="pointer-events-auto storybook-panel animate-modal flex w-full max-w-md items-center gap-3 rounded-2xl px-3.5 py-2.5 shadow-md">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#e3d2ba] bg-[#fbf4e4]">
-          <PetSprite petId="mochi" size={40} />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-story text-xs font-bold text-[#549266]">
-              น้องโมจิแนะนำ · ขั้นที่ {step + 1}/{TUTORIAL_STEPS.length}
-            </span>
-            <div className="flex items-center gap-1" aria-hidden="true">
-              {TUTORIAL_STEPS.map((_, idx) => (
-                <span
-                  key={idx}
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor:
-                      idx < step
-                        ? '#549266'
-                        : idx === step
-                        ? '#df7b4b'
-                        : '#dccab3',
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-          <p className="mt-0.5 text-xs sm:text-sm font-bold text-[#46362c] leading-snug">
-            {info.title}
-          </p>
-          <p className="mt-0.5 text-xs text-[#665345] leading-snug">
-            {info.body}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onSkip}
-          className="min-h-[44px] shrink-0 rounded-xl border border-[#d7c1a3] bg-[#faf4e8] px-2.5 py-1.5 text-xs font-semibold text-[#635042] hover:bg-[#efe3ce] whitespace-nowrap cursor-pointer"
-        >
-          ข้ามบทเรียน
-        </button>
-      </div>
-    </aside>
-  );
-};
+// Borrowed stock never enters the live action dispatcher or the save.
+function Practice({state,stage,set}:{state:GameState;stage:number;set:(n:number)=>void}){
+  const borrowed={normal:1,golden:0};
+  const sample={...state,board:{},harvested:{radish:borrowed,carrot:borrowed,strawberry:borrowed}};
+  const plan=computeSellAllPlan(sample,{trainingPair:true,keepForOrders:false,keepOneForBreeding:false});
+  const result=findHybridRecipe('carrot','strawberry')!;
+  return <div className="mt-2 border-t pt-2">ของยืม · ไม่คิดคะแนนหรือโอนของเข้าสวน
+    <p>{['🌱 แปลงว่าง','🟫 ดินพร้อมปลูก','🌱 ต้นอ่อน','💧 ผ่านไปสองวันแล้ว','🥕 มีหัวไชเท้าและสตรอว์เบอร์รียืมไว้ด้วย','เลือกคู่ผสมให้แครอท','ลองใหม่อีกทีนะ คู่นี้ได้ปุ๋ย'][stage]}</p>
+    {stage<5?<button className="coach-go" onClick={()=>set(stage+1)}>
+      {['พรวนดิน','ปลูกแครอท','รดน้ำทุกวัน','เก็บแครอท','ลองขายหัวไชเท้า +'+plan.totalEarned][stage]}</button>:
+      stage<7?<><button onClick={()=>set(6)}>ฟักทอง</button><button onClick={()=>set(7)}>สตรอว์เบอร์รี</button></>:
+      <p>ฝึกสำเร็จ ได้ {CROP_MAP[result.id].nameTh}</p>}
+    <button onClick={()=>set(-1)}>กลับสวนจริง</button>
+  </div>
+}

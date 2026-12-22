@@ -1,3 +1,4 @@
+import {lesson,restoreLesson,restoreBoard,reserved,pair} from './lessons';
 import {bonds,restoreLocation} from './village';
 import {normalizeAvatar} from './avatar';
 import {
@@ -14,6 +15,8 @@ import {
   PETS,
   SEASON_ORDER,
   TOOL_UPGRADES,
+  isCropInSeason,
+  getUnitSeedPrice,
   createInitialPlots,
   findHybridRecipe,
 } from './data';
@@ -117,9 +120,7 @@ export function getAffectedIndices(
   return result;
 }
 
-export function isCropInSeason(crop: CropDef, season: Season): boolean {
-  return crop.isHybrid || crop.seasons.includes(season);
-}
+export {isCropInSeason} from './data';
 
 /** C-1: Single source of truth for effective grow days (base + off-season penalty locked at planting) */
 export function getEffectiveGrowDays(
@@ -130,11 +131,7 @@ export function getEffectiveGrowDays(
 }
 
 /** C-1: Single source of truth for seed pricing (off-season x1.35 ceil, 5-pack 5% off) */
-export function getUnitSeedPrice(crop: CropDef, season: Season): number {
-  return isCropInSeason(crop, season)
-    ? crop.seedPrice
-    : Math.ceil(crop.seedPrice * GAME_ECONOMY.offSeasonSeedMultiplier);
-}
+export {getUnitSeedPrice} from './data';
 
 export function getSeedPrice(crop: CropDef, season: Season, qty = 1): number {
   const unit = getUnitSeedPrice(crop, season);
@@ -366,7 +363,7 @@ export function createNewGameState(): GameState {
     permanentSellBonus: 0,
     breedFailCount: 0,
     triedPairs: [],
-    tutorialStep: 0,
+    lesson:lesson(),board:{},
     activeTool: 'HARVEST',
     selectedSeedId: 'radish',
     activeModal: 'NONE',
@@ -566,21 +563,6 @@ export function migrateSave(raw: unknown): GameState {
   const dayVal = toSafeNumber(raw.day, defaults.day, 1);
   const ordersCompletedVal = toSafeNumber(raw.ordersCompletedTotal, 0, 0);
 
-  // C-12: Migrate tutorialStep cleanly (veteran saves skip tutorial, fresh Day 1 keeps it)
-  let tutorialStep: number | null;
-  if (raw.tutorialStep === null) {
-    tutorialStep = null;
-  } else if (
-    typeof raw.tutorialStep === 'number' &&
-    Number.isFinite(raw.tutorialStep) &&
-    raw.tutorialStep >= 0 &&
-    raw.tutorialStep <= 4
-  ) {
-    tutorialStep = Math.floor(raw.tutorialStep);
-  } else {
-    tutorialStep = dayVal > 1 || ordersCompletedVal > 0 ? null : 0;
-  }
-
   // C-4: Preserve Day Summary across reloads if player closed during DAY_SUMMARY
   let restoredSummary: DaySummaryReport | null = null;
   if (raw.screen === 'DAY_SUMMARY' && isPlainObject(raw.lastDaySummary)) {
@@ -671,7 +653,7 @@ export function migrateSave(raw: unknown): GameState {
     triedPairs: Array.isArray(raw.triedPairs)
       ? raw.triedPairs.filter((p): p is string => typeof p === 'string')
       : [],
-    tutorialStep,
+    lesson:restoreLesson(raw.lesson,raw.tutorialStep),board:restoreBoard(raw.board,dayVal),
     activeTool,
     selectedSeedId,
     activeModal: 'NONE', // Transient UI state stripped
@@ -938,6 +920,7 @@ export function getCompletableOrderCount(state: GameState): number {
 }
 
 export interface SellAllOptions {
+  trainingPair?:boolean;
   keepOneForBreeding: boolean;
   keepForOrders: boolean;
 }
@@ -975,7 +958,8 @@ export function computeSellAllPlan(
     const stock = state.harvested[crop.id];
     if (!stock || stock.normal + stock.golden <= 0) return;
 
-    const reserve =
+    const reserve = reserved(state,crop.id) +
+      (options.trainingPair && !options.keepOneForBreeding && pair.includes(crop.id)?1:0) +
       (options.keepForOrders ? orderNeeds[crop.id] ?? 0 : 0) +
       (options.keepOneForBreeding && !crop.isHybrid ? 1 : 0);
 

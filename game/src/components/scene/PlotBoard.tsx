@@ -1,3 +1,4 @@
+import {tip} from '../../game/lessons';
 import React, { useMemo } from 'react';
 import { Droplets, Sparkles } from 'lucide-react';
 import { CROP_MAP, LAND_ZONES } from '../../game/data';
@@ -36,6 +37,7 @@ export const PlotBoard: React.FC<PlotBoardProps> = ({
   onClickExpandSign,
   onHoverPlot,
 }) => {
+  const coach=state.lesson.status==='active'?tip(state).index:undefined;
   const hasWhiteFence = state.placedDecors.includes('white_fence');
 
   // Bounding box of unlocked plots (in 6x4 grid coordinates)
@@ -174,6 +176,7 @@ export const PlotBoard: React.FC<PlotBoardProps> = ({
               <button
                 key={plot.index}
                 type="button"
+                data-coach={coach===plot.index} data-plot={plot.index}
                 onClick={() => onClickPlot(plot.index)}
                 onMouseEnter={() => onHoverPlot(plot.index)}
                 onMouseLeave={() => onHoverPlot(null)}
@@ -183,6 +186,7 @@ export const PlotBoard: React.FC<PlotBoardProps> = ({
                 style={{
                   width: 'var(--cell)',
                   height: 'var(--cell)',
+                  gridColumn:plot.col+1,gridRow:plot.row+1,
                   minWidth: '44px',
                   minHeight: '44px',
                   backgroundColor: plot.tilled ? '#c9a681' : '#cfe0be',

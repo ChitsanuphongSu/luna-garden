@@ -13,6 +13,7 @@ import { ModalShell } from './ModalShell';
 import { CropIllustration } from './StorybookArt';
 
 interface HybridModalProps {
+  reveal:()=>void;
   state: GameState;
   onClose: () => void;
   onBreed: (cropA: string, cropB: string, useFertilizerBoost: boolean) => void;
@@ -22,7 +23,7 @@ interface HybridModalProps {
 export const HybridModal: React.FC<HybridModalProps> = ({
   state,
   onClose,
-  onBreed,
+  reveal,onBreed,
   onDismissBanner,
 }) => {
   const [slotA, setSlotA] = useState<string | null>(null);
@@ -179,6 +180,11 @@ export const HybridModal: React.FC<HybridModalProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        {state.lesson.status==='active' && !state.lesson.proof.breed && <div className="coach-inline">
+          โมจิ · เลือกผักรากสีส้มกับผลไม้สีแดงอย่างละชิ้น แล้วกดผสม
+          {state.lesson.hint?<p>แครอท + สตรอว์เบอร์รี → แครอทสายรุ้ง 2 เมล็ดก่อนโบนัส</p>:<button onClick={reveal}>เฉลยคู่ฝึก</button>}
+          {state.breedFailCount>0 && <p>คู่ที่ไม่สำเร็จจะได้ปุ๋ย 1 ถุง ถ้าของหมด ลองปลูกเพิ่มหรือซื้อเมล็ดที่ร้านนะ</p>}
+        </div>}
         {/* Celebration Banner after successful breed */}
         {banner && bannerCrop && (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[#c6a7e0] bg-[#f7f1fc] p-4 animate-modal">

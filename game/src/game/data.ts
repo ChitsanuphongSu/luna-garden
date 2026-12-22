@@ -724,3 +724,13 @@ export function createInitialPlots(): PlotTile[] {
   }
   return plots;
 }
+
+export function isCropInSeason(crop: CropDef, season: Season): boolean {
+  return crop.isHybrid || crop.seasons.includes(season);
+}
+
+export function getUnitSeedPrice(crop: CropDef, season: Season): number {
+  return isCropInSeason(crop, season)
+    ? crop.seedPrice
+    : Math.ceil(crop.seedPrice * GAME_ECONOMY.offSeasonSeedMultiplier);
+}

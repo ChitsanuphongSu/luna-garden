@@ -1,3 +1,4 @@
+import {progress,lesson,saleProof,jobAction,reserved,count,type Job,type Step} from './lessons';
 import {credit,socialize,type Gift,type Villager,type Location} from './village';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SleepConfirmInfo } from '../components/SleepConfirmModal';
@@ -165,6 +166,7 @@ export function useGameActions() {
     (compute: (prev: GameState) => TransitionOutcome) => {
       const outcome = compute(stateRef.current);
       if (outcome.next !== stateRef.current) {
+        outcome.next=progress(stateRef.current,outcome.next);
         stateRef.current = outcome.next;
         setState(() => outcome.next);
       }
@@ -320,14 +322,14 @@ export function useGameActions() {
 
   const handleSkipTutorial = useCallback(() => {
     applyTransition((prev) => ({
-      next: { ...prev, tutorialStep: null },
+      next: { ...prev, lesson:{...prev.lesson,status:prev.lesson.status==='completed'?'completed':'skipped',step:'done'} },
       effects: { sounds: [() => soundFX.playClick()] },
     }));
   }, [applyTransition]);
 
-  const handleReplayTutorial = useCallback(() => {
+  const handleReplayTutorial = useCallback((step:Step='harvest') => {
     applyTransition((prev) => ({
-      next: { ...prev, tutorialStep: 0, activeModal: 'NONE' },
+      next: { ...prev, lesson:{...lesson(step),hint:prev.lesson.hint}, activeModal: 'NONE' },
       effects: { sounds: [() => soundFX.playClick()] },
     }));
   }, [applyTransition]);
@@ -367,9 +369,7 @@ export function useGameActions() {
     setSleepConfirmInfo(null);
     setHoveredPlotIndex(null);
     applyTransition((prev) => ({
-      next: advanceToNextDay(
-        prev.tutorialStep === 4 ? { ...prev, tutorialStep: null } : prev
-      ),
+      next: advanceToNextDay(prev),
       effects: { sounds: [() => soundFX.playMorningChime()] },
     }));
   }, [applyTransition]);
@@ -550,7 +550,6 @@ export function useGameActions() {
               plots: nextPlots,
               harvested: nextHarvested,
               almanac: nextAlmanac,
-              tutorialStep: prev.tutorialStep === 0 ? 1 : prev.tutorialStep,
               todayStats: {
                 ...prev.todayStats,
                 harvestedCount:
@@ -637,7 +636,6 @@ export function useGameActions() {
               plots: nextPlots,
               energy: nextEnergy,
               timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
-              tutorialStep: prev.tutorialStep === 1 ? 2 : prev.tutorialStep,
             },
             effects: {
               sounds: [() => soundFX.playTill()],
@@ -741,7 +739,6 @@ export function useGameActions() {
               selectedSeedId: nextSelectedSeed,
               energy: nextEnergy,
               timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
-              tutorialStep: prev.tutorialStep === 2 ? 3 : prev.tutorialStep,
             },
             effects: {
               sounds: [() => soundFX.playPlant()],
@@ -828,7 +825,6 @@ export function useGameActions() {
               energy: nextEnergy,
               waterLv3Uses: nextWaterLv3Uses,
               timePhase: getTimePhaseFromEnergy(nextEnergy, prev.maxEnergy),
-              tutorialStep: prev.tutorialStep === 3 ? 4 : prev.tutorialStep,
             },
             effects: {
               sounds: [() => soundFX.playWater()],
@@ -1057,12 +1053,13 @@ export function useGameActions() {
       applyTransition((prev) => {
         const crop = CROP_MAP[cropId];
         const stock = prev.harvested[cropId];
-        if (!crop || !stock || stock[quality] < qty) return { next: prev };
+        if (!crop || !stock || !Number.isSafeInteger(qty) || qty<=0 || count(prev,cropId)-qty<reserved(prev,cropId) || stock[quality] < qty) return { next: prev };
 
         const earned = getSellPrice(crop, quality, prev) * qty;
         return {
           next: {
             ...prev,
+            lesson:saleProof(prev,earned,qty),
             coins: prev.coins + earned,
             harvested: {
               ...prev.harvested,
@@ -1092,6 +1089,7 @@ export function useGameActions() {
         return {
           next: {
             ...prev,
+            lesson:saleProof(prev,plan.totalEarned,plan.soldCount),
             coins: prev.coins + plan.totalEarned,
             harvested: plan.nextHarvested,
             todayStats: {
@@ -1449,6 +1447,8 @@ export function useGameActions() {
       handleOpenDecorShop,
       handleBackToTitle,
       handleSkipTutorial,
+      revealPair:()=>applyTransition(prev=>({next:{...prev,lesson:{...prev.lesson,hint:true}}})),
+      job:(id:Job,action:'accept'|'find'|'deliver',round:number)=>applyTransition(prev=>({next:jobAction(prev,id,action,round)})),
       handleReplayTutorial,
       handleSelectTool,
       handleSelectSeed,

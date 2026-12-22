@@ -31,6 +31,10 @@
 @media(max-width:767px){
  .town-nav,.town-zoom{top:130px}
  .town-nav.at-garden{top:174px}
+ .town-nav.at-garden:has(~ .coach .coach-card){top:130px}
+ .town-nav.at-garden:has(~ .coach .coach-card) span{display:none}
+ .h-dvh:has(> .coach .coach-card) output[data-stats]{display:none}
+ .h-dvh:has(> .coach .coach-card) .field-options{top:288px;left:8px}
  .town-nav button,.town-zoom{font-size:12px;padding:6px 8px}
  .town-nav:not(.at-garden) span{display:none}
  .town-stop{font-size:11px;padding:3px 6px}

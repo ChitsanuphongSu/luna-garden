@@ -1,3 +1,5 @@
+import {JobBoard} from './JobBoard';
+import {current,jobIds,jobs,type JobHandler} from '../game/lessons';
 import {PaperDoll} from './Wardrobe';
 import {useEffect,useState} from 'react';
 import {Map,BookHeart,Sun,Moon,Home,X} from 'lucide-react';
@@ -33,10 +35,11 @@ const remarks:Record<Villager,[string,string,string,string]>={
   shopkeeper:['กำลังเรียงผลไม้ตามสีอยู่เลยจ้ะ','แสงเย็นทำให้แอปเปิลดูแดงขึ้นนะว่าไหม','กำลังนับถุงเมล็ดสำหรับพรุ่งนี้จ้ะ','ฉันรอฟังเรื่องจากสวนของเธออยู่พอดีเลย']
 };
 type Props={
+  job:JobHandler;
   state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
   locate:(id:Villager)=>void;visit:(d?:Door)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
-export function VillageUI({state,night,light,panel,show,locate,visit,give,reset}:Props){
+export function VillageUI({job,state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
   const [previous,remember]=useState(state.bonds);
   // Retain the pre-conversation rank until the dialog closes.
@@ -51,6 +54,8 @@ export function VillageUI({state,night,light,panel,show,locate,visit,give,reset}
     return <article className="bond" key={n}>
       <div className="friend-portrait" aria-hidden><PaperDoll avatar={residents[n][3]} close/></div>
       <b>{name} · {role}</b>
+      {jobIds.map(id=>jobs[id].owner===n && current(state,id)?.claimed===false &&
+        <p key={id}>📌 {jobs[id].title}</p>)}
       <div><span className="hearts">{'♥'.repeat(h)}{'♡'.repeat(5-h)}</span> {ranks[h]} · {b.score}/100</div>
       <div className="bond-track"><div style={{width:b.score+'%'}}/></div>
       <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้า'+places[plan.home][0]:state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
@@ -78,15 +83,16 @@ export function VillageUI({state,night,light,panel,show,locate,visit,give,reset}
           <img src={night?nightMap:dayMap} alt="ภาพต้นแบบหมู่บ้านลูน่า"/>
           <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
           <div className="directions">
-            <button onClick={()=>visit()}>ลานน้ำพุ</button>
+            <button onClick={()=>visit()}>ลานน้ำพุ{current(state,'basket')?.progress===0?' · 📌 ตะกร้าริมสะพาน':''}</button>
             {doors.map(d=><button key={d.id} onClick={()=>visit(d.id)} disabled={where===d.id}>
               <i style={{background:d.color}}/>{d.name}</button>)}
           </div>
         </>}
         {panel==='book' && <><p>ทัก +1 · ให้ของ +2 หรือของโปรด +4 วันละครั้งต่อคน · ส่งงาน +5 ต่อใบ</p>{ids.map(profile)}</>}
-        {panel==='note' && Object.hasOwn(residents,where) && <>{profile(where as Villager)}<p>{lines[where as Villager]}</p></>}
+        {panel==='note' && Object.hasOwn(residents,where) && <>{profile(where as Villager)}<JobBoard state={state} job={job} owner={where as Villager}/><p>{lines[where as Villager]}</p></>}
         {id && <>
           {profile(id)}
+          <JobBoard state={state} job={job} owner={id}/>
           <p className="greeting">{hearts(state.bonds[id].score)?'ดีใจที่ได้เจอกันอีกนะ '+(state.avatar?.name??'เพื่อน')+'! ':''}{state.timePhase==='MORNING'?lines[id]:remarks[id][state.timePhase==='AFTERNOON'?0:state.timePhase==='EVENING'?1:2]}</p>
           {hearts(state.bonds[id].score)>0 && <p>{remarks[id][3]}</p>}
           {hearts(state.bonds[id].score)>hearts(previous[id].score) &&
@@ -115,6 +121,7 @@ export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(
       {d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
         {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
         <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
+      {d==='plaza' && current(state,'basket')?.progress===0 && <button onClick={()=>use({...base,task:'basket'})}>เก็บตะกร้าริมสะพาน</button>}
       {ids.filter(n=>{const s=schedule(n,state.timePhase);return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}
     </section>
   </div>

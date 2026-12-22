@@ -1,3 +1,4 @@
+import {tip,current} from './game/lessons';
 import {VillageUI,LightTown,type Panel} from './components/VillageUI';
 import {findResident,type Destination,type Location} from './game/village';
 import type {Stop} from './world/Town';
@@ -15,7 +16,7 @@ import { SleepConfirmModal } from './components/SleepConfirmModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
 import { GardenScene } from './components/scene/GardenScene';
-import { ToolId } from './game/types';
+import type {Door} from './game/village';
 import { useGameActions } from './game/useGameActions';
 
 import type {Avatar} from './game/avatar';
@@ -78,7 +79,8 @@ export default function App() {
     reset(v=>v+1);
   }
   function useStop(s:Stop){
-    if(s.door)travel(s.door);
+    if(s.task==='basket')actions.job('basket','find',current(state,'basket')?.start??0);
+    else if(s.door)travel(s.door);
     else if(s.npc){actions.greet(s.npc);show(s.npc)}
     else if(s.task==='exit')travel('plaza',state.locationId);
     else if(s.task==='sleep')actions.requestSleep();
@@ -112,24 +114,19 @@ export default function App() {
     );
   }
 
-  const tutorialHighlightTool: ToolId | null =
-    state.screen === 'PLAYING' && state.activeModal === 'NONE' && !sleepConfirmInfo
-      ? state.tutorialStep === 0
-        ? 'HARVEST'
-        : state.tutorialStep === 1
-        ? 'HOE'
-        : state.tutorialStep === 2
-        ? 'SEED'
-        : state.tutorialStep === 3
-        ? 'WATER'
-        : null
-      : null;
-
-  const tutorialHighlightSleep =
-    state.screen === 'PLAYING' &&
-    state.activeModal === 'NONE' &&
-    !sleepConfirmInfo &&
-    state.tutorialStep === 4;
+  const lessonTip=tip(state);
+  const learning=state.lesson.status==='active';
+  const tutorialHighlightTool=learning?lessonTip.tool??null:null;
+  const tutorialHighlightSleep=learning && lessonTip.step==='sleep';
+  function visit(d?:Door){
+    show(undefined);
+    if(!d)travel('plaza');
+    else if(!world)travel(d);
+    else{
+      if(state.locationId!=='plaza')travel('plaza',state.locationId);
+      guide(d);
+    }
+  }
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
@@ -193,27 +190,19 @@ export default function App() {
           if(state.locationId!==location && state.locationId!=='plaza')travel('plaza',state.locationId);
           guide(target);
         }}
-        visit={d=>{
-          show(undefined);
-          if(!d)travel('plaza');
-          else if(!world)travel(d);
-          else{
-            if(!garden && state.locationId!=='plaza')travel('plaza',state.locationId);
-            if(garden)travel('plaza','garden');
-            guide(d);
-          }
-        }}/>}
-      {/* C-7: Floating Day-1 Mochi Tutorial Bubble */}
-      {garden && !world && state.screen === 'PLAYING' &&
-        state.activeModal === 'NONE' &&
-        !sleepConfirmInfo &&
-        state.tutorialStep !== null && (
-          <MochiTutorialBubble
-            step={state.tutorialStep}
-            onSkip={actions.handleSkipTutorial}
-          />
-        )}
-
+        visit={visit} job={actions.job}/>}
+      {!paused && !editor && (learning || state.lesson.step==='friends' && state.lesson.status==='completed') &&
+        <MochiTutorialBubble world={world} state={state} info={lessonTip} onSkip={actions.handleSkipTutorial}
+          onFriends={()=>show('book')} onAlmanac={()=>actions.handleOpenModal('ALMANAC')}
+          onGo={()=>{
+            const {place,tool,seed}=lessonTip;
+            if(state.locationId!==place){visit(place);return}
+            if(tool){
+              if(seed)actions.handleSelectSeed(seed);
+              actions.handleSelectTool(tool);
+            }else if(place==='home')actions.requestSleep();
+            else actions.handleOpenModal(place==='glass'?'HYBRID':place==='hall'?'ORDERS':'SHOP');
+          }}/>}
       {/* Floating Bottom Action Dock */}
       {garden && <ActionDock onMenu={onMenu}
         state={state}
@@ -242,7 +231,7 @@ export default function App() {
       )}
 
       {state.activeModal === 'ORDERS' && (
-        <OrdersModal
+        <OrdersModal job={actions.job}
           state={state}
           onClose={actions.handleCloseModal}
           onDeliverOrder={actions.handleDeliverOrder}
@@ -251,7 +240,7 @@ export default function App() {
       )}
 
       {state.activeModal === 'HYBRID' && (
-        <HybridModal
+        <HybridModal reveal={actions.revealPair}
           state={state}
           onClose={actions.handleCloseModal}
           onBreed={actions.handleBreed}
@@ -291,7 +280,7 @@ export default function App() {
       )}
 
       {state.screen === 'DAY_SUMMARY' && state.lastDaySummary && (
-        <DaySummaryModal
+        <DaySummaryModal nextGoal={learning?lessonTip.message:undefined}
           summary={state.lastDaySummary}
           onWakeUp={actions.handleWakeUp}
         />

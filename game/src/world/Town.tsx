@@ -1,3 +1,4 @@
+import {current} from '../game/lessons';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
@@ -12,7 +13,7 @@ import {residents} from '../game/residents';
 import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
-export type Stop=Point & {name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'};
+export type Stop=Point & {name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'|'basket'};
 type Props={revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
@@ -37,6 +38,10 @@ export function stations(state:GameState){
     list.push(s);
     paths.set(s,where==='plaza'?route(s,plan.end):[]);
   }
+  if(where==='plaza'){
+    const basket=current(state,'basket');
+    if(basket && !basket.progress && !list.some(s=>s.task==='basket'))add('basket','ตะกร้าริมสะพาน',9.5,0,'เก็บ');
+  }
   return {list,paths};
 }
 function advance(p:Point,to:Point,step:number){
@@ -52,7 +57,7 @@ export default function Town(props:Props){
   const [active,set]=useState<number>();
   const input=useMemo(()=>new Direction(),[]);
   useEffect(()=>{input.stop();zoom(false)},[props.revision,input]);
-  const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.timePhase]);
+  const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.timePhase,state.board.basket]);
   const buttons=useRef<(HTMLButtonElement|null)[]>([]);
   const sign=useRef<HTMLOutputElement>(null);
   const aim=useRef<number|undefined>(undefined);
@@ -299,6 +304,10 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     {outside && <instancedMesh ref={drops} args={[undefined,undefined,144]} frustumCulled={false}>
       <sphereGeometry args={[1,6,5]}/><meshBasicMaterial color="#bdffff"/>
     </instancedMesh>}
+    {outside && site.list.some(s=>s.task==='basket') && <group position={[9.5,.36,0]}>
+      <mesh><cylinderGeometry args={[.36,.27,.42,10]}/><meshStandardMaterial color="#cb7637"/></mesh>
+      <mesh position={[0,.23,0]}><torusGeometry args={[.27,.04,6,18]}/><meshStandardMaterial color="#ffe099"/></mesh>
+    </group>}
     <primitive key={landscape.uuid} object={landscape}/>
     <primitive object={farmer.base} scale={.69} onUpdate={()=>{farmer.tools.can.visible=false}}/>
     <primitive object={mochi.base} scale={.69}/>

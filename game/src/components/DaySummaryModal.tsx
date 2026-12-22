@@ -14,13 +14,14 @@ import { ModalShell } from './ModalShell';
 import { WeatherIcon } from './StorybookArt';
 
 interface DaySummaryModalProps {
+  nextGoal?:string;
   summary: DaySummaryReport;
   onWakeUp: () => void;
 }
 
 export const DaySummaryModal: React.FC<DaySummaryModalProps> = ({
   summary,
-  onWakeUp,
+  nextGoal,onWakeUp,
 }) => {
   const newSeasonInfo = SEASON_INFO[summary.newSeason];
   const newWeatherInfo = WEATHER_INFO[summary.newWeather];
@@ -171,6 +172,7 @@ export const DaySummaryModal: React.FC<DaySummaryModalProps> = ({
         )}
 
         <div className="mt-6 pl-4 sm:pl-5">
+          {nextGoal && <p className="mb-2 text-sm text-green-900">โมจิ · เมื่อตื่นมา {nextGoal}</p>}
           <button
             type="button"
             data-modal-initial-focus

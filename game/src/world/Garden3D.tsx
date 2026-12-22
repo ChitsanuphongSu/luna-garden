@@ -1,3 +1,4 @@
+import {tip} from '../game/lessons';
 import {ModalShell} from '../components/ModalShell';
 import {Vector3} from 'three';
 import {follow,softenCover} from './gardenView';
@@ -309,6 +310,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
 }
 
 export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,paused:blocked,onVillage,onPet,expand,assign}:Props){
+  const coach=state.lesson.status==='active'?tip(state).index:undefined;
   const [slot,pickSlot]=useState<string>();
   const paused=blocked||!!slot;
   const layer=useRef<HTMLDivElement>(null);
@@ -411,7 +413,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
       const mature=p.cropId && p.growthDays>=getEffectiveGrowDays(p,CROP_MAP[p.cropId]);
       const thirsty=p.cropId && !mature && !p.watered && state.weather!=='RAINY';
       const selected=destination===p.index || (!paused && destination===null && focus?.id===p.index);
-      return <button key={p.index} data-plot={p.index} disabled={paused}
+      return <button data-coach={coach===p.index} key={p.index} data-plot={p.index} disabled={paused}
         aria-label={`แปลง ${p.index+1} ${p.cropId?CROP_MAP[p.cropId].nameTh :'ว่าง'}${mature?' พร้อมเก็บ':thirsty?' ต้องรดน้ำ':''}`}
         onClick={()=>{
           input.stop();
@@ -453,13 +455,6 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
     <output data-stats={stats} className="pointer-events-none absolute left-2 top-[136px] md:top-[78px] rounded-full bg-[#342717c9] px-3 py-1 text-xs text-white">
       {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}<span className="hidden lg:inline [@media(any-pointer:coarse)]:hidden"> · WASD / ↑↓←→ เดิน · E ทำงาน</span>
     </output>
-    {state.tutorialStep !== null && !paused && !last && state.activeTool !== 'SEED' && (
-      <div className="garden-tip absolute bottom-[99px] md:bottom-[110px] pointer-events-none inset-x-0 text-center">
-        <span className="rounded-full bg-[#fff7e4ed] px-4 py-2 text-sm text-[#463624] shadow">
-          {['แตะหัวไชเท้าสีขาวเพื่อเก็บเกี่ยว','เลือกจอบแล้วแตะแปลงหญ้า','เลือกเมล็ดแล้วแตะดินที่พรวนไว้','เลือกบัวรดน้ำแล้วแตะต้นกล้า','กดเข้านอนเพื่อจบวัน'][state.tutorialStep]}
-        </span>
-      </div>
-    )}
     {last && <div role="status" className="absolute top-[38%] left-1/2 -translate-x-1/2 rounded-xl px-4 py-2 bg-[#fff6e4] text-[#503620] shadow pointer-events-none text-sm">{last.text}</div>}
   </div>
 }

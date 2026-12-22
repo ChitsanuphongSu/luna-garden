@@ -90,7 +90,7 @@ function simulateRun(seed: number): SimMetrics {
   try {
     let state = createNewGameState();
     state.screen = 'PLAYING';
-    state.tutorialStep = null;
+    state.lesson.status = 'skipped';
 
     const metrics: SimMetrics = {
       firstLandDay: null,

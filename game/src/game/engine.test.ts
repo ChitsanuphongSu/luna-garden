@@ -201,7 +201,7 @@ describe('migrateSave', () => {
       ownedDecors: ['white_fence', 'rose_arch'],
       placedDecors: ['white_fence', 'rose_arch'],
       decorSlots: undefined,
-      tutorialStep: undefined,
+      lesson: undefined, tutorialStep: undefined,
       plots: base.plots.map((p, idx) =>
         idx === 0
           ? { ...p, tilled: true, cropId: 'radish', growthDays: 99, seasonPenalty: 0 }
@@ -220,7 +220,7 @@ describe('migrateSave', () => {
     assert.deepEqual(migrated.placedDecors.sort(), ['rose_arch', 'white_fence']);
     assert.equal(migrated.plots[0].growthDays, CROP_MAP.radish.growDays);
     assert.equal(migrated.plots[1].growthDays, CROP_MAP.corn.growDays + 1);
-    assert.equal(migrated.tutorialStep, null); // Day 5 veteran skips tutorial
+    assert.equal(migrated.lesson.status, 'skipped'); // Day 5 veteran skips tutorial
     assert.equal(migrated.activeModal, 'NONE'); // Transient modal stripped
   });
 
@@ -264,5 +264,111 @@ describe('pricing, AoE, and inventory helpers', () => {
     assert.equal(plan.keptCount, 1);
     assert.equal(plan.soldCount, 3);
     assert.deepEqual(plan.nextHarvested.radish, { normal: 1, golden: 0 });
+  });
+});
+
+import {current,jobAction,lesson,progress,restoreLesson,saleProof,tip} from './lessons';
+
+describe('Mochi lessons and noticeboard',()=>{
+  function start(){
+    const s=createNewGameState();s.screen='PLAYING';
+    return s;
+  }
+  it('finds a lost basket in the plaza once and requires the whole bouquet',()=>{
+    const a=jobAction(start(),'basket','accept',1);
+    assert.equal(jobAction(a,'basket','find',1),a);
+    const b=jobAction({...a,locationId:'plaza'},'basket','find',1);
+    const c=jobAction(migrateSave(b),'basket','deliver',1);
+    assert.equal(c.coins,a.coins+15);
+    assert.equal(jobAction(c,'basket','deliver',1),c);
+    const d=jobAction(c,'bouquet','accept',1);
+    d.harvested.strawberry={normal:1,golden:0};
+    assert.equal(jobAction(d,'bouquet','deliver',1),d);
+    d.harvested.strawberry.golden++;
+    assert.deepEqual(jobAction(d,'bouquet','deliver',1).harvested.strawberry,{normal:0,golden:0});
+  });
+  it('offers practice when broke, respects a full garden and leaves skipped lessons alone',()=>{
+    const s=start();
+    s.plots.forEach(x=>{x.cropId=null;x.growthDays=0});
+    s.seeds={};s.harvested={};s.coins=0;
+    assert.equal(tip(s).step,'buy');
+    s.plots.forEach(x=>{x.cropId='carrot';x.watered=true});
+    assert.equal(tip(s).step,'sleep');
+    s.lesson.status='skipped';
+    assert.equal(progress(s,{...s,day:2}).lesson,s.lesson);
+  });
+  it('migrates the five old steps, leaving previous opt-outs alone',()=>{
+    ['harvest','hoe','plant','water','sleep'].forEach((step,i)=>assert.equal(restoreLesson(null,i).step,step));
+    assert.equal(restoreLesson(undefined,null).status,'skipped');
+    assert.equal(restoreLesson(undefined,undefined).status,'skipped');
+  });
+  it('requires a real sale and a successful seed award, including reverse order and reload',()=>{
+    const s=start();
+    assert.equal(saleProof(s,0,0),s.lesson);
+    assert.equal(progress(s,{...s,activeModal:'SHOP'}).lesson.proof.sell,undefined);
+    const fail=progress(s,{...s,breedFailCount:1,fertilizerCount:3});
+    assert.ok(!fail.lesson.proof.breed);
+    const result=progress(fail,{...fail,seeds:{...s.seeds,crystal_radish:2},
+      hybridDiscoveryBanner:{cropId:'crystal_radish',totalSeeds:2,isNew:true,bonusSeed:false,fertilizerBonus:false}});
+    const reload=migrateSave(result);
+    reload.screen='PLAYING';
+    assert.equal(reload.lesson.proof.breed,true);
+    assert.equal(progress(reload,{...reload,coins:reload.coins+10,lesson:saleProof(reload,10,1)}).lesson.status,'completed');
+  });
+  it('protects the practice pair while selling the only radish, with opt out',()=>{
+    const s=start();
+    for(const id of ['radish','carrot','strawberry'])s.harvested[id]={normal:1,golden:0};
+    const opts={keepOneForBreeding:false,keepForOrders:false,trainingPair:true};
+    const plan=computeSellAllPlan(s,opts);
+    assert.equal(plan.soldCount,1);
+    assert.equal(plan.totalEarned,getSellPrice(CROP_MAP.radish,'normal',s));
+    assert.deepEqual(Object.keys(plan.nextHarvested).sort(),['carrot','strawberry']);
+    assert.equal(computeSellAllPlan(s,{...opts,trainingPair:false}).soldCount,3);
+  });
+  it('uses actual maturity and moisture with rain, pet watering and fertilizer',()=>{
+    const s=start();
+    s.lesson.proof.sell=true;
+    s.plots[6].cropId='strawberry';s.plots[6].growthDays=0;
+    assert.equal(tip(s).step,'water');
+    for(const p of s.plots)p.watered=true;
+    s.tomorrowWeather='RAINY';
+    assert.equal(tip(advanceToNextDay(s)).step,'sleep');
+    s.tomorrowWeather='SUNNY';
+    const next=advanceToNextDay(s);
+    assert.equal(tip(next).step,'sleep');
+    s.plots[7].fertilized=true;
+    assert.equal(tip(advanceToNextDay(s)).index,7);
+  });
+  it('counts only new harvests, persists the seven-day deadline through a season and ignores old rounds',()=>{
+    const s=start();s.day=7;
+    const a=jobAction(s,'weekly','accept',7);
+    const b=progress(a,{...a,todayStats:{...s.todayStats,harvestedCount:3}});
+    const reload=migrateSave({...b,day:13});
+    assert.equal(current(reload,'weekly')?.progress,3);
+    reload.day=14;
+    assert.equal(current(reload,'weekly'),undefined);
+    const newer=jobAction(reload,'weekly','accept',14);
+    assert.equal(jobAction(newer,'weekly','deliver',7),newer);
+  });
+  it('reserves accepted produce and credits delivery once without a sale',()=>{
+    const a=jobAction(start(),'daily','accept',1);
+    a.harvested.radish={normal:1,golden:0};
+    assert.equal(computeSellAllPlan(a,{keepForOrders:false,keepOneForBreeding:false}).soldCount,0);
+    const b=progress(a,jobAction(a,'daily','deliver',1));
+    assert.equal(b.coins,a.coins+12);
+    assert.equal(b.bonds.shopkeeper.score,a.bonds.shopkeeper.score+5);
+    assert.equal(b.harvested.radish.normal,0);
+    assert.ok(!b.lesson.proof.sell);
+    assert.equal(jobAction(b,'daily','deliver',1),b);
+  });
+  it('saves partial mill contributions indefinitely, including golden items',()=>{
+    const a=jobAction(start(),'mill','accept',1);
+    a.harvested.carrot={normal:1,golden:1};
+    const b=migrateSave({...jobAction(a,'mill','deliver',1),day:30});
+    assert.equal(current(b,'mill')?.progress,2);
+    b.harvested.carrot={normal:3,golden:0};
+    const c=jobAction(b,'mill','deliver',1);
+    assert.equal(c.coins,a.coins+100);
+    assert.equal(jobAction(c,'mill','deliver',1),c);
   });
 });

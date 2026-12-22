@@ -1,3 +1,4 @@
+import {count,reserved} from '../game/lessons';
 import {ResidentPortrait} from './ResidentPortrait';
 import React, { useMemo, useState } from 'react';
 import {
@@ -68,8 +69,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 }) => {
   const [tab, setTab] = useState<ShopSubTab>(initialTab);
   const [sellAllModalOpen, setSellAllModalOpen] = useState(false);
-  const [keepOneForBreeding, setKeepOneForBreeding] = useState(true);
-  const [keepForOrders, setKeepForOrders] = useState(true);
+  const openingReceipt=React.useRef(state.lesson.receipt);
+  const newSale=state.lesson.receipt!==openingReceipt.current;
+  const training=state.lesson.status==='active' && !state.lesson.proof.breed;
+  const [trainingPair,setTrainingPair]=useState(training);
+  const [keepOneForBreeding, setKeepOneForBreeding] = useState(!training);
+  const [keepForOrders, setKeepForOrders] = useState(!training);
 
   // Eligible seeds to buy: All base crops (sorted with in-season first!) + discovered hybrid crops
   const sortedBaseSeeds = [...BASE_CROPS].sort((a, b) => {
@@ -98,8 +103,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   }, 0);
 
   const sellAllPreview = useMemo(
-    () => computeSellAllPlan(state, { keepOneForBreeding, keepForOrders }),
-    [state, keepOneForBreeding, keepForOrders]
+    () => computeSellAllPlan(state, { keepOneForBreeding, keepForOrders,trainingPair:trainingPair&&!keepOneForBreeding }),
+    [state, keepOneForBreeding, keepForOrders,trainingPair]
   );
 
   const tabs: { id: ShopSubTab; label: string; icon: React.ReactNode }[] = [
@@ -113,7 +118,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const handleConfirmSellAll = () => {
     if (sellAllPreview.soldCount <= 0) return;
-    onSellAllCrops({ keepOneForBreeding, keepForOrders });
+    onSellAllCrops({ keepOneForBreeding, keepForOrders,trainingPair:trainingPair&&!keepOneForBreeding });
     setSellAllModalOpen(false);
   };
 
@@ -347,6 +352,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           )}
 
           {/* TAB 2: SELL HARVESTED BARN */}
+          {(newSale||state.lesson.status==='active') && <div className="coach-inline" role="status">โมจิ · {newSale&&state.lesson.receipt?
+            <>ขายสำเร็จ {state.lesson.receipt.before} → {state.lesson.receipt.after} เหรียญ</>:
+            state.lesson.step==='buy'?'ซื้อเมล็ดที่ขาดแล้วกลับไปปลูกในสวน':'เลือกยุ้งฉางขายผัก แล้วกดขาย 1 ใต้ผักที่มี'+(training?' เก็บแครอทและสตรอว์เบอร์รีไว้ผสมนะ':'')}</div>}
           {tab === 'SELL' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3d2ba] bg-[#fbf5e6] p-4">
@@ -405,12 +413,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
-                            onClick={() => onSellCrop(item.cropId, item.quality, 1)}
+                            disabled={count(state,item.cropId)<=reserved(state,item.cropId)} onClick={() => onSellCrop(item.cropId, item.quality, 1)}
                             className="min-h-[44px] rounded-xl bg-[#549266] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#437c54] whitespace-nowrap tabular-nums cursor-pointer"
                           >
                             ขาย 1 (+{unitPrice})
                           </button>
-                          {item.count > 1 && (
+                          {item.count > 1 && !reserved(state,item.cropId) && (
                             <button
                               type="button"
                               onClick={() =>
@@ -685,6 +693,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
 
           <div className="mt-4 space-y-2.5 rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={trainingPair} onChange={e=>setTrainingPair(e.target.checked)}/>เก็บแครอทและสตรอว์เบอร์รีอย่างละ 1 สำหรับฝึกผสม</label>
             <label className="flex min-h-[44px] items-center gap-2.5 text-xs sm:text-sm text-[#46362c] cursor-pointer">
               <input
                 type="checkbox"

@@ -1,3 +1,4 @@
+import {JobBoard} from './JobBoard';
 import {patron} from '../game/village';
 import {residents} from '../game/residents';
 import React from 'react';
@@ -9,6 +10,7 @@ import { ModalShell } from './ModalShell';
 import { CropIllustration, CustomerAvatar } from './StorybookArt';
 
 interface OrdersModalProps {
+  job:import('../game/lessons').JobHandler;
   state: GameState;
   onClose: () => void;
   onDeliverOrder: (orderId: string) => void;
@@ -19,7 +21,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
   state,
   onClose,
   onDeliverOrder,
-  onRefreshOrder,
+  job,onRefreshOrder,
 }) => {
   const hasFenceBonus = state.placedDecors.includes('white_fence');
 
@@ -61,6 +63,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
 
       {/* Orders List */}
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <JobBoard state={state} job={job}/>
         {state.orders.map((order) => {
           const canFulfill = order.items.every(
             (it) => getTotalHarvestedOfCrop(state.harvested, it.cropId) >= it.count

@@ -191,7 +191,8 @@ export interface GameState {
   permanentSellBonus: number;
   breedFailCount: number;
   triedPairs: string[]; // Canonical sorted 'cropA|cropB' keys of failed attempts
-  tutorialStep: number | null; // 0..4 for first-day guide, null when done/skipped
+  lesson: import('./lessons').Lesson;
+  board: import('./lessons').Board;
   activeTool: ToolId;
   selectedSeedId: string;
   activeModal: ModalTab;

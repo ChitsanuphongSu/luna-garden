@@ -7,7 +7,7 @@ import { ModalShell } from './ModalShell';
 interface SettingsModalProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
-  onReplayTutorial?: () => void;
+  onReplayTutorial?: (step:import('../game/lessons').Step) => void;
   onExport: () => void;
   onWardrobe: () => void;
   onResetGame: () => void;
@@ -21,6 +21,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onExport, onResetGame, onWardrobe,
   onClose,
 }) => {
+  const [chapter,chapterSet]=useState<import('../game/lessons').Step>('harvest');
   const prefs=usePreferences();
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -126,12 +127,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div>
               <div className="font-semibold text-[#46362c]">คำแนะนำเริ่มต้นจากน้องโมจิ</div>
               <div className="text-xs text-[#665345]">
-                เปิดบับเบิลแนะนำขั้นตอนทำสวนพื้นฐาน 5 ขั้นตอนอีกครั้ง
+                <select aria-label="เลือกบทเรียน" value={chapter} onChange={e=>chapterSet(e.target.value as typeof chapter)} className="mt-2 p-2 rounded-lg bg-white">
+                  <option value="harvest">เริ่มจากสวน</option><option value="sell">ขายผัก</option><option value="breed">ผสมพันธุ์</option>
+                </select><p>ฝึกซ้ำในสวนเดิมตามของที่มี</p>
               </div>
             </div>
             <button
               type="button"
-              onClick={onReplayTutorial}
+              onClick={()=>onReplayTutorial(chapter)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#d7c1a3] bg-[#faf4e8] px-3.5 py-2 text-xs font-semibold text-[#46362c] hover:bg-[#efe3ce] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookOpen className="h-4 w-4 text-[#549266]" />
