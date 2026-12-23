@@ -951,7 +951,7 @@ export function useGameActions() {
       handleCloseModal,
       travel:(locationId:Location,spawnId='entrance')=>applyTransition(prev=>({
         next:{...prev,locationId,spawnId,activeModal:'NONE',
-          visited:locationId==='plaza'||locationId==='creek'||prev.visited.includes(locationId)?prev.visited:[...prev.visited,locationId]},
+          visited:locationId==='kitchen'||locationId==='plaza'||locationId==='creek'||prev.visited.includes(locationId)?prev.visited:[...prev.visited,locationId]},
       })),
       greet:(id:Villager,gift?:Gift)=>applyTransition(prev=>({next:socialize(prev,id,gift)})),
       handleClickExpandSign,
@@ -972,7 +972,7 @@ export function useGameActions() {
         const next=operate(prev,action);
         if(next===prev||!explore)return {next};
         if(action==='land')return {next:{...next,locationId:'creek',spawnId:'entrance',activeModal:'NONE'}};
-        if(typeof action==='object'&&'cook' in action&&prev.locationId==='creek')
+        if(typeof action==='object'&&'cook' in action&&(prev.locationId==='kitchen'||prev.locationId==='creek'))
           return {next:{...next,activeModal:'NONE'},effects:{sounds:[()=>soundFX.playClick()]}};
         return {next};
       }),

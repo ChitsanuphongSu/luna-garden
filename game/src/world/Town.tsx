@@ -1,3 +1,5 @@
+import {KitchenLife} from './KitchenLife';
+import {stations as kitchenStations,workplace} from './kitchen';
 import {CROP_MAP} from '../game/data';
 import {CreekBar,CreekLife} from './CreekLife';
 import {counter,pot,riverside,parcel} from './creekModels';
@@ -20,16 +22,21 @@ import {residents} from '../game/residents';
 import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
-export type Stop=Point & {tile?:number;name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
+export type Stop=Point & {dish?:Recipe;tile?:number;name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'enterKitchen'|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
 type Props={effects:PlotActionEffect[];message?:string;tool:(t:ToolId)=>void;seed:(id:string)=>void;fail:()=>void;revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
   const list:Stop[]=[];
   const add=(task:Stop['task'],name:string,x=0,z=-1.66,verb='ใช้')=>list.push({x,z,task,name,verb});
   const paths=new Map<Stop,Point[]>();
+  if(where==='kitchen'){
+    add('exit','สวนริมห้วย',0,3.5,'ออก');
+    for(const station of kitchenStations)list.push({...station,z:-1.62,verb:'เลือกสูตร'});
+    return {list,paths};
+  }
   if(where==='creek'){
     add('exit','กลับหมู่บ้าน',-7.5,3.5,'ข้ามสะพาน');
-    add('CREEK','โรงครัว',counter.x,counter.z,'ทำอาหาร');
+    add('enterKitchen','โรงครัว',counter.x,counter.z,'เข้า');
     for(const tile of state.business.plots){
       const [x,z]=center(tile,false);
       list.push({x,z,name:'แปลง '+(tile.index+1),tile:tile.index,verb:'ทำสวน'});
@@ -84,9 +91,9 @@ export default function Town(props:Props){
   const low=quality==='low'||(quality==='auto'&&innerWidth<900);
   const orders=customers(state.business,state.day).map(b=>b.npc+b.lot.jobId).join(',');
   const site=useMemo(()=>stations(state),[props.revision,state.locationId,creek?'':state.timePhase,state.board.basket,orders]);
-  const buttons=useRef<(HTMLButtonElement|null)[]>([]);
+  const buttons=useMemo(()=>({current:[] as (HTMLButtonElement|null)[]}),[site]);
   const sign=useRef<HTMLOutputElement>(null);
-  const aim=useRef<number|undefined>(undefined);
+  const aim=useMemo(()=>({current:undefined as number|undefined}),[site]);
   const target=site.list[active??-1];
   function bedName(i:number){
     const p=state.business.plots[i];
@@ -111,8 +118,8 @@ export default function Town(props:Props){
     {(outside||creek) && state.weather==='RAINY' && <WeatherParticles season={state.season} weather="RAINY"/>}
     <output ref={sign} className="town-route" hidden/>
     {site.list.map((s,i)=><button key={s.name} ref={b=>{buttons.current[i]=b}} disabled={paused}
-      data-stop={s.door??s.npc??s.task??s.tile} data-tile={s.tile} data-focus={i===active} className={'town-stop'+(s.npc?' villager':'')}
-      aria-label={'เดินไป'+(s.tile!==undefined?bedName(s.tile):s.name)} onClick={()=>{aim.current=i;zoom(false)}}>{s.tile!==undefined?s.tile+1:s.name}</button>)}
+      data-stop={s.door??s.npc??s.dish??s.task??s.tile} data-tile={s.tile} data-focus={i===active} className={'town-stop'+(s.npc?' villager':'')}
+      aria-label={'เดินไป'+(s.tile!==undefined?bedName(s.tile):s.name)} onClick={()=>{aim.current=i;zoom(false)}}>{s.tile===undefined?s.name:state.business.plots[s.tile]?.quality==='golden'?'★':s.tile+1}</button>)}
     {outside && <button className="town-zoom" onClick={()=>zoom(v=>!v)}>{wide?'ดูใกล้':'มองทั้งหมู่บ้าน'}</button>}
     {creek&&!paused&&<CreekBar {...props}/>}
     {!paused && <GardenStick tray={false} input={input} focus={target&&{...target,id:active!}}/>}
@@ -132,6 +139,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   wide:boolean;set:(i?:number)=>void;aim:React.MutableRefObject<number|undefined>;
 }){
   const {camera,size,gl}=useThree(),location=state.locationId,outside=location==='plaza';
+  const insideKitchen=location==='kitchen';
   const creek=location==='creek',terrain=creek?'creek':!outside;
   const {quality}=usePreferences();
   const shadow=quality==='low'?512:quality==='medium'||(quality==='auto'&&size.width<900)?1024:2048;
@@ -146,7 +154,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const farmer=useMemo(()=>dressedFarmer(state.avatar??undefined,true),[state.avatar]);
   // Keep the plaza on the same WebGL context during room visits.
   const breeze=useMemo(()=>({value:0}),[]);
-  const plaza=useMemo(()=>creek?new T.Group():village(night,state.season,breeze),[creek,night,state.season,breeze]);
+  const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze),[creek,insideKitchen,night,state.season,breeze]);
   const interior=useMemo(()=>location==='plaza'?null:location==='creek'?riverside(night,state.season,breeze):room(location,night),[location,night,state.season,breeze]);
   const landscape=interior??plaza;
   const scenery=creek?landscape:plaza;
@@ -169,17 +177,17 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const cooking=useMemo(()=>({remaining:0,recipe:undefined as Recipe|undefined,approach:false}),[pos]);
   const newest=state.business.lots.filter(l=>l.status==='cooking').at(-1);
   const previousJob=useRef(newest?.jobId);
-  const memory=useMemo(()=>({path:[] as Point[],zoom:1,x:pos.x,z:pos.z,
+  const memory=useMemo(()=>({path:[] as Point[],zoom:1,angle:0,x:pos.x,z:pos.z,
     pin:site.list.findIndex(s=>s.door===state.spawnId),focus:-2,goal:-1}),[pos,site,state.spawnId]);
   useEffect(()=>{
-    if(creek&&newest&&newest.jobId!==previousJob.current){
+    if((creek||insideKitchen)&&newest&&newest.jobId!==previousJob.current){
       cooking.approach=true;
       cooking.recipe=newest.recipeId;
-      memory.path=route(pos,counter,'creek');
+      memory.path=insideKitchen?route(pos,workplace(newest.recipeId).stand,true):route(pos,counter,'creek');
       memory.goal=memory.pin=-1;
     }
     previousJob.current=newest?.jobId;
-  },[creek,newest,cooking,memory,pos]);
+  },[creek,insideKitchen,newest,cooking,memory,pos]);
   useEffect(()=>()=>release(plaza),[plaza]);
   useEffect(()=>()=>{if(interior)release(interior)},[interior]);
   useEffect(()=>()=>release(farmer.base),[farmer]);
@@ -261,11 +269,13 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
         if(s.tile!==undefined&&dist(pos,s)<=1.48)use(s);
       }
     }
+    const spot=insideKitchen&&cooking.recipe?workplace(cooking.recipe):undefined;
     if(cooking.approach&&!m.path.length){
       cooking.approach=false;
-      if(dist(pos,counter)<.5){
+      if(dist(pos,spot?.stand??counter)<.5){
         cooking.remaining=reduced?1.3:3.4;
-        pos.yaw=Math.atan2(pot.x-pos.x,pot.z-pos.z);
+        const target=spot?.work??pot;
+        pos.yaw=Math.atan2(target.x-pos.x,target.z-pos.z);
       }
     }
     cooking.remaining=Math.max(0,cooking.remaining-dt);
@@ -306,6 +316,9 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
         const lift=reduced?0:Math.sin(Math.min(1,guest.shopping/1.6)*Math.PI);
         rig.neck.rotation.x+=.24*lift;
         rig.followHands(.84*lift+.45*turn);
+        if(guest.order?.favorite&&!reduced&&guest.shopping>1.6){
+          rig.base.position.y+=.18*Math.max(0,Math.sin((guest.shopping-1.6)*7));
+        }
         rig.emote(0,guest.shopping>=1.6?1:0,.38);
       }else if(guest.wave>0){
         if(!paused)guest.wave=Math.max(0,guest.wave-dt);
@@ -318,7 +331,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
       const goal=list[m.goal];
       const serving=guests.find(g=>g.shopping>0&&g.shopping<4.5&&dist(pos,g.s)<8);
       const info=cooking.remaining&&cooking.recipe?'กำลังทำ'+recipes[cooking.recipe].name:
-        serving?.order?serving.s.name+(serving.shopping<1.6?' กำลังเลือก':' จอง')+recipes[serving.order.lot.recipeId].name:'';
+        serving?.order?serving.s.name+(serving.shopping<1.6?' กำลังเลือก':' จอง')+recipes[serving.order.lot.recipeId].name+(serving.order.favorite?' ♥':''):'';
       sign.current.hidden=!goal&&!info;
       if(!goal&&sign.current.textContent!==info)sign.current.textContent=info;
       if(goal){
@@ -353,11 +366,17 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
     const damp=(a:number,b:number)=>reduced?b:T.MathUtils.damp(a,b,8,dt);
     const companion=list[best];
     const focus=outside && !wide && companion?.npc?companion:pos;
-    m.x=damp(m.x,creek?(cooking.remaining?-1.25:T.MathUtils.clamp(pos.x,-4,3)):!outside||wide?0:T.MathUtils.clamp((pos.x+focus.x)/2,-16,16));
-    m.z=damp(m.z,creek?(cooking.remaining?-1.22:T.MathUtils.clamp(pos.z,-1.35,w>h?1.95:3)):!outside||wide?0:(pos.z+focus.z)/2);
+    if(!insideKitchen)m.x=damp(m.x,creek?(cooking.remaining?-1.25:T.MathUtils.clamp(pos.x,-4,3)):!outside||wide?0:T.MathUtils.clamp((pos.x+focus.x)/2,-16,16));
+    if(!insideKitchen)m.z=damp(m.z,creek?(cooking.remaining?-1.22:T.MathUtils.clamp(pos.z,-1.35,w>h?1.95:3)):!outside||wide?0:(pos.z+focus.z)/2);
     m.zoom=damp(m.zoom,cooking.remaining?1.85:focus===pos?1:1.15);
     camera.layers.enable(1);
-    camera.position.set(m.x,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
+    if(insideKitchen){
+      const zoom=spot&&cooking.remaining;
+      m.x=damp(m.x,zoom?spot!.work.x-.43:0);
+      m.z=damp(m.z,zoom?-1.32:0);
+    }
+    m.angle=damp(m.angle,insideKitchen&&cooking.remaining?21:0);
+    camera.position.set(m.x+m.angle,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
     camera.zoom=scale*(wide?1:m.zoom);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     if(outside||creek)view(farmer.base.position,mochi.base.position);
     const placed:{x:number;y:number;width:number}[]=[];
@@ -365,7 +384,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
       const el=buttons.current[i];if(!el)return;
       const facade=!!s.door;
       const aboveDoor=facade && !wide;
-      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?(celebrating.has(s)?3.74:2.82):creek?s.tile!==undefined?.49:s.task==='CREEK'?2.76:.48:s.task==='exit'?.28:s.task==='market'&&outside?3.64:outside?.17:2.05,
+      point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?(celebrating.has(s)?3.74:2.82):creek?s.tile!==undefined?.49:s.task==='enterKitchen'?2.76:.48:s.task==='exit'?.28:s.task==='market'&&outside?3.64:outside?.17:2.05,
         s.z+(facade?-.45:s.door?.89:0)).project(camera);
       const hidden=cooking.remaining>0||Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
       if(el.hidden!==!!hidden)el.hidden=!!hidden;
@@ -375,15 +394,14 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
       let y=(1-point.y)*h/2;
       if(s.tile!==undefined){
         const status=state.business.plots[s.tile];
-        const mark=status.quality==='golden'?'★':String(s.tile+1);
         const shade=Math.abs(pos.x-s.x)<.75 && s.z<=pos.z+.45 && s.z>=pos.z-2.15 ? '0.15':'1';
         if(el.style.opacity!==shade)el.style.opacity=shade;
         const wet=status.watered?'yes':'no';
         if(el.dataset.wet!==wet)el.dataset.wet=wet;
-        if(el.textContent!==mark)el.textContent=mark;
       }
+      if(insideKitchen&&s.dish)y=Math.max(y,w<650?196:127);
       if(!wide&&s.tile===undefined){
-        if(creek&&s.task==='CREEK'){
+        if(creek&&s.task==='enterKitchen'){
           const belowNav=h<490?132:w<650?201:144;
           y=Math.max(y,x<355?belowNav:h<490?85:130);
         }
@@ -403,6 +421,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
     });
   },-1);
   return <>
+    {insideKitchen&&<KitchenLife {...{farmer,cooking,reduced}}/>}
     {creek&&<CreekLife {...{state,farmer,mochi,effects,breeze,paused,reduced,cooking}}/>}
     {creek&&night&&<pointLight position={[-1,2,-1]} intensity={11} distance={6} color="#ffa758"/>}
     <color attach="background" args={[night?'#232145':outside?'#86b075':'#705156']}/>

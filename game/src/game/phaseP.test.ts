@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {customers,operate,quote,stock,raw,price,margin,LAND,millOpen,cornDue,type Recipe} from './business';
+import {fans,tastes,recipeIds,customers,operate,quote,stock,raw,price,margin,LAND,millOpen,cornDue,type Recipe} from './business';
 import {advanceToNextDay,createNewGameState,getAffectedIndices,getSellPrice} from './engine';
 import {parseSave,serialize} from './storage';
 import {jobAction} from './lessons';
@@ -227,4 +227,57 @@ test('customer reservations follow price, do not pay early and match settled rec
   assert.equal(stock(closed.business,'jam').length,1);
   assert.deepEqual(customers(closed.business,closed.day),[]);
   assert.equal(advanceToNextDay(closed).coins,closed.coins);
+});
+
+import {workplace,stations as cookingStations} from '../world/kitchen';
+test('kitchen entry, work surfaces, exit and save stay reachable with purchased land',()=>{
+  assert.equal(reload({...createNewGameState(),locationId:'kitchen'}).locationId,'plaza');
+  const entered=reload({...base(),locationId:'kitchen'});
+  assert.equal(entered.locationId,'kitchen');
+  const queued=reload(cook(entered,'soup'));
+  assert.equal(queued.locationId,'kitchen');
+  assert.equal(queued.business.lots.length,1);
+  const outside=spawn('creek','kitchen');
+  assert.ok(walkable(outside,'creek'));
+  assert.ok(route(outside,{x:-7.5,z:3.5},'creek').length);
+  for(const recipe of recipeIds){
+    const {stand}=workplace(recipe);
+    assert.ok(walkable(stand,true));
+    assert.ok(route(spawn('kitchen','entrance'),stand,true).length);
+    assert.ok(route(stand,{x:0,z:3},true).length);
+    for(const dest of cookingStations){
+      const path=route(stand,{x:dest.x,z:-1},true);
+      assert.ok(path.length&&path.every(p=>walkable(p,true)));
+    }
+  }
+});
+
+test('every recipe has fans, unique buyers favor products without changing demand or paying early',()=>{
+  for(const npc of ids)assert.equal(new Set(tastes[npc]).size,2);
+  for(const id of recipeIds)assert.ok(fans(id).length>=2);
+  let s=collect(advanceToNextDay(cook(cook(cook(base(),'cake'),'cake'),'cake')));
+  const first=stock(s.business,'cake')[0];
+  s=operate(s,{list:'cake',qty:3,rate:90,first:first.jobId});
+  const buyers=customers(s.business,s.day);
+  assert.equal(new Set(buyers.map(b=>b.npc)).size,3);
+  assert.equal(buyers.filter(b=>b.favorite).length,2);
+  for(const npc of ids)assert.equal(s.bonds[npc].score,0);
+  const next=reload(advanceToNextDay(reload(s)));
+  for(const npc of ids)assert.equal(next.bonds[npc].score,Number(fans('cake').includes(npc)));
+  assert.equal(next.coins,s.coins+3*price(first,90));
+  assert.deepEqual(advanceToNextDay(next).bonds,next.bonds);
+});
+
+test('a removed listing pays no affinity, favorite sale caps at 100 and rotates the matching buyer',()=>{
+  let s=collect(advanceToNextDay(cook(base(),'soup')));
+  const first=stock(s.business,'soup')[0].jobId;
+  s=operate(s,{list:'soup',qty:1,rate:120,first});
+  const npc=customers(s.business,s.day)[0].npc;
+  assert.ok(fans('soup').includes(npc));
+  assert.notEqual(customers(s.business,s.day+1)[0].npc,npc);
+  s.bonds[npc].score=99;
+  assert.equal(advanceToNextDay(operate(s,{remove:first})).bonds[npc].score,99);
+  assert.equal(advanceToNextDay(s).bonds[npc].score,100);
+  s.bonds[npc].score=100;
+  assert.equal(advanceToNextDay(s).bonds[npc].score,100);
 });

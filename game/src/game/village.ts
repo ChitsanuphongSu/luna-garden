@@ -20,7 +20,7 @@ export const places={
   win:['โรงสีของวิน',15.5,6,'#f8a640'],
 } as const;
 export type Door=keyof typeof places;
-export type Location='plaza'|'creek'|Door;
+export type Location='plaza'|'creek'|'kitchen'|Door;
 export const doors=(Object.keys(places) as Door[]).map(id=>{
   const [name,x,z,color]=places[id];
   return {id,name,x,z,color,from:'plaza' as const,to:id,spawn:'entrance',facing:Math.PI,open:true};
@@ -28,6 +28,7 @@ export const doors=(Object.keys(places) as Door[]).map(id=>{
 export const bridges=[-7,0,8];
 export const center={x:0,z:3};
 export function spawn(location:Location,entry:string){
+  if(location==='creek'&&entry==='kitchen')return {x:-2,z:-.75,yaw:0};
   if(location==='creek')return {x:-3,z:3.5,yaw:2.3};
   if(location==='plaza'&&entry==='stall')return {x:1,z:10.75,yaw:2.4};
   if(location==='plaza'&&entry==='creek')return {x:11.5,z:8,yaw:-Math.PI/2};
@@ -39,8 +40,8 @@ export function visitedDoors(raw:unknown,location:unknown){
   return doors.filter(d=>d.id==='garden'||d.id===location||(Array.isArray(raw)&&raw.includes(d.id))).map(d=>d.id);
 }
 export function restoreLocation(location:unknown,entry:unknown){
-  const locationId:Location=location===undefined?'garden':location==='creek'?'creek':typeof location==='string' && Object.hasOwn(places,location)?location as Door:'plaza';
-  const spawnId=locationId==='plaza' && (entry==='creek'||entry==='stall'||doors.some(d=>d.id===entry))?String(entry):'entrance';
+  const locationId:Location=location===undefined?'garden':location==='creek'||location==='kitchen'?location:typeof location==='string' && Object.hasOwn(places,location)?location as Door:'plaza';
+  const spawnId=locationId==='creek'&&entry==='kitchen'?'kitchen':locationId==='plaza' && (entry==='creek'||entry==='stall'||doors.some(d=>d.id===entry))?String(entry):'entrance';
   return {locationId,spawnId};
 }
 export type Terrain=boolean|'creek';

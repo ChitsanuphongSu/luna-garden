@@ -15,7 +15,7 @@ server = ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='dist'))
 Thread(target=server.serve_forever,daemon=True).start()
 fixture=json.loads(subprocess.check_output(['node','--import','tsx','scripts/phase-o-fixture.ts'],encoding='utf8'))
 fixture.pop('business',None)
-fixture['harvested']={key:dict(normal=6,golden=2) for key in ('pumpkin','carrot','strawberry')}
+fixture['harvested']={key:dict(normal=6,golden=2) for key in ('pumpkin','carrot','strawberry','sweet_potato','garlic','corn')}
 fixture['seeds']['carrot']=4
 key='luna-garden-save-v3'
 
@@ -40,7 +40,7 @@ def run(browser,w,h,world):
     def shot(label):
         page.wait_for_timeout(400)
         assert page.evaluate("()=>[...document.querySelectorAll('.creek section,.creek article')].every(el=>el.scrollWidth<=el.clientWidth+1)")
-        page.screenshot(path=f'../docs/Phase Reports/P1-{w}-{label}.jpg',quality=85)
+        page.screenshot(path=f'../docs/Phase Reports/P2-{w}-{label}.jpg',quality=85)
     def sleep():
         btn('ปิดสวนริมห้วย')
         click('เข้านอนข้ามวัน')
@@ -100,16 +100,63 @@ def run(browser,w,h,world):
         page.wait_for_timeout(600)
         shot('night')
         btn('ดูแสงกลางวัน')
-        walk('CREEK','โรงครัว')
+        walk('enterKitchen','โรงครัว')
+        room=page.locator('[data-town=kitchen]')
+        room.wait_for()
+        page.wait_for_timeout(1100)
+        assert room.locator('[data-stop=cake]').text_content()=='เตาอบ'
+        assert room.locator('[data-stop=jam]').text_content()=='โต๊ะแปรรูป'
+        shot('inside')
+        walk('soup','เตาต้ม')
         click('สั่งผลิต · 16 เหรียญ')
         page.get_by_text('กำลังทำซุปฟักทอง',exact=True).wait_for()
+        page.wait_for_timeout(550)
         shot('cook')
         assert save()['harvested']['carrot']==dict(normal=5,golden=2)
         page.reload()
         click('เข้าสวนต่อจากเดิม')
-        town.wait_for()
+        room.wait_for()
         page.wait_for_timeout(1500)
         assert len(save()['business']['lots'])==1
+        if w==1024:
+            for name,task,verb,fee in [('ขนมมันหวาน','cake','เตาอบ',14),('แยมสตรอว์เบอร์รี','jam','โต๊ะแปรรูป',18)]:
+                walk(task,verb)
+                click('สั่งผลิต · '+str(fee)+' เหรียญ')
+                page.get_by_text('กำลังทำ'+name,exact=True).wait_for()
+                page.wait_for_timeout(500)
+                shot(task)
+            assert len(save()['business']['lots'])==3
+            # Exercise unlocked stations with synthetic inventory in this disposable context.
+            def fixture_day(data):
+                page.evaluate('([k,s])=>localStorage.setItem(k,JSON.stringify(s))',[key,data])
+                page.reload()
+                click('เข้าสวนต่อจากเดิม')
+                room.wait_for()
+                page.wait_for_timeout(1200)
+            data=save()
+            data['business'].update(mill=True,bread=True,hive=True,rod=True,lots=[])
+            fixture_day(data)
+            def advanced(task,verb,dish,name,fee):
+                walk(task,verb)
+                page.locator('.kitchen aside button').filter(has_text=name).click()
+                click('สั่งผลิต · '+str(fee)+' เหรียญ')
+                page.get_by_text('กำลังทำ'+name,exact=True).wait_for()
+                page.wait_for_timeout(500)
+                shot(dish)
+                assert save()['business']['lots'][-1]['recipeId']==dish
+            advanced('jam','โต๊ะแปรรูป','flour','แป้งข้าวโพด',10)
+            advanced('jam','โต๊ะแปรรูป','honey','น้ำผึ้งดอกไม้',12)
+            advanced('soup','เตาต้ม','fish','ปลาอบสมุนไพร',15)
+            data=save()
+            data['day']+=1
+            for lot in data['business']['lots']:
+                lot['status']='stock'
+            fixture_day(data)
+            advanced('cake','เตาอบ','bread','ขนมปังน้ำผึ้ง',16)
+            assert len(save()['business']['lots'][-1]['parents'])==2
+        walk('exit','สวนริมห้วย')
+        town.wait_for()
+        page.wait_for_timeout(1000)
         walk('exit','กลับหมู่บ้าน')
         page.locator('[data-town=plaza]').wait_for()
         if w==1024:
@@ -155,6 +202,7 @@ def run(browser,w,h,world):
         lot=save()['business']['lots'][0]
         assert lot['status']=='listed'
         prev=save()['coins']
+        affinity=save()['bonds']['rose']['score']
         btn('ปิดสวนริมห้วย')
         page.goto(page.url.split('?')[0]+'?world=3d')
         click('เข้าสวนต่อจากเดิม')
@@ -162,7 +210,7 @@ def run(browser,w,h,world):
         click('ทางใต้ · แผงขาย')
         click('ไปดูลูกค้าที่แผงขาย')
         page.locator('[data-town=plaza]').wait_for()
-        page.get_by_text('โรส จองซุปฟักทอง',exact=True).wait_for(timeout=32000)
+        page.get_by_text('โรส จองซุปฟักทอง ♥',exact=True).wait_for(timeout=32000)
         shot('buyer')
         assert save()['coins']==prev and save()['business']['lots'][0]['status']=='listed'
         btn('แผนที่หมู่บ้าน')
@@ -179,6 +227,7 @@ def run(browser,w,h,world):
         assert after['coins']==prev+18+lot['fee']+65+sum(i['value'] for i in lot['inputs'])
         page.reload()
         wake()
+        assert save()['bonds']['rose']['score']==affinity+1
         assert save()['coins']==after['coins'] and not save()['business']['lots']
     assert not errors,errors
     ctx.close()

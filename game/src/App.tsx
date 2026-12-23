@@ -98,18 +98,21 @@ export default function App() {
     actions.travel(to,entry);
     reset(v=>v+1);
   }
+  const [initialDish,setDish]=useState<import('./game/business').Recipe>('soup');
   const creek=world&&state.locationId==='creek';
   function open(tab:Parameters<typeof actions.handleOpenModal>[0]){
     if(tab==='CREEK'&&world&&!creek&&state.business.plots.length)travel('creek');
     else actions.handleOpenModal(tab);
   }
   function useStop(s:Stop){
+    if(s.task==='enterKitchen'){travel('kitchen');return}
+    if(s.dish){setDish(s.dish);actions.handleOpenModal('CREEK');return}
     if(s.tile!==undefined){actions.creekTile(s.tile);return}
     if(s.task==='market')actions.openMarket();
     else if(s.task==='basket')actions.job('basket','find',current(state,'basket')?.start??0);
     else if(s.door)travel(s.door);
     else if(s.npc){actions.greet(s.npc);show(s.npc)}
-    else if(s.task==='exit')travel('plaza',state.locationId);
+    else if(s.task==='exit')travel(state.locationId==='kitchen'?'creek':'plaza',state.locationId);
     else if(s.task==='sleep')actions.requestSleep();
     else if(s.task==='closet')setEditor('edit');
     else if(s.task==='note')show('note');
@@ -243,7 +246,7 @@ export default function App() {
       />}
 
       {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
-        <Creek watch={world?()=>travel('plaza','stall'):undefined} kitchen={creek} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,world)} tile={actions.creekTile}
+        <Creek initial={state.locationId==='kitchen'?initialDish:undefined} watch={world?()=>travel('plaza','stall'):undefined} kitchen={creek||state.locationId==='kitchen'} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,world)} tile={actions.creekTile}
           tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
       {/* Active Feature Modals */}
       {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}

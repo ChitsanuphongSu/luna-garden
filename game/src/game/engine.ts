@@ -1,3 +1,4 @@
+import {residents} from './residents';
 import {getSellPrice} from './pricing';
 export {getSellPrice} from './pricing';
 import {areas} from './data';
@@ -612,7 +613,7 @@ export function migrateSave(raw: unknown): GameState {
     ...defaults,
     saveVersion: CURRENT_SAVE_VERSION,
     visited:visitedDoors(raw.visited,raw.locationId),
-    ...restoreLocation(raw.locationId==='creek'&&!business.plots.length?'plaza':raw.locationId,raw.spawnId),
+    ...restoreLocation((raw.locationId==='creek'||raw.locationId==='kitchen')&&!business.plots.length?'plaza':raw.locationId,raw.spawnId),
     bonds:bonds(raw.bonds),
     screen: restoredSummary ? 'DAY_SUMMARY' : 'TITLE_MENU',
     day: dayVal,
@@ -839,6 +840,13 @@ export function advanceToNextDay(state: GameState): GameState {
     unlockNotes.push('เมล็ดผักประจำฤดูกาลใหม่พร้อมขายในร้านค้าในราคาพิเศษแล้ว!');
   }
 
+  const nextBonds={...state.bonds};
+  for(const {npc,favorite} of sales.buyers){
+    const bond=nextBonds[npc];
+    if(!favorite||bond.score>=100)continue;
+    nextBonds[npc]={...bond,score:bond.score+1};
+    sales.notes.push(residents[npc][0]+' ชอบสินค้าของคุณ · ความสัมพันธ์ +1');
+  }
   const summary: DaySummaryReport = {
     completedDay: state.day,
     completedSeason: state.season,
@@ -870,7 +878,7 @@ export function advanceToNextDay(state: GameState): GameState {
     weather: newWeather,
     tomorrowWeather: nextTomorrowWeather,
     coins: nextCoins,
-    business:sales.business,
+    business:sales.business,bonds:nextBonds,
     energy: state.maxEnergy,
     plots: nextPlots,
     pets: {

@@ -1,5 +1,5 @@
 import {residents} from './residents';
-import {ids} from './village';
+import {ids,type Villager} from './village';
 import {CROP_MAP,createInitialPlots} from './data';
 import {getSellPrice} from './pricing';
 import {reserved} from './lessons';
@@ -109,32 +109,55 @@ export function operate(s:GameState,a:BusinessAction):GameState{
   return !item?s:update({lots:b.lots.map(l=>l===item?{...l,status:'stock',rate:100}:l)});
 }
 
-// Prefer affordable listings. A buyer willing to pay 120% can also buy a cheaper item.
+export const tastes:Record<Villager,Recipe[]>={
+  may:['jam','cake'],ruang:['honey','bread'],rose:['soup','jam'],muang:['soup','flour'],
+  ton:['cake','honey'],saithan:['fish','soup'],win:['flour','bread'],shopkeeper:['fish','jam']
+};
+export const fans=(id:Recipe)=>ids.filter(npc=>tastes[npc].includes(id));
+
+// Price determines demand as in P.1. Match the fewest non-favorites among distinct buyers.
+// At most three items per day, so a bounded search also handles competing favorites.
 export function customers(b:Business,day:number){
   const listed=b.lots.filter(l=>l.status==='listed').sort((a,b)=>a.rate-b.rate);
-  return listed.filter((l,i)=>i<capacity(l.rate)).map((lot,i)=>({
-    lot,npc:ids[(day+3*i)%ids.length],slot:i
-  }));
+  const sold=listed.filter((l,i)=>i<capacity(l.rate));
+  if(!sold.length)return [];
+  let best:Villager[]=[],score=-1;
+  const chosen:Villager[]=[];
+  function match(slot:number,likes:number){
+    if(likes+sold.length-slot<=score)return;
+    if(slot===sold.length){best=chosen.slice();score=likes;return}
+    for(let offset=0;offset<ids.length;offset++){
+      const npc=ids[(day+3*slot+offset)%ids.length];
+      if(chosen.includes(npc))continue;
+      chosen.push(npc);
+      match(slot+1,likes+Number(tastes[npc].includes(sold[slot].recipeId)));
+      chosen.pop();
+    }
+  }
+  match(0,0);
+  return sold.map((lot,slot)=>({lot,slot,npc:best[slot],favorite:tastes[best[slot]].includes(lot.recipeId)}));
 }
 
 export function settle(b:Business,day:number){
   const notes:string[]=[],sold:string[]=[],lots:Lot[]=[];
   let revenue=0,ready=0,returned=0,profit=0;
-  const winners=new Map(customers(b,day-1).map(({lot,npc})=>[lot,residents[npc][0]]));
+  const buyers=customers(b,day-1);
+  const winners=new Map(buyers.map(buyer=>[buyer.lot,buyer]));
   for(const l of b.lots){
     if(l.status==='cooking'&&l.readyDay<=day){lots.push({...l,status:'ready'});ready++}
     else if(l.status!=='listed')lots.push(l);
     else if(!winners.has(l)){lots.push({...l,status:'stock',rate:100});returned++}
     else{
       revenue+=price(l);profit+=margin(l);
-      const line='วันที่ '+(day-1)+' · '+winners.get(l)+' ซื้อ'+recipes[l.recipeId].name+' #'+l.jobId+' · '+ingredients(l)+
-        (l.parents.length?' · แป้งและน้ำผึ้ง '+l.parents.join(' / '):'')+' · ขาย '+price(l)+' − ค่าผลิต '+l.fee+' − ขายสด '+raw(l)+' = '+margin(l);
+      const buyer=winners.get(l)!;
+      const line='วันที่ '+(day-1)+' · '+residents[buyer.npc][0]+' ซื้อ'+recipes[l.recipeId].name+' #'+l.jobId+' · '+ingredients(l)+
+        (l.parents.length?' · แป้งและน้ำผึ้ง '+l.parents.join(' / '):'')+' · ขาย '+price(l)+' − ค่าผลิต '+l.fee+' − ขายสด '+raw(l)+' = '+margin(l)+(buyer.favorite?' · ♥ ของโปรด':'');
       sold.push(line);
     }
   }
   if(ready)notes.push('สวนริมห้วย · รับสินค้าได้ '+ready+' ชิ้น');
   if(winners.size||returned)notes.push('แผงขาย · ขายได้ '+sold.length+' ชิ้น รับ '+revenue+' เหรียญ · ส่วนต่างจากขายสด '+profit+' · คืนคลัง '+returned+' ชิ้น',...sold);
-  return {business:{...b,lots,history:[...sold,...b.history].slice(0,30)},revenue,notes};
+  return {buyers,business:{...b,lots,history:[...sold,...b.history].slice(0,30)},revenue,notes};
 }
 
 export function restoreBusiness(value:unknown,day:number,merge:(p:PlotTile[],data:unknown[])=>PlotTile[]){

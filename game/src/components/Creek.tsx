@@ -1,5 +1,5 @@
 import {residents} from '../game/residents';
-import {customers} from '../game/business';
+import {customers,fans} from '../game/business';
 import {useState} from 'react';
 import {CookingPot,Sprout,Store,Users,X,Coins} from 'lucide-react';
 import type {GameState,ToolId} from '../game/types';
@@ -11,7 +11,7 @@ import {ModalShell} from './ModalShell';
 import {CropIllustration} from './StorybookArt';
 import './creek.css';
 
-type Props={watch?:()=>void;kitchen?:boolean;state:GameState;close:()=>void;act:(a:BusinessAction)=>void;tile:(i:number)=>void;
+type Props={initial?:Recipe;watch?:()=>void;kitchen?:boolean;state:GameState;close:()=>void;act:(a:BusinessAction)=>void;tile:(i:number)=>void;
   tool:(t:ToolId)=>void;seed:(id:string)=>void;message?:string};
 const tabs=[['สวน',Sprout],['ครัว',CookingPot],['แผงขาย',Store],['ชุมชน',Users]] as const;
 const tools=[['HOE','พรวน'],['SEED','ปลูก'],['WATER','รดน้ำ'],['HARVEST','เก็บ'],['FERTILIZER','ใส่ปุ๋ย']] as const;
@@ -74,14 +74,15 @@ function Field({state:s,tool,seed,tile,message}:Props){
   </div>
 }
 
-function Kitchen({state:s,act}:Props){
-  const [id,pick]=useState<Recipe>('soup'),[gold,setGold]=useState(false);
+function Kitchen({state:s,act,initial}:Props){
+  const [id,pick]=useState<Recipe>(initial??'soup'),[gold,setGold]=useState(false);
   const r=recipes[id],{lot,reason}=quote(s,id,gold);
   return <div className="creek-split kitchen">
     <aside>{recipeIds.map(k=><button key={k} aria-pressed={k===id} onClick={()=>{pick(k);setGold(false)}}><Art id={k}/>{recipes[k].name}</button>)}</aside>
     <article>
       <div className="creek-hero"><Art id={id}/><div><small>{r.station} · ได้ 1 ชิ้น</small><h2>{r.name}</h2>
         <p>รับเช้าวันที่ {lot.readyDay}</p></div></div>
+      <small>♥ ของโปรดของ{fans(id).map(n=>residents[n][0]).join(' · ')}</small>
       {r.crops.length>0?<>
         <div className="creek-items">{[...new Set<string>(r.crops)].map(c=><span key={c}><CropIllustration cropId={c} size={26}/>
         {CROP_MAP[c].nameTh} × {r.crops.filter(x=>x===c).length} (มี {s.harvested[c]?.[gold?'golden':'normal']??0})</span>)}</div>
@@ -110,6 +111,7 @@ function Stall({state:s,act,watch}:Props){
       {ids.map(k=><button key={k} aria-pressed={id===k} onClick={()=>{pick(k);count(1)}}><Art id={k}/>{recipes[k].name} × {stock(b,k).length}</button>)}
       {!ids.length&&<><Art id="stall"/><p>รับสินค้าจากคิวผลิตเพื่อวางขาย</p></>}</aside>
       <article><h2>แผงขายทิศใต้ · {listed.length}/{LIMIT}</h2>
+      <p>♥ ขายของโปรดสำเร็จ ได้ความสัมพันธ์ +1 ต่อคนต่อวัน สูงสุด 100</p>
       <p>ปิดยอดเมื่อนอน ขายของราคาต่ำก่อน ของเหลือคืนคลัง</p>
       <small>90% ขายได้ 3 ชิ้น · 100% ขายได้ 2 · 120% ขายได้ 1 นับรวมชิ้นที่ถูกกว่าด้วย</small>
       {n>0&&<>
@@ -121,7 +123,7 @@ function Stall({state:s,act,watch}:Props){
         <button className="go" onClick={()=>{act({list:id,qty:n,rate,first:lots[0].jobId});count(1)}}>วางขาย {n} ชิ้น · {batch.reduce((sum,l)=>sum+price(l,rate),0)} เหรียญ</button>
       </>}
       {watch&&listed.length>0&&<button className="go" onClick={watch}>ไปดูลูกค้าที่แผงขาย</button>}
-      {listed.slice().sort((a,b)=>a.rate-b.rate).map((l,i)=><button key={l.jobId} onClick={()=>act({remove:l.jobId})}><Art id={l.recipeId}/>{recipes[l.recipeId].name} · {price(l)} · {buyers[i]?'จองโดย'+residents[buyers[i].npc][0]:'รอคืน'} × ถอน</button>)}
+      {listed.slice().sort((a,b)=>a.rate-b.rate).map((l,i)=><button key={l.jobId} onClick={()=>act({remove:l.jobId})}><Art id={l.recipeId}/>{recipes[l.recipeId].name} · {price(l)} · {buyers[i]?'จองโดย'+residents[buyers[i].npc][0]+(buyers[i].favorite?' ♥':''):'รอคืน'} × ถอน</button>)}
       </article>
     </div>
     {b.history.length>0&&<details><summary>บัญชีแผงขาย · ล่าสุด {b.history.length} ชิ้น</summary>{b.history.map((x,i)=><p key={i}>{x}</p>)}</details>}

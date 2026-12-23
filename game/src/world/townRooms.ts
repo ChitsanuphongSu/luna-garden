@@ -1,3 +1,4 @@
+import {fitKitchen} from './kitchen';
 import {Batch,bloom,glow,lantern,woodGrain} from './models';
 import {doors,type Door} from '../game/village';
 
@@ -44,10 +45,10 @@ function wheel(b:Batch,x:number,y:number,z:number){
   b.add('tube',gold,x,y,z,.32,.22,.32,0,pi/2);
 }
 
-export function room(id:Door,night:boolean){
-  const b=new Batch(),accent=doors.find(d=>d.id===id)!.color;
+export function room(id:Door|'kitchen',night:boolean){
+  const b=new Batch(),accent=id==='kitchen'?'#649d72':doors.find(d=>d.id===id)!.color;
   const oval=['rose','ruang','library','win','saithan'].includes(id);
-  const wall=walls[id],lit=night?glow:undefined;
+  const wall=id==='kitchen'?'#ffe6b6':walls[id],lit=night?glow:undefined;
   b.add('soft',walnut,0,-.28,0,9,.48,7.8);
   for(let i=0;i<18;i++)b.add('soft',i%2?'#d89865':'#edae75',0,0,-3.4+i*.4,8.45,.12,.39,0,0,0,woodGrain);
   b.add('block',wall,0,1.72,-3.5,8.6,3.44,.25);
@@ -94,7 +95,8 @@ export function room(id:Door,night:boolean){
     b.add('soft',accent,j*.5,.156,.65+s*.86,.22,.012,.22,0,0,pi/4);
   }
   // Leave the playable floor and the door return position free.
-  if(id==='home'){
+  if(id==='kitchen')fitKitchen(b);
+  else if(id==='home'){
     b.add('crescent',gold,0,2.44,-3,.55,.55,.4,.3,0,0,lit);
     b.add('soft',cream,-1.9,.45,-2.26,2.3,.77,1.72);
     b.add('pillow','#ea8688',-1.49,.79,-2.26,1.54,.32,1.76);

@@ -1,3 +1,4 @@
+import {tastes,recipes} from '../game/business';
 import {JobBoard} from './JobBoard';
 import {current,jobIds,jobs,type JobHandler} from '../game/lessons';
 import {PaperDoll} from './Wardrobe';
@@ -48,7 +49,7 @@ export function VillageUI({business,job,state,night,light,panel,show,locate,visi
   const close=()=>{pick(undefined);show()};
   const id=panel && Object.hasOwn(residents,panel)?panel as Villager:undefined;
   const where=state.locationId;
-  const label=where==='plaza'?'ลานจันทร์เสี้ยว':where==='creek'?'สวนริมห้วย':places[where][0];
+  const label=where==='plaza'?'ลานจันทร์เสี้ยว':where==='creek'?'สวนริมห้วย':where==='kitchen'?'โรงครัว':places[where][0];
   function profile(n:Villager){
     const b=state.bonds[n],h=hearts(b.score);
     const [name,role]=residents[n],plan=schedule(n,state.timePhase);
@@ -60,6 +61,7 @@ export function VillageUI({business,job,state,night,light,panel,show,locate,visi
       <div><span className="hearts">{'♥'.repeat(h)}{'♡'.repeat(5-h)}</span> {ranks[h]} · {b.score}/100</div>
       <div className="bond-track"><div style={{width:b.score+'%'}}/></div>
       <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้า'+places[plan.home][0]:state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
+      <p>♥ สินค้าโปรด · {tastes[n].map(r=>recipes[r].name).join(' · ')}</p>
       {h<5 && <small>ถัดไป {levels[h+1]} คะแนน · {benefits[h+1]}{h>=1?' (เตรียมไว้สำหรับเฟสถัดไป)':''}</small>}
       {panel==='book' && <div className="bond-actions">
         <small>{b.talk===state.day?'ทักแล้ว':'ยังไม่ได้ทัก'} · {b.gift===state.day?'ให้ของแล้ว':'ยังไม่ได้ให้ของ'}</small>
@@ -130,9 +132,9 @@ export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(
   const base={x:0,z:0,name:'',verb:''};
   return <div className="light-town" style={{backgroundImage:'url('+(night?nightMap:dayMap)+')'}}>
     <section className="town-panel directions">
-      {d==='creek'?<>
+      {d==='creek'||d==='kitchen'?<>
         <button onClick={()=>use({...base,task:'CREEK'})}>สวนริมห้วยและโรงครัว</button>
-        <button onClick={()=>use({...base,task:'exit'})}>ข้ามสะพานกลับหมู่บ้าน</button>
+        <button onClick={()=>use({...base,task:'exit'})}>{d==='kitchen'?'ออกไปสวนริมห้วย':'ข้ามสะพานกลับหมู่บ้าน'}</button>
       </>:d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
         {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
         <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
