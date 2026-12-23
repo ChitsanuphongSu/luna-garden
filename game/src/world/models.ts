@@ -680,7 +680,7 @@ function facialDetails(head:Batch,gaze:Batch,face:FaceIds,skin:string,boy:boolea
 }
 
 // Attach face accessories to the head, not the eyelids, and keep the bag off the tool grip.
-function dressAccessories(avatar:Avatar,head:Batch,body:Batch){
+export function dressAccessories(avatar:Avatar,head:Batch,body:Batch){
   const {glasses,clip,scarf,bag}=avatar.accessories??{};
   if(glasses){
     const frame=colors[glasses.color],height=glasses.style===1?.357:.294;
@@ -1203,9 +1203,9 @@ function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean
     b.add('blade',c.palette.leaf,x,.43,z,.48,.54,.41,.39);
     y=.53;
   }else if(progress>0){
-    const carrot=c.id==='carrot',berry=c.id==='strawberry';
-    const col=golden?gold:carrot?'#ff730e':berry?'#f8324f':c.id==='radish'?'#fff5df':c.palette.primary;
-    const h=(carrot?.61:.596)*size;
+    const carrot=id.includes('carrot'),berry=id.includes('berry'),yam=id==='sweet_potato'||id==='velvet_yam';
+    const col=golden?gold:id==='carrot'?'#ff730e':id==='strawberry'?'#f8324f':c.id==='radish'?'#fff5df':c.palette.primary;
+    const h=(carrot?.81:yam?.43:id==='snow_turnip'?.47:id==='crystal_radish'?.72:.596)*size;
     const pumpkin=id.includes('pumpkin')||id.includes('melon'),corn=id.includes('corn');
     const cabbage=id.includes('cabbage'),tomato=id.includes('tomato');
     if(pumpkin||cabbage)for(let j=0;j<8;j++){
@@ -1216,15 +1216,26 @@ function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean
     if(tomato||id.includes('berry'))for(const s of [-1,1])b.add('ball',golden?gold:col,x+s*size*.28,.31+.39*size,z+.11*size,.47*size,.51*size,.46*size);
     if(c.isHybrid)for(let j=0;j<3;j++)bloom(b,x+.29*size*Math.sin(j*2.1),.31+.54*size,z+.29*size*Math.cos(j*2.1),golden?gold:c.palette.accent,size*(id==='luna_blossom'?.27:.106));
     if(!picked && (carrot || c.id==='radish')) b.add('ball','#935632',x,.307,z,.844*size,.06,.845*size);
-    b.add(carrot?'carrot':berry?'ball':'round',col,x,.31+h*.46,z,(corn?.43:carrot?.688:.83)*size,h*(corn?1.7:1.23),(corn?.45:carrot?.66:.77)*size);
+    b.add(carrot?'carrot':berry||id==='crystal_radish'?'ball':'round',col,x,.31+h*.46,z,
+      (corn?.43:carrot?.59:yam?1.1:id==='snow_turnip'?.97:.83)*size,h*(corn?1.7:1.23),
+      (corn?.45:carrot?.57:yam?.54:.77)*size,yam?.36:0);
+    if(id==='rainbow_carrot')for(let k=0;k<3;k++)
+      b.add('tube',golden?gold:['#ff8067','#ffcd40','#bd75ee'][k],x,.31+size*(.34+.13*k),z,(.44+k*.064)*size,.1*size,(.44+k*.064)*size);
+    if(id==='heart_tomato')for(const side of [-1,1])
+      b.add('round',col,x+side*.23*size,.31+.52*size,z,.58*size,.65*size,.64*size,-side*.55);
+    if(id==='luna_blossom'||id==='rose_radish')for(let i=0;i<7;i++){
+      const a=i*2*Math.PI/7;
+      b.add('bud',golden?gold:i%2?col:c.palette.secondary,x+Math.cos(a)*.42*size,.31+(.4+.38*Math.sin(a))*size,z+.12*size,.42*size,.64*size,.36*size,a-1.57);
+    }
     if(berry) for(let k=0;k<5;k++)b.add('ball','#ffe379',x+Math.sin(k*1.21)*size*.22,.34+h*(k%2?.3:.65),z+.31*size,.058,.069,.08);
     y+=h*.83;
   }
   b.wind='leaf';
-  const count=progress>0?5:2;
+  const compact=id.includes('pumpkin')||id.includes('cabbage')||id.includes('berry')||id.includes('tomato');
+  const count=progress<=0?2:compact?3:id==='luna_blossom'?0:id==='sweet_potato'?2:5;
   for(let j=0;j<count;j++){
     const angle=(j-(count-1)/2)/(count-1);
-    const length=(c.id==='strawberry'?.47:.84)*size*(1-.36*Math.abs(angle));
+    const length=(compact?.38:id.includes('turnip')?.66:id.includes('corn')?.57:.84)*size*(1-.36*Math.abs(angle));
     b.add('blade',['#65992b','#90ba36','#82b336','#558829','#78aa33'][j],
       x,y-.068*size,z+.045*Math.cos(j*3),length*.54,length,length,
       -angle*1.92,-.35+.24*Math.cos(j*2),angle*.45);
@@ -1232,9 +1243,13 @@ function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean
   b.wind=undefined;
   return y;
 }
-export function pickedCrop(id:string){
+export function pickedCrop(id:string){return cropModel(id,3)}
+export function cropModel(id:string,stage:number){
   const b=new Batch();
-  produce(b,id,false,1,false,0,0,true);
+  if(stage===0){
+    b.add('bud','#ad653b',0,0,0,.65,1,.49,-.58);
+    b.add('round','#ffe5aa',.15,-.08,.19,.13,.32,.09,-.5);
+  }else produce(b,id,false,stage===1?.23:stage===2?.6:1,false,0,0,stage===3);
   const group=b.build();
   return liveGeometry(group);
 }

@@ -19,7 +19,7 @@
 .creek aside{max-height:375px;overflow:auto;justify-content:start}
 .creek aside button{justify-content:start;text-align:left;flex-shrink:0;padding:6px}
 .creek aside button[aria-pressed=true]{background:#edf6cb;color:#486522;box-shadow:0 1px #85a64d;border-color:#85a64d}
-.creek-art{display:block;width:48px;aspect-ratio:1;flex:none;background-image:url('/creek.png');background-size:300% 300%;background-repeat:no-repeat}
+.creek-art{display:block;width:48px;aspect-ratio:1;flex:none;height:auto}
 .creek-hero .creek-art,.creek aside>.creek-art{width:105px}
 .creek-hero{justify-content:center}
 .creek-queue,.creek details{margin-top:12px}

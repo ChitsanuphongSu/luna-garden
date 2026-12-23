@@ -396,7 +396,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   const last=feedbacks.at(-1);
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic frameloop={paused?'demand':'always'} dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
-      gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
+      gl={{antialias:true}} fallback={<button onClick={exit}>เปิดสวนไม่ได้ กดเพื่อดูวิธีแก้</button>}>
       <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={fail} measure={measure} quality={quality} target={target}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
@@ -457,7 +457,6 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         {([['day','เช้า',Sun],['night','ค่ำ',Moon],['rain','ฝน',CloudRain]] as const).map(([key,label,Icon])=>
           <button key={key} title={'จำลอง'+label} aria-label={'จำลอง'+label} aria-pressed={preview===key}
             className="p-2.5 rounded-xl aria-pressed:bg-[#f4c778] cursor-pointer" onClick={()=>setPreview(preview===key?null:key)}><Icon size={20}/></button>)}
-        <button onClick={exit} className="font-bold p-2 cursor-pointer" title="กลับสวน 2D">2D</button>
       </div>
     </div>
     {!paused && <GardenStick input={input} focus={focus} tray={state.activeTool==='SEED'||state.activeTool==='DECOR'}/>}

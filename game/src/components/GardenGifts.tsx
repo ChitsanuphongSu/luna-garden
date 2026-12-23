@@ -1,3 +1,4 @@
+import {Token} from './ModelView';
 import {Festival} from './GardenClub';
 import {useState} from 'react';
 import {Gift,RotateCw,Undo2,X} from 'lucide-react';
@@ -24,7 +25,7 @@ export function Rewards({state,close,claim,shop}:{claim:Claim;shop:()=>void}&Pro
     <p>รับได้ทุกวันหลังเที่ยงคืนเวลาไทย หยุดเล่นแล้วกลับมานับต่อได้จ้ะ</p></div>
    </section>
    <div className="week">{['🪙','🌱','🪴','🪙','💌','🪴','🎁'].map((icon,i)=>
-     <span key={i} data-earned={i<days}>{i<days?'✓':icon}<small>วัน {i+1}</small></span>)}</div>
+     <span key={i} data-earned={i<days}>{i<days?'✓':<Token icon={icon}/>}<small>วัน {i+1}</small></span>)}</div>
    <small>ครบวันที่ 7 รับ 60 เหรียญและ 5 แสตมป์ แล้วเริ่มรอบใหม่</small>
    {gifts(state).map(g=><article key={g.id}>
      <div><b>{g.name}</b><p>{giftText(g.gift)}</p></div>
@@ -128,7 +129,7 @@ export function Layout({state,close,save,shop}:Props&{save:(items:Placement[])=>
            onClick={()=>{if(placed&&!preview)pick(placed.decorId);else move([a,b])}}>
           {item?<span style={{transform:'rotate('+item.rotation+'deg)',opacity:preview?.82:1,width:'100%'}}>
              {key(item.gridX,item.gridZ)===i?<DecorSprite decorId={item.decorId} size={38}/>: '•'}</span>:
-            i===3?'🏡':i===13?'↑':i===41?'👣':plot(a,b)?'🌱':''}
+            i===3?<Token icon="🏡"/>:i===13?'↑':i===41?'👣':plot(a,b)?<Token icon="🌱"/>:''}
          </button>
        })}
       </div><p>เลือกของ แล้วแตะช่องหญ้าหรือใช้ปุ่มลูกศรเลื่อนเงา · เว้นทางเดินรอบแปลง</p></section>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FlaskConical, Plus, Sparkles, X } from 'lucide-react';
-import { GAME_ASSETS } from '../game/assets';
+import {ModelView} from './ModelView';
+
 import {
   BASE_CROPS,
   CROP_MAP,
@@ -145,13 +146,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
       <div className="relative overflow-hidden border-b border-[#e5d5be] bg-[#f8f0e0]">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
           <div className="flex items-center gap-4">
-            <img
-              src={GAME_ASSETS.greenhouse}
-              alt="ภายในเรือนกระจกผสมพันธุ์สวนลูน่า"
-              loading="lazy"
-              decoding="async"
-              className="h-16 w-24 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0 hidden sm:block"
-            />
+            <ModelView kind="greenhouse" label="ภายในเรือนกระจกผสมพันธุ์สวนลูน่า" className="h-16 w-24 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0 hidden sm:block"/>
             <div>
               <h2
                 id="hybrid-modal-title"

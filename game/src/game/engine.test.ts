@@ -377,20 +377,22 @@ describe('Mochi lessons and noticeboard',()=>{
 import {BASE_CROPS,SEASON_ORDER,originalIds,getPairKey} from './data';
 import {marketFor,nextVisit,offers,recordPlant,trade} from './market';
 import {generateCustomerOrder,getUnclaimedMilestoneCount,milestoneCount} from './engine';
-import {CROP_ART} from '../components/crops';
+import {CropIllustration} from '../components/StorybookArt';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
 describe('Phase L collection and village market',()=>{
-  it('renders all 160 SVG stages, silhouettes and a unique reversible recipe per hybrid',()=>{
+  it('renders all 160 model views, silhouettes and a unique reversible recipe per hybrid',()=>{
     assert.equal(BASE_CROPS.length,20);
     assert.equal(new Set(CROPS.map(c=>c.modelId)).size,40);
     assert.equal(new Set(HYBRID_CROPS.map(c=>getPairKey(...c.parents!))).size,20);
     for(const c of CROPS){
-      for(const component of Object.values(CROP_ART[c.id])){
+      for(const stage of [0,1,2,3]){
         for(const silhouette of [false,true]){
-          const html=renderToStaticMarkup(createElement(component,{size:18,silhouette}));
-          assert.match(html,/<svg/);
+          const html=renderToStaticMarkup(createElement(CropIllustration,{cropId:c.id,size:18,stage,silhouette}));
+          assert.match(html,/data-model="crop"/);
+          assert.equal(html.includes('brightness-0'),silhouette);
+          assert.equal(html.includes(c.nameTh),!silhouette);
           assert.doesNotMatch(html,/NaN|undefined/);
         }
       }

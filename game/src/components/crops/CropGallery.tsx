@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CROPS,BASE_CROPS,HYBRID_CROPS } from '../../game/data';
 import { CropIllustration } from '../StorybookArt';
-import { CROP_ART } from './index';
+
 
 type FilterKind = 'all' | 'base' | 'hybrid';
 
@@ -90,13 +90,11 @@ export const CropGallery: React.FC = () => {
         {/* Detailed 22 × 4 × 3 matrix */}
         <section className="space-y-4">
           {filtered.map((crop, index) => {
-            const art = CROP_ART[crop.id];
-            if (!art) return null;
             const stages = [
-              { key: 'Seed', label: '0. เมล็ด', Comp: art.Seed },
-              { key: 'Sprout', label: '1. ต้นอ่อน', Comp: art.Sprout },
-              { key: 'Growing', label: '2. กำลังโต', Comp: art.Growing },
-              { key: 'Mature', label: '3. โตเต็มวัย', Comp: art.Mature },
+              { key: 'Seed', label: '0. เมล็ด' },
+              { key: 'Sprout', label: '1. ต้นอ่อน' },
+              { key: 'Growing', label: '2. กำลังโต' },
+              { key: 'Mature', label: '3. โตเต็มวัย' },
             ] as const;
 
             return (
@@ -122,7 +120,7 @@ export const CropGallery: React.FC = () => {
                 </div>
 
                 <div className="grid gap-3 md:grid-cols-5">
-                  {stages.map(({ key, label, Comp }) => (
+                  {stages.map(({ key, label },stage) => (
                     <div
                       key={key}
                       className="flex flex-col items-center rounded-xl border border-[#eee2d2] bg-[#faf4eb] p-3"
@@ -135,7 +133,7 @@ export const CropGallery: React.FC = () => {
                               className="flex items-center justify-center rounded-lg border border-[#e7d9c6] bg-[#fffdf9]"
                               style={{ width: Math.max(sz + 8, 28), height: Math.max(sz + 8, 28) }}
                             >
-                              <Comp size={sz} label={`${crop.nameTh} ${label}`} />
+                              <CropIllustration size={sz} cropId={crop.id} stage={stage}/>
                             </div>
                             <span className="tabular-nums text-[10px] text-[#9b806c]">{sz}px</span>
                           </div>

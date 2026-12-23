@@ -10,7 +10,7 @@
 .memory-line{gap:16px;margin:16px 0;min-height:120px;font-size:1.13em;line-height:1.65}
 .memory-line p{margin:4px 0;overflow-wrap:anywhere}
 .memory-face{display:grid;place-items:center;flex:none;width:102px;aspect-ratio:1;border-radius:50%;background:linear-gradient(#ffdea3,#fff6d9);border:3px solid;box-shadow:0 0 0 4px white,0 5px 14px #724c2726;overflow:hidden}
-.memory-face svg{max-width:100%;height:auto}
+.memory-face canvas{max-width:100%;height:auto}
 .memory-stamp,.memory-book p{font-size:.87em;color:#765941;line-height:1.6;margin:8px 0}
 .memory-page footer{gap:6px;font-size:.9em;flex-wrap:wrap}
 .memory-page footer button{padding:5px 8px}
@@ -42,7 +42,7 @@
 .story-response,.memory-list small.story-saved{display:block;font-weight:500;color:#6d4a8c;white-space:normal;font-size:14px}
 .story-cast{height:100%;display:flex;justify-content:center;gap:4%;align-items:flex-end}
 .story-cast>div{height:96%;max-width:43%;transform-origin:center bottom}
-.story-cast svg{height:100%;width:auto;max-width:100%}
+.story-cast canvas{height:100%;width:auto;max-width:100%}
 .story-cast[data-pet=true]>div+div,.story-cast[data-pet=false]>div:first-child{filter:brightness(.88);transform:scale(.82)}
 .story-cast[data-pet=true]>div:first-child,.story-cast[data-pet=false]>div+div{animation:cast-talk .55s ease-out}
 @keyframes cast-talk{35%{transform:translateY(-3%) rotate(-4deg)}}
@@ -84,9 +84,9 @@
 .memory-list .save-star[aria-pressed=true]{color:#ab590c;background:#ffe194}
 .last-photo{position:relative;overflow:hidden;border-radius:14px;background:radial-gradient(circle at 50% 18%,#fff9cf 0 7%,transparent 7.5%),radial-gradient(#fff7d0 1px,transparent 1.6px) 0 0/39px 43px,linear-gradient(#473876,#ac84b1 70%,#536857 70%);padding:8% 2% 0;text-align:center;margin:6px auto;max-width:560px}
 .last-photo div{display:flex;justify-content:center;align-items:end}
-.last-photo div:first-child svg{width:12.5%;height:auto}
+.last-photo div:first-child canvas{width:12.5%;height:auto}
 .last-photo div:nth-child(2){margin-top:-7%;position:relative}
-.last-photo div:nth-child(2) svg{width:16%;height:auto}
+.last-photo div:nth-child(2) canvas{width:16%;height:auto}
 .last-photo figcaption{background:#fff6df;padding:6px;font-size:14px;margin:0 -3%}
 .seed-note{padding:10px;border-radius:14px;background:#ffedc9;font-size:14px}
 .seed-note textarea{display:block;width:100%;border:1px solid #dbba96;border-radius:10px;background:#fffef8;padding:6px;margin:4px 0;font-size:16px}

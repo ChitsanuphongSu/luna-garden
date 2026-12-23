@@ -18,7 +18,8 @@ import {
   Sprout,
   X,
 } from 'lucide-react';
-import { GAME_ASSETS } from '../game/assets';
+import {ModelView} from './ModelView';
+
 import {
   BASE_CROPS,
   CROP_MAP,
@@ -570,13 +571,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           {tab === 'PETS' && (
             <div className="space-y-4">
               <div className="flex items-center gap-4 rounded-2xl border border-[#e3d2ba] bg-[#fbf5e6] p-4">
-                <img
-                  src={GAME_ASSETS.mochiBunny}
-                  alt="น้องกระต่ายโมจิในสวนลูน่า"
-                  loading="lazy"
-                  decoding="async"
-                  className="h-18 w-18 rounded-2xl border border-[#d7c1a3] object-cover shrink-0"
-                />
+                <ModelView kind="pet" id="mochi" label="น้องกระต่ายโมจิในสวนลูน่า" className="h-18 w-18 rounded-2xl border border-[#d7c1a3] object-cover shrink-0"/>
                 <div>
                   <h3 className="font-story text-base font-bold text-[#46362c]">
                     เพื่อนรักสี่ขาแห่งสวนผักลูน่า

@@ -48,7 +48,7 @@ function Practice({state,stage,set}:{state:GameState;stage:number;set:(n:number)
   const plan=computeSellAllPlan(sample,{trainingPair:true,keepForOrders:false,keepOneForBreeding:false});
   const result=findHybridRecipe('carrot','strawberry')!;
   return <div className="mt-2 border-t pt-2">ของยืม · ไม่คิดคะแนนหรือโอนของเข้าสวน
-    <p>{['🌱 แปลงว่าง','🟫 ดินพร้อมปลูก','🌱 ต้นอ่อน','💧 ผ่านไปสองวันแล้ว','🥕 มีหัวไชเท้าและสตรอว์เบอร์รียืมไว้ด้วย','เลือกคู่ผสมให้แครอท','ลองใหม่อีกทีนะ คู่นี้ได้ปุ๋ย'][stage]}</p>
+    <p>{['แปลงว่าง','ดินพร้อมปลูก','ต้นอ่อน','ผ่านไปสองวันแล้ว','มีหัวไชเท้าและสตรอว์เบอร์รียืมไว้ด้วย','เลือกคู่ผสมให้แครอท','ลองใหม่อีกทีนะ คู่นี้ได้ปุ๋ย'][stage]}</p>
     {stage<5?<button className="coach-go" onClick={()=>set(stage+1)}>
       {['พรวนดิน','ปลูกแครอท','รดน้ำทุกวัน','เก็บแครอท','ลองขายหัวไชเท้า +'+plan.totalEarned][stage]}</button>:
       stage<7?<><button onClick={()=>set(6)}>ฟักทอง</button><button onClick={()=>set(7)}>สตรอว์เบอร์รี</button></>:

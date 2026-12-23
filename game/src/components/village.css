@@ -19,7 +19,7 @@
 .town-stop[data-focus=true]{background:#ffdf75;color:#634127;box-shadow:0 0 14px #ffe579;z-index:2}
 .town-panel{padding:16px;background:#fff6e7;max-height:81dvh;overflow:auto;border-radius:22px;line-height:1.65}
 .town-panel header{display:flex;align-items:center;justify-content:space-between;font-size:21px;margin-bottom:10px}
-.town-panel img{border-radius:15px;width:100%;max-height:42vh;object-fit:contain}
+.town-panel .town-map{border-radius:15px;width:100%;max-height:42vh;object-fit:contain}
 .town-panel p{margin:10px 0}
 .directions{display:flex;gap:8px;flex-wrap:wrap}
 .directions i{width:12px;height:12px;border-radius:50%}
@@ -57,7 +57,7 @@
 .friend-panel{border-radius:26px!important;box-shadow:0 14px 54px #42284044}
 .town-panel .bond{display:flow-root;background:linear-gradient(115deg,#fff4cc,#f9e6ce);border:1px solid #efd0ab}
 .friend-portrait{float:right;width:clamp(60px,16vw,88px);height:clamp(60px,16vw,88px);border-radius:50%;overflow:hidden;background:#a6c8a0;border:3px solid #fff9ec}
-.friend-portrait svg{transform:scale(1.15)}
+.friend-portrait canvas{transform:scale(1.15)}
 .bond-track{height:5px;border-radius:6px;background:#dfc29b;width:58%;overflow:hidden;margin:6px 0}
 .bond-track div{background:#cd5671;height:100%}
 .town-panel .greeting{background:white;border-radius:4px 18px 18px 18px;padding:14px 16px;border:1px solid #f6dcbb}

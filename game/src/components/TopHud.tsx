@@ -1,3 +1,4 @@
+import {ModelView} from './ModelView';
 import {gifts} from '../game/rewards';
 import {Gift} from 'lucide-react';
 import React from 'react';
@@ -89,45 +90,12 @@ export const TopHud: React.FC<TopHudProps> = ({
 
           {/* Mini Day-Arc (Sun/Moon sliding on curve via transform) */}
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <svg
-              width="52"
-              height="22"
-              viewBox="0 0 52 22"
-              className="shrink-0 overflow-visible"
-              aria-hidden="true"
-            >
-              <path
-                d="M5 18 Q26 1 47 18"
-                fill="none"
-                stroke={isNight ? 'rgba(255,248,220,0.45)' : 'rgba(92,70,56,0.35)'}
-                strokeWidth="1.5"
-                strokeDasharray="2.5 2.5"
-              />
-              <g
-                style={{
-                  transform: `translate(${arc.x}px, ${arc.y}px)`,
-                  transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                {arc.isMoon ? (
-                  <path
-                    d="M3 -5 A5.5 5.5 0 1 0 5 4 A4.2 4.2 0 1 1 3 -5 Z"
-                    fill="#FCE694"
-                    stroke="#5c4538"
-                    strokeWidth="0.9"
-                  />
-                ) : (
-                  <circle
-                    cx="0"
-                    cy="0"
-                    r="4.8"
-                    fill={state.timePhase === 'EVENING' ? '#F29A63' : '#F8CE58'}
-                    stroke="#5c4538"
-                    strokeWidth="1"
-                  />
-                )}
-              </g>
-            </svg>
+            <span className="relative inline-block w-[52px] h-[22px]" aria-hidden>
+              <span className="absolute inset-x-1 top-2 h-6 rounded-[50%] border-t border-dashed opacity-50"/>
+              <span className="absolute transition-transform duration-700" style={{transform:`translate(${arc.x-9}px,${arc.y-9}px)`}}>
+                <ModelView kind="motif" id={arc.isMoon?'moon':'SUNNY'} size={18}/>
+              </span>
+            </span>
             <span className="font-medium">{timeInfo.nameTh}</span>
           </span>
 

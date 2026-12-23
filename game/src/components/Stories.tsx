@@ -1,3 +1,4 @@
+import {Token} from './ModelView';
 import {Album,Letter,Portrait} from './Album';
 import {recall} from '../game/friendStories';
 import {Component,lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react';
@@ -8,7 +9,7 @@ import {soundFX} from '../game/sound';
 import type {GameState} from '../game/types';
 import {ModalShell} from './ModalShell';
 import {PetSprite} from './StorybookArt';
-import {PaperDoll} from './Wardrobe';
+import {AvatarPortrait} from './Wardrobe';
 import {moodFor,promptFor,type Shot} from '../game/storyDirection';
 import './stories.css';
 
@@ -21,9 +22,9 @@ class StageBoundary extends Component<{children:ReactNode;fallback:ReactNode}>{
 function Cinema({world,shot}:{world:boolean;shot:Shot}){
   const avatar=residents[shot.partner][3];
   const flat=<div className="story-cast" data-pet={shot.speaker==='mochi'} key={shot.beat}>
-    {shot.avatar&&<div><PaperDoll avatar={shot.avatar}/></div>}
+    {shot.avatar&&<div><AvatarPortrait avatar={shot.avatar}/></div>}
     <div><PetSprite petId="mochi" size={155} sleeping={shot.speaker==='mochi'&&shot.mood==='bright'}/></div>
-    <div><PaperDoll avatar={{...avatar,faceIds:{...avatar.faceIds,
+    <div><AvatarPortrait avatar={{...avatar,faceIds:{...avatar.faceIds,
       mouth:shot.mood==='startled'?2:shot.mood==='bright'?0:avatar.faceIds.mouth,
       eyes:shot.mood==='shy'?2:avatar.faceIds.eyes}}}/></div>
   </div>;
@@ -87,7 +88,7 @@ export function StoryScene({world,state,act,chapter,replay}:{chapter:Chapter;rep
       <header><MoonStar size={22}/><strong>{chapter.title}</strong><small>{i+1} / {chapter.lines.length}</small></header>
       <div className="memory-line" aria-live="polite" aria-atomic>
         <div className="memory-face" key={who} aria-hidden style={{borderColor:color}}>
-          {who==='mochi'?<PetSprite petId="mochi" size={90}/>:<PaperDoll avatar={residents[who][3]} close/>}
+          {who==='mochi'?<PetSprite petId="mochi" size={90}/>:<AvatarPortrait avatar={residents[who][3]} close/>}
         </div>
         <div><b style={{color}}>{who==='mochi'?'โมจิ':residents[who][0]}</b>
         <p>{line.replace('{name}',state.avatar?.name||'เพื่อนรัก')}</p></div>
@@ -98,7 +99,7 @@ export function StoryScene({world,state,act,chapter,replay}:{chapter:Chapter;rep
         {question.options.map(([label],index)=><button key={label} onClick={()=>reply(index)}>{label}</button>)}
       </div>}
       {answer&&<div className="story-response">คุณตอบ · {answer[0]}</div>}
-      <div className="memory-stamp">{chapter.stamp} ตราในสมุดความทรงจำ · เก็บแล้ว</div>
+      <div className="memory-stamp"><Token icon={chapter.stamp}/> ตราในสมุดความทรงจำ · เก็บแล้ว</div>
       <footer>
         {!replay&&<button onClick={()=>act('off')}>ปิดเรื่องทั้งหมด</button>}
         <button onClick={close}>{replay?'กลับสมุด':'ข้ามฉาก'}</button>
@@ -154,10 +155,10 @@ function Celebrate({event,state,act}:{event:Chapter}&Omit<Props,'world'>){
   return <div ref={card} className={'memory-post party-'+state.season}>
     <b>วันนี้ที่น้ำพุ · {event.title}</b>
     {round>0&&<div key={round} className={'celebration play-'+kind} role="status">
-      <div aria-hidden>{[0,1,2,3,4].map(n=><i key={n} style={{animationDelay:n*.13+'s'}}>{n===2||kind==='SPRING'?icon:kind==='birthday'?'♫':'✦'}</i>)}</div>
+      <div aria-hidden>{[0,1,2,3,4].map(n=><i key={n} style={{animationDelay:n*.13+'s'}}>{n===2||kind==='SPRING'?<Token icon={icon} size={36}/>:kind==='birthday'?'♫':'✦'}</i>)}</div>
       {result}
     </div>}
-    {owned&&<p>เก็บโปสการ์ด {event.stamp} ในสมุดแล้ว</p>}
+    {owned&&<p>เก็บโปสการ์ด <Token icon={event.stamp}/> ในสมุดแล้ว</p>}
     <button onClick={celebrate}>{action}{owned?'อีกครั้ง':' · รับโปสการ์ด'}</button>
   </div>
 }

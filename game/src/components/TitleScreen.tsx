@@ -3,9 +3,12 @@ import { SavePanel } from './SavePanel';
 import type { Saves } from '../game/storage';
 import React, { useState } from 'react';
 import { BookOpen, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { GAME_ASSETS } from '../game/assets';
+import {ModelView} from './ModelView';
+
 import { SEASON_INFO } from '../game/data';
 import { GameState } from '../game/types';
+
+const Cover=React.lazy(()=>import('../world/Cover'));
 
 interface TitleScreenProps {
   library: Saves;
@@ -26,41 +29,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartContinue,
   onStartNew,
 }) => {
-  const [imgError, setImgError] = useState(false);
+
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="relative h-dvh w-full overflow-y-auto flex flex-col justify-between bg-[#e9e3d3]">
-      {/* Full-bleed Storybook Illustration Backdrop */}
-      {!imgError ? (
-        <img
-          src="/garden-cover.jpg"
-          alt="ทิวทัศน์สวนผักลูน่ากับโมจิยามเช้า"
-          fetchPriority="high"
-          decoding="async"
-          onError={() => setImgError(true)}
-          className="absolute inset-0 h-full w-full object-cover object-[22%_center] sm:object-center"
-        />
-      ) : (
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, #d7ecf5 0%, #f8efdb 55%, #d6e7cc 100%)',
-          }}
-        />
-      )}
-
-      {/* Measured contrast scrim so storybook paper card and text remain ultra-legible */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(60,44,34,0.18) 0%, rgba(253,251,244,0.12) 40%, rgba(56,42,33,0.48) 100%)',
-        }}
-      />
-
-      {/* Minimal top utility bar */}
+    <div className="luna-cover relative h-dvh w-full overflow-y-auto flex flex-col justify-between bg-[#e9e3d3]">
+      <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-lime-200">
+        <React.Suspense fallback={null}><Cover avatar={savedState?.avatar??undefined}/></React.Suspense>
+      </div>
       <header className="relative z-10 flex items-center justify-end px-5 py-3">
         <button
           type="button"
@@ -73,16 +49,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </button>
       </header>
 
-      {/* Center Storybook Cover Card */}
+
       <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-end sm:items-center justify-end px-5 py-6">
         <div className="storybook-panel w-full max-w-md rounded-3xl p-5 sm:p-7 text-center animate-modal">
           <div className="mx-auto mb-4 h-16 w-16 overflow-hidden rounded-full border-2 border-[#d7c1a3] bg-[#fdfbf4] shadow-sm">
-            <img
-              src={GAME_ASSETS.almanacCrest}
-              alt="ตราสัญลักษณ์สวนผักลูน่า"
-              decoding="async"
-              className="h-full w-full object-cover"
-            />
+            <ModelView kind="crest" label="ตราสัญลักษณ์สวนผักลูน่า" className="h-full w-full object-cover"/>
           </div>
 
           <p className="text-xs font-medium text-[#8a6d56] tracking-wide">
@@ -158,7 +129,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </main>
 
       {/* Quiet storybook footer tip */}
-      <footer className="relative z-10 flex items-center justify-center gap-2 px-6 py-4 text-xs text-[#fdfbf4]/95">
+      <footer className="relative z-10 flex items-center justify-center gap-2 px-6 py-4 text-xs text-[#453724] bg-white/55">
         <BookOpen className="h-3.5 w-3.5" />
         <span>บันทึกความคืบหน้าอัตโนมัติในเบราว์เซอร์ของคุณ</span>
       </footer>

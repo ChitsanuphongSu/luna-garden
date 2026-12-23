@@ -9,7 +9,8 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { GAME_ASSETS } from '../game/assets';
+import {ModelView} from './ModelView';
+
 import {
   ALMANAC_MILESTONES,
   CROPS,BASE_CROPS,HYBRID_CROPS,originalIds,
@@ -101,13 +102,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
       {/* Header with Storybook Botanical Crest */}
       <div className="flex items-center justify-between gap-4 border-b border-[#e5d5be] bg-[#f8f0e0] px-5 py-4">
         <div className="flex items-center gap-3.5">
-          <img
-            src={GAME_ASSETS.almanacCrest}
-            alt="ตราสมุดภาพพันธุ์ผักสวนลูน่า"
-            loading="lazy"
-            decoding="async"
-            className="h-14 w-14 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0"
-          />
+          <ModelView kind="crest" label="ตราสมุดภาพพันธุ์ผักสวนลูน่า" className="h-14 w-14 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0"/>
           <div>
             <h2
               id="almanac-modal-title"

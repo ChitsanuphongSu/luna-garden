@@ -7,7 +7,7 @@ import {dishColors} from './creekModels';
 import {workplace} from './kitchen';
 
 const dark='#633336',copper='#cc6734',cream='#fff3c9',wood='#995635';
-function utensils(id:Recipe){
+export function utensils(id:Recipe){
   const dish=new Batch(),tool=new Batch(),food=new Batch(),tint=dishColors[id];
   const simmer=id==='soup'||id==='jam';
   if(simmer||id==='fish'){

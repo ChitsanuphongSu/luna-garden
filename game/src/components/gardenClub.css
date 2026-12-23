@@ -6,20 +6,20 @@
 .seed-club button:disabled{background:#dbe4ce;color:#52604b;cursor:default}
 .festival{margin-top:16px;background:#f6f1ff;color:#493661;border-color:#ded4ea}
 .festival h3{margin-top:0}
-.festival button svg{width:22px}
-.festival-view{position:relative;overflow:hidden;border-radius:14px;height:126px;background:linear-gradient(#30225685,#382d6e60),url(/garden-cover.jpg) center 46% / cover;margin:10px 0}
+.festival button canvas{width:22px}
+.festival-view{position:relative;overflow:hidden;border-radius:14px;height:126px;background:linear-gradient(#30225685,#382d6e60),#352b64;margin:10px 0}
 .garden-lights{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}
 .garden-lights:not(.sample){mask-image:linear-gradient(transparent,#000 15%,#000 33%,#0004 51%,#0004 76%,transparent 96%)}
 .garden-lights{container-type:size}
 .garden-lights i{position:absolute;animation:luna-drift linear infinite;filter:drop-shadow(0 0 5px currentColor)}
-.garden-lights svg{width:100%;display:block}
+.garden-lights canvas{width:100%;display:block}
 .garden-lights.lanterns i{animation-direction:reverse}
-.garden-lights.petals svg{animation:luna-turn 6s linear infinite}
-.garden-lights.wings svg{animation:luna-flutter .45s ease-in-out infinite alternate}
+.garden-lights.petals canvas{animation:luna-turn 6s linear infinite}
+.garden-lights.wings canvas{animation:luna-flutter .45s ease-in-out infinite alternate}
 .garden-lights.stars i{animation-name:luna-star}
 @media(prefers-reduced-motion:no-preference){.garden-lights:not(.stars) i{top:0!important}}
 @keyframes luna-drift{0%{transform:translate(-14px,-12cqh);opacity:0}22%{opacity:.85}50%{transform:translate(22px,48cqh)}80%{opacity:.75}100%{transform:translate(-14px,110cqh);opacity:0}}
 @keyframes luna-turn{to{transform:rotate(360deg)}}
 @keyframes luna-flutter{to{transform:scaleX(.4) rotate(12deg)}}
 @keyframes luna-star{0%,70%,100%{transform:scale(.1);opacity:0}80%{opacity:1;transform:scale(1)}95%{transform:translate(-55px,60px) scale(.4);opacity:0}}
-@media(prefers-reduced-motion:reduce){.garden-lights i,.garden-lights svg{animation:none!important;opacity:.8}}
+@media(prefers-reduced-motion:reduce){.garden-lights i,.garden-lights canvas{animation:none!important;opacity:.8}}

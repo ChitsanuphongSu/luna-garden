@@ -1,10 +1,11 @@
+import {Token} from './ModelView';
 import {useState} from 'react';
 import {ids,levels,type Villager} from '../game/village';
 import {residents} from '../game/residents';
 import {stories,today,type Chapter,type Choice} from '../game/stories';
 import {promptFor} from '../game/storyDirection';
 import type {GameState} from '../game/types';
-import {PaperDoll} from './Wardrobe';
+import {AvatarPortrait} from './Wardrobe';
 import {PetSprite} from './StorybookArt';
 
 type Props={state:GameState;act:(c:Choice)=>void};
@@ -38,8 +39,8 @@ export function clue(c:Chapter,s:GameState){
 }
 export function Portrait({state:s}:{state:GameState}){
   return <figure className="last-photo" aria-label="ภาพหมู่ใต้แสงจันทร์">
-    <div aria-hidden>{ids.map(id=><PaperDoll key={id} avatar={residents[id][3]}/>)}</div>
-    <div aria-hidden>{s.avatar&&<PaperDoll avatar={s.avatar}/>}<PetSprite size={64} petId="mochi"/></div>
+    <div aria-hidden>{ids.map(id=><AvatarPortrait key={id} avatar={residents[id][3]}/>)}</div>
+    <div aria-hidden>{s.avatar&&<AvatarPortrait avatar={s.avatar}/>}<PetSprite size={64} petId="mochi"/></div>
     <figcaption>คืนที่เราเดินกลับด้วยกัน · {s.avatar?.name||'ชาวสวน'} และเพื่อน ๆ</figcaption>
   </figure>;
 }
@@ -79,7 +80,7 @@ export function Album({state,act,open}:Props&{open:(c:Chapter)=>void}){
         const actor=c.lines.find(([p])=>p!=='mochi')?.[0];
         return <div className={'album-row group-'+category(c)} key={c.storyId}>
           <button disabled={!known} onClick={()=>open(c)} data-story={c.storyId}>
-            <span aria-hidden>{known&&c.trigger==='heart'&&actor&&actor!=='mochi'?<PaperDoll avatar={residents[actor][3]} close/>:c.stamp}</span>
+            <span aria-hidden>{known&&c.trigger==='heart'&&actor&&actor!=='mochi'?<AvatarPortrait avatar={residents[actor][3]} close/>:known?<Token icon={c.stamp}/>:"?"}</span>
             <strong>{c.title}
             <small className="story-saved">{tab===7&&!known&&c.trigger!=='finale'?'ร่วมงานที่น้ำพุ · ':''}{clue(c,state)}</small>
             {known&&j.answers[c.storyId]!==undefined&&<small className="story-saved">คุณตอบ · {promptFor(c)?.options[j.answers[c.storyId]][0]}</small>}</strong>

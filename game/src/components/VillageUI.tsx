@@ -1,10 +1,11 @@
+import {ModelView} from './ModelView';
 import {recall} from '../game/friendStories';
 import {gathering} from '../game/village';
 import {today} from '../game/stories';
 import {tastes,recipes} from '../game/business';
 import {JobBoard} from './JobBoard';
 import {current,jobIds,jobs,type JobHandler} from '../game/lessons';
-import {PaperDoll} from './Wardrobe';
+import {AvatarPortrait} from './Wardrobe';
 import {useEffect,useState} from 'react';
 import {Map,BookHeart,Sun,Moon,Home,X} from 'lucide-react';
 import {ModalShell} from './ModalShell';
@@ -13,8 +14,6 @@ import {residents} from '../game/residents';
 import {benefits,levels,hearts,ranks,doors,places,ids,schedule,favorites,type Door,type Gift,type Villager} from '../game/village';
 import type {GameState} from '../game/types';
 import type {Stop} from '../world/Town';
-import dayMap from '../../../docs/Art Direction/village-02-day.png';
-import nightMap from '../../../docs/Art Direction/village-02-night.png';
 import './village.css';
 
 export type Panel='map'|'book'|'note'|Villager;
@@ -58,7 +57,7 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
     const b=state.bonds[n],h=hearts(b.score);
     const [name,role]=residents[n],plan=schedule(n,state.timePhase,!!gathering(state));
     return <article className="bond" key={n}>
-      <div className="friend-portrait" aria-hidden><PaperDoll avatar={residents[n][3]} close/></div>
+      <div className="friend-portrait" aria-hidden><AvatarPortrait avatar={residents[n][3]} close/></div>
       <b>{name} · {role}</b>
       {jobIds.map(id=>jobs[id].owner===n && current(state,id)?.claimed===false &&
         <p key={id}>📌 {jobs[id].title}</p>)}
@@ -89,7 +88,7 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
         {panel==='map' && <>
           {state.journal.claimed.includes('stamp-doorstep')&&<button className="memory-entry" onClick={memories}>🐾 ความทรงจำของโมจิ</button>}
         {today(state)&&<button className="memory-entry" onClick={memories}>งานที่น้ำพุ · {today(state)?.title}</button>}
-          <img src={night?nightMap:dayMap} alt="ภาพต้นแบบหมู่บ้านลูน่า"/>
+          <ModelView kind="map" season={state.season} night={night} size={960} className="town-map" label="แผนที่หมู่บ้านลูน่า"/>
           <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
           {state.visited.some(d=>d!==where)&&<>
             <p>ทางลัดฟรี · สถานที่ที่เคยเข้าแล้ว</p>
@@ -132,27 +131,4 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
       </div>
     </ModalShell>}
   </>
-}
-
-export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(s:Stop)=>void}){
-  const d=state.locationId;
-  const tasks:Partial<Record<Door,Stop['task'][]>>={home:['sleep','closet'],shop:['SHOP'],hall:['ORDERS'],library:['ALMANAC'],glass:['HYBRID']};
-  const names:Record<string,string>={sleep:'เข้านอน',closet:'ตู้เสื้อผ้า',SHOP:'ร้านค้า',ORDERS:'กระดานงาน',ALMANAC:'สมุดพืช',HYBRID:'โต๊ะผสมพันธุ์',note:'สมุดเจ้าบ้าน'};
-  const base={x:0,z:0,name:'',verb:''};
-  return <div className="light-town" style={{backgroundImage:'url('+(night?nightMap:dayMap)+')'}}>
-    <section className="town-panel directions">
-      {d==='creek'||d==='kitchen'?<>
-        <button onClick={()=>use({...base,task:'CREEK'})}>สวนริมห้วยและโรงครัว</button>
-        <button onClick={()=>use({...base,task:'exit'})}>{d==='kitchen'?'ออกไปสวนริมห้วย':'ข้ามสะพานกลับหมู่บ้าน'}</button>
-      </>:d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
-        {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
-        <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
-      {d==='plaza'&&today(state)&&<button className={'party-'+state.season} onClick={()=>use({...base,task:'festival'})}>{today(state)?.stamp} งานที่น้ำพุ · {today(state)?.title}</button>}
-      {d==='plaza'&&<><button onClick={()=>use({...base,task:'CREEK'})}>ข้ามสะพาน · สวนริมห้วย</button>
-      <button onClick={()=>use({...base,task:'STALL'})}>แผงขายทิศใต้</button></>}
-      {['plaza','ton','muang','rose','win','library'].includes(d)&&<button onClick={()=>use({...base,task:'market'})}>ตลาดชุมชน</button>}
-      {d==='plaza' && current(state,'basket')?.progress===0 && <button onClick={()=>use({...base,task:'basket'})}>เก็บตะกร้าริมสะพาน</button>}
-      {ids.filter(n=>{const s=schedule(n,state.timePhase,!!gathering(state));return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}
-    </section>
-  </div>
 }

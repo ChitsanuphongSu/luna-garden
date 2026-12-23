@@ -10,7 +10,7 @@
 .keepsakes article{background:white;border:1px solid #ebdabb;margin:8px 0;padding:9px 14px;border-radius:17px;justify-content:space-between}
 .keepsakes article button{flex-shrink:0}
 .postcard{padding:14px;border-radius:18px;background:linear-gradient(110deg,#ffe4bf,#f9d9d6);margin:8px 0}
-.postcard>svg{flex-shrink:0}
+.postcard> canvas{flex-shrink:0}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .week span{display:grid;text-align:center;border-radius:13px;padding:7px 0;background:#f7edda}
 .week [data-earned=true]{background:#d6e9c2;color:#315636}
@@ -20,7 +20,7 @@
 .arrange{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-top:10px}
 .garden-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;padding:5px;border-radius:15px;background:#89ac73}
 .garden-grid button{background:#cef19f;aspect-ratio:1;min-height:0;border-radius:6px;padding:0;min-width:0;overflow:hidden}
-.garden-grid svg{width:100%;height:auto}
+.garden-grid canvas{width:100%;height:auto}
 .garden-grid [data-type=plot]{background:#c08759}
 .garden-grid [data-type=protected]{background:#f5dbac;color:#73563b}
 .garden-grid [data-type=bad]{background:#ffc6aa;outline:2px dashed #9c3829}

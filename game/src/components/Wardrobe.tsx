@@ -1,10 +1,11 @@
 import {Component,lazy,Suspense,useState,useRef,useEffect,type ReactNode} from 'react';
 import {Sparkles,ArrowLeft,Check,Dices,RotateCcw,RotateCw,Smile,Sprout,UserRound,ZoomIn,ZoomOut} from 'lucide-react';
 import {nameInfo,nameLimit,normalizeAvatar,faceKeys,faceStyles,irisColors,irisNames,type FaceIds,colors,keys,names,wardrobe,starterFor,randomAvatar,skinNames,tones,type Avatar,type Part} from '../game/avatar';
-import {AccessoriesPanel,WornExtras} from './Accessories';
+import {AccessoriesPanel} from './Accessories';
 import {OutfitArt} from './OutfitArt';
 import {duration,type Gesture,type Cue} from '../world/fittingMotion';
-import {GAME_ASSETS} from '../game/assets';
+import {ModelView} from './ModelView';
+
 import './wardrobe.css';
 
 function needsIllustration(){
@@ -41,57 +42,8 @@ function FaceEditor({value,change}:{value:FaceIds;change:(next:FaceIds)=>void}){
   </div>
 }
 
-function PortraitFace({face}:{face:FaceIds}){
-  const rx=[5,6,6][face.eyes],ry=[7,8,5][face.eyes];
-  return <>
-    {[-1,1].map(side=><g key={side} transform={`translate(${90+side*19} 98)`}>
-      <ellipse rx={rx} ry={ry} fill={irisColors[face.iris]} stroke="#402333" strokeWidth="1.5"/>
-      <ellipse cy="-1" rx={rx*.58} ry={ry*.7} fill="#36212d"/>
-      <circle cx="-2" cy="-3" r="1.8" fill="white"/>
-      <path d={['M-5 -11Q0 -15 5 -11','M-5 -12h10','M-5 -10L5 -14'][face.brows]}
-        transform={`scale(${side} 1)`} stroke="#5a342b" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
-      {face.cheeks!==3&&<ellipse cx={side*10} cy="10" rx="7" ry="4" fill={face.cheeks===1?'#fa6194':'#ff8861'} opacity=".73"/>}
-      {face.cheeks===2&&[5,10,14].map(x=><circle key={x} cx={x*side} cy={x===10?8:11} r="1.1" fill="#934334"/>)}
-    </g>)}
-    {face.mouth===2?<ellipse cx="90" cy="113" rx="3" ry="4" fill="#923843"/>:
-      <path d="M84 111q6 8 12 0" fill={face.mouth===1?'none':'#b3424b'} stroke="#82323a" strokeWidth="2" strokeLinecap="round"/>}
-  </>;
-}
-
-export function PaperDoll({avatar:a,close=false}:{avatar:Avatar;close?:boolean}){
-  const boy=a.bodyId==='boy';
-  const p=a.paletteIds,s=a.partIds,h=colors[p.hair],b=colors[p.bottom];
-  return <svg viewBox={close?'0 0 180 142':'0 0 180 235'} aria-label="ภาพตัวอย่างชาวสวน" height="100%" width="100%">
-    <ellipse cx="90" cy="214" rx="81" ry="14" fill="#95bb58"/>
-    <rect x="39" y="34" width="102" height={(boy?[74,68,84,78]:[100,68,114,87])[s.hair]} rx="45" fill={h}/>
-    {[-1,1].map(i=><g key={i}>
-      {!boy&&s.hair!==1&&<ellipse cx={90+i*46} cy="101" rx={s.hair===3?24:13} ry={s.hair===0?49:31} fill={h}/>}
-      <rect x={78+i*15} y="164" width="24" height="42" rx="7" fill={s.bottom&&!(boy&&s.bottom===2)?tones[p.skin]:b}/>
-      <rect x={76+i*16} y={s.shoes?196:187} width="28" height={s.shoes?18:27} rx="8" fill={colors[p.shoes]} stroke={s.shoes===2?'#ffc658':'none'} strokeWidth="4"/>
-      {boy&&s.bottom===2&&<rect x={83+i*23} y="174" width="14" height="13" rx="2" fill={b} stroke="#463624"/>}
-      {boy&&s.shoes!==2&&<path d={`M${80+i*16} 201h20`} stroke="#fff3cb" strokeWidth={s.shoes===1?5:2}/>}
-    </g>)}
-    <rect x="52" y="119" width="76" height="49" rx="20" fill={colors[p.top]}/>
-    <path d={!boy&&s.bottom===2?'M64 157h52l15 30H49Z':'M61 158h58v22H61Z'} fill={b}/>
-    {boy&&s.top===1&&<path d="M54 139h72M54 151h72" stroke="#fff2ce" strokeWidth="5"/>}
-    {boy&&s.top===2&&<path d="M63 127l18 23 9-16 9 16 18-23" fill="ivory"/>}
-    {(!boy||s.top!==2)&&s.top!==1&&<rect x="72" y="132" width="36" height={s.top===2?9:30} rx="5" fill={[b,'','#f76d68','#774830'][s.top]}/>}
-    {boy&&s.top===0&&<rect x="75" y="145" width="30" height="11" fill="#a96935"/>}
-    {!boy&&s.top===0&&<path d="M95 136a9 9 0 1 0 3 14a8 8 0 0 1-3-14" fill="#ffd671"/>}
-    <rect x="43" y="49" width="94" height="84" rx="40" fill={tones[p.skin]}/>
-    {boy?<path fill={h} d={['M38 82L30 51L56 59L60 30L80 50L105 27L118 49L146 45L139 86L104 68L77 83L64 73Z','M38 88Q35 25 98 33Q147 32 141 85L114 57Q89 86 38 88','M35 83Q34 23 90 25Q146 23 145 83Z','M38 81Q27 55 54 57Q58 29 84 45Q103 27 121 53Q150 50 143 83Q118 94 101 78Q84 93 69 77Q48 92 38 81'][s.hair]}/>:<path fill={h} d="M39 87Q28 25 88 30Q148 22 141 88L101 62Q80 82 39 87"/>}
-    <PortraitFace face={a.faceIds}/>
-    {boy&&s.hat!==3&&<g fill={colors[p.hat]}>
-      <ellipse cx="90" cy="44" rx="55" ry={s.hat===2?42:35}/>
-      <rect x={s.hat===1?22:32} y="49" width={s.hat===1?136:116} height={s.hat===2?21:12} rx="6"/>
-      {s.hat===0&&<path d="M84 42Q73 22 99 23Q101 42 84 42" fill="#fff5ba"/>}
-      {s.hat===1&&<path d="M35 48h110" stroke="#71452e" strokeWidth="9"/>}
-    </g>}
-    {!boy&&s.hat!==3&&<g fill={colors[p.hat]}><ellipse cx="90" cy="44" rx="56" ry={s.hat===1?23:37}/>
-      <rect x={s.hat?36:12} y="52" width={s.hat?108:156} height="13" rx="6"/>
-      {s.hat===2&&<circle cx="90" cy="10" r="10" fill="white"/>}</g>}
-    <WornExtras items={a.accessories}/>
-  </svg>;
+export function AvatarPortrait({avatar,close=false}:{avatar:Avatar;close?:boolean}){
+  return <ModelView kind="portrait" avatar={avatar} close={close} size={180} className="w-full h-full"/>;
 }
 
 type Props={mode:'new'|'legacy'|'edit';initial:Avatar;confirm:(a:Avatar)=>void;back:()=>void};
@@ -146,12 +98,12 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
     return ()=>window.removeEventListener('keydown',key);
   },[back,mode,flat]);
   return <main data-wardrobe="" className="dressing" inert={finishing} aria-busy={finishing}>
-    <div className="vista" style={{backgroundImage:'url('+GAME_ASSETS.backdrop+')'}}/>
+    <div className="vista"><ModelView kind="map" night={false} season="SPRING" size={960} className="w-full h-full"/></div>
     <div aria-hidden="true" className="branches">{[0,1,2,3,4,5,6,7].map(i=><i key={i}/>)}</div>
     <div className="mirror" data-close={close} onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
       onPointerMove={e=>{if(!flat&&drag.current!==null){rotate((e.clientX-drag.current)*.018);drag.current=e.clientX}}}
       onLostPointerCapture={()=>drag.current=null}>
-      {flat?<PaperDoll avatar={a} close={close}/>:<Boundary fail={()=>light(true)}>
+      {flat?<AvatarPortrait avatar={a} close={close}/>:<Boundary fail={()=>light(true)}>
         <Suspense fallback={<b>กำลังเตรียมชุด…</b>}><Preview cue={cue} avatar={a} close={close} angle={angle} fail={()=>light(true)}/></Suspense>
       </Boundary>}
     </div>
@@ -191,7 +143,7 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
                   part==='top'||part==='bottom'?'spin':part==='shoes'?'step':'nod');
               }
             }}>
-            {skin?<OutfitArt avatar={starterFor(i?'girl':'boy',a.paletteIds.skin)} part="hair" index={i?0:1}/>:
+            {skin?<ModelView kind="portrait" avatar={starterFor(i?'girl':'boy',a.paletteIds.skin)} close className="outfit-art"/>:
               <OutfitArt avatar={a} part={part} index={i}/>}
             {label}{selected===i&&<Check size={17}/>}</button>)}
         </div></div>

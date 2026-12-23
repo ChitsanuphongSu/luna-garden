@@ -1,3 +1,4 @@
+import {ModelView} from './ModelView';
 import {residents} from '../game/residents';
 import {customers,fans} from '../game/business';
 import {useState} from 'react';
@@ -16,8 +17,7 @@ type Props={initial?:Recipe;watch?:()=>void;kitchen?:boolean;state:GameState;clo
 const tabs=[['สวน',Sprout],['ครัว',CookingPot],['แผงขาย',Store],['ชุมชน',Users]] as const;
 const tools=[['HOE','พรวน'],['SEED','ปลูก'],['WATER','รดน้ำ'],['HARVEST','เก็บ'],['FERTILIZER','ใส่ปุ๋ย']] as const;
 function Art({id}:{id:Recipe|'bridge'|'stall'}){
-  const n=id==='bridge'?7:id==='stall'?8:recipeIds.indexOf(id);
-  return <i className="creek-art" aria-hidden style={{backgroundPosition:(n%3)*50+'% '+Math.floor(n/3)*50+'%'}}/>;
+  return <ModelView kind="food" id={id} className="creek-art" size={160}/>;
 }
 export function Creek(p:Props){
   const {state:s,act}=p,b=s.business;

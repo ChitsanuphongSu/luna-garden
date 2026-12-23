@@ -1,3 +1,4 @@
+import {ModelView} from './ModelView';
 import {useState} from 'react';
 import {Sprout} from 'lucide-react';
 import {themes,fee,batch,expressFee,expressBatch,nurseryChoice} from '../game/gardenClub';
@@ -48,25 +49,7 @@ export function Nursery({state,claim}:Props){
 }
 
 function Motif({id}:{id:string}){
-  return <svg viewBox="0 0 40 40" aria-hidden="true">
-    {id==='petals'?<g transform="rotate(28 20 20)">
-      <path fill="#ff88aa" d="M20 36Q-2 18 13 5L20 10L25 4Q40 15 20 36"/>
-      <path fill="#ffe1e7" d="M20 35Q14 17 25 5Q39 16 20 35"/>
-    </g>:id==='wings'?<>
-      <g fill="#78eeff" stroke="#4963a8" strokeWidth="2">
-        <path d="M20 21Q1 -6 3 15Q4 22 10 22Q2 36 15 33L20 25Z"/>
-        <path d="M20 21Q39 -6 37 15Q36 22 30 22Q38 36 25 33L20 25Z"/>
-      </g><path d="M20 15V29" stroke="#473269" strokeWidth="3"/>
-    </>:id==='lanterns'?<>
-      <path d="M20 32v6M13 6h14M13 32h14" stroke="#9a452b" strokeWidth="3"/>
-      <rect x="7" y="7" width="26" height="24" rx="9" fill="#ff8845"/>
-      <ellipse cx="20" cy="19" rx="8" ry="12" fill="#ffef9b"/>
-      <path d="M8 13h24M8 25h24" stroke="#ffa355" strokeWidth="2"/>
-    </>:<>
-      <path d="M20 0L25 15L40 20L25 25L20 40L15 25L0 20L15 15Z" fill="#dec2ff"/>
-      <path d="M20 6L23 17L34 20L23 23L20 34L17 23L6 20L17 17Z" fill="#fffce3"/>
-    </>}
-  </svg>
+  return <ModelView kind="motif" id={id} size={32}/>;
 }
 export function GardenLights({id,preview=false}:{id:string;preview?:boolean}){
   const theme=themes.find(t=>t.id===id);
@@ -91,7 +74,7 @@ export function Festival({state,claim}:Props){
   return <section className="festival">
     <h3>เทศกาลในสวน · {club.owned.length}/{themes.length}</h3>
     <p>ซื้อถาวรเมื่อเปิดครบ 24 แปลง · สลับหรือปิดได้ฟรี ไม่มีผลต่อรายได้</p>
-    <div className="festival-view"><GardenLights id={pick} preview/></div>
+    <div className="festival-view"><ModelView kind="map" season="SPRING" night size={960} className="w-full h-full"/><GardenLights id={pick} preview/></div>
     <div className="row">{themes.map(x=><button key={x.id} aria-pressed={pick===x.id} onClick={()=>select(x.id)}>
       <Motif id={x.id}/>{x.name}{club.owned.includes(x.id)?' ✓':''}</button>)}</div>
     <div className="row" role="status">
