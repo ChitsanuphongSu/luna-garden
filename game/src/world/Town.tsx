@@ -41,6 +41,8 @@ export function stations(state:GameState){
     paths.set(s,where==='plaza'?route(s,plan.end):[]);
   }
   if(where==='plaza'){
+    add('CREEK','สวนริมห้วย',11.5,8,'ข้ามไป');
+    add('STALL','แผงขายทิศใต้',2.5,10,'เปิด');
     add('market','ตลาดชุมชน',8.62,-1.4,'ซื้อ');
     const basket=current(state,'basket');
     if(basket && !basket.progress && !list.some(s=>s.task==='basket'))add('basket','ตะกร้าริมสะพาน',9.5,0,'เก็บ');

@@ -8,7 +8,7 @@ export type WeatherType = 'SUNNY' | 'CLOUDY' | 'RAINY' | 'STARFALL';
 
 export type ToolId = 'HOE' | 'WATER' | 'HARVEST' | 'SEED' | 'FERTILIZER' | 'DECOR';
 
-export type ModalTab = 'REWARDS' | 'LAYOUT' | 'NONE' | 'SHOP' | 'ORDERS' | 'HYBRID' | 'ALMANAC' | 'SETTINGS';
+export type ModalTab = 'CREEK' | 'STALL' | 'COMMUNITY' | 'REWARDS' | 'LAYOUT' | 'NONE' | 'SHOP' | 'ORDERS' | 'HYBRID' | 'ALMANAC' | 'SETTINGS';
 
 export type CropQuality = 'normal' | 'golden';
 
@@ -44,7 +44,9 @@ export interface CropDef {
 }
 
 export interface PlotTile {
-  index: number; // 0..23 (6 cols x 4 rows)
+  index: number; // Local to area
+  areaId?: "garden"|"creek";
+  tileId?: number;
   col: number;
   row: number;
   zone: 1 | 2 | 3 | 4;
@@ -159,9 +161,11 @@ export interface DaySummaryReport {
   weatherNote: string;
   mochiWateredPlots: number[];
   unlockNotes: string[];
+  businessNotes?: string[];
 }
 
 export interface GameState {
+  business:import('./business').Business;
   market:import('./market').Market;
   avatar: import('./avatar').Avatar | null;
   locationId: import('./village').Location;

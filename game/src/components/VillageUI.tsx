@@ -35,11 +35,12 @@ const remarks:Record<Villager,[string,string,string,string]>={
   shopkeeper:['กำลังเรียงผลไม้ตามสีอยู่เลยจ้ะ','แสงเย็นทำให้แอปเปิลดูแดงขึ้นนะว่าไหม','กำลังนับถุงเมล็ดสำหรับพรุ่งนี้จ้ะ','ฉันรอฟังเรื่องจากสวนของเธออยู่พอดีเลย']
 };
 type Props={
+  business:(tab:'CREEK'|'STALL'|'COMMUNITY')=>void;
   job:JobHandler;
   state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
   locate:(id:Villager)=>void;visit:(d?:Door|'market',quick?:boolean)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
-export function VillageUI({job,state,night,light,panel,show,locate,visit,give,reset}:Props){
+export function VillageUI({business,job,state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
   const [previous,remember]=useState(state.bonds);
   // Retain the pre-conversation rank until the dialog closes.
@@ -90,6 +91,8 @@ export function VillageUI({job,state,night,light,panel,show,locate,visit,give,re
           </>}
           <div className="directions">
             <button onClick={()=>visit()}>ลานน้ำพุ{current(state,'basket')?.progress===0?' · 📌 ตะกร้าริมสะพาน':''}</button>
+            <button onClick={()=>{close();business('CREEK')}}>ข้ามสะพาน · สวนริมห้วย</button>
+            <button onClick={()=>{close();business('STALL')}}>ทางใต้ · แผงขาย</button>
             <button onClick={()=>visit('market')}>ตลาดชุมชน</button>
             {doors.map(d=><button key={d.id} onClick={()=>visit(d.id)} disabled={where===d.id}>
               <i style={{background:d.color}}/>{d.name}</button>)}
@@ -97,6 +100,8 @@ export function VillageUI({job,state,night,light,panel,show,locate,visit,give,re
         </>}
         {panel==='book' && <><p>ทัก +1 · ให้ของ +2 หรือของโปรด +4 วันละครั้งต่อคน · ส่งงาน +5 ต่อใบ</p>{ids.map(profile)}</>}
         {panel==='note' && Object.hasOwn(residents,where) && <>{profile(where as Villager)}<JobBoard state={state} job={job} owner={where as Villager}/><p>{lines[where as Villager]}</p></>}
+        {['win','muang','ruang','saithan'].includes(id??(panel==='note'?where:''))&&
+          <div className="directions"><button onClick={()=>{close();business('COMMUNITY')}}>งานชุมชน · สวนริมห้วย</button></div>}
         {id && <>
           {profile(id)}
           <JobBoard state={state} job={job} owner={id}/>
@@ -128,6 +133,8 @@ export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(
       {d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
         {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
         <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
+      {d==='plaza'&&<><button onClick={()=>use({...base,task:'CREEK'})}>ข้ามสะพาน · สวนริมห้วย</button>
+      <button onClick={()=>use({...base,task:'STALL'})}>แผงขายทิศใต้</button></>}
       {['plaza','ton','muang','rose','win','library'].includes(d)&&<button onClick={()=>use({...base,task:'market'})}>ตลาดชุมชน</button>}
       {d==='plaza' && current(state,'basket')?.progress===0 && <button onClick={()=>use({...base,task:'basket'})}>เก็บตะกร้าริมสะพาน</button>}
       {ids.filter(n=>{const s=schedule(n,state.timePhase);return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}

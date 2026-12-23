@@ -43,6 +43,7 @@ export function restoreLocation(location:unknown,entry:unknown){
 export function walkable({x,z}:Point,room=false){
   if(room)return Math.abs(x)<=3.55 && z>=-1.3 && z<=3.05;
   if(Math.abs(x)>17.5 || z< -11.5 || z>11.5 || Math.hypot(x,z)<1.8)return false;
+  if(Math.abs(x-2.5)<1.4&&Math.abs(z-8.55)<.8)return false;
   if(x>10 && x<12.6 && !bridges.some(b=>Math.abs(z-b)<=.83))return false;
   return !doors.some(d=>Math.abs(x-d.x)<(d.id==='garden'?1.75:1.94) &&
     z<d.z-.24 && z>d.z-3.65);

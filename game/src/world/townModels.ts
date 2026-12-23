@@ -215,10 +215,20 @@ export function village(night:boolean,season:Season,clock={value:0}){
     lamp(b,x-1.43,z+.12,night);
     for(let i=0;i<8;i++)flower(b,x+(i%2?1:-1)*(1.35+rnd()),z+rnd()*.69,['#ff88af','#ffdf6d','#fff1ce'][i%3]);
   }
+  // Southern market counter. Keep the crossing and the lanes free.
+  awning(b,2.5,8.55,night?'#639c92':'#87ac41');
+  lantern(b,3.58,1.33,9.08,night);
+  for(let k=-2;k<=2;k++){
+    const x=2.5+k*.36;
+    b.add('tube','#b84642',x,.93,9.02,.26,.34,.26);
+    b.add('tube',k%2?cream:gold,x,1.14,9.02,.29,.1,.29);
+    b.add('soft',cream,x,.94,9.15,.17,.13,.02);
+  }
   // Layered orchard edge with alternating flowering crowns and evergreens.
   const petals=season==='AUTUMN'?'#fd9960':season==='WINTER'?'#f9f3ff':night?'#df8bfa':'#ffadc2';
   for(let i=0;i<1600;i++){
     const x=rnd()*42-21,z=rnd()*33-17;
+    if(Math.abs(x-2.5)<1.6&&Math.abs(z-8.55)<1.05)continue;
     if(Math.abs(x-11.3)<1.45 || Math.hypot(x,z)<4.4 || doors.some(d=>Math.abs(d.x-x)<2.38 && z>d.z-4 && z<d.z+1.2) ||
       paths.some(([a,c,w])=>(a-x)**2+(c-z)**2<(w*.6)**2))continue;
     if(Math.abs(x)<1.35 && z>10)continue;

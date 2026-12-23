@@ -1,5 +1,5 @@
 import { CURRENT_SAVE_VERSION, LEGACY_SAVE_STORAGE_KEY, SAVE_STORAGE_KEY, migrateSave } from './engine';
-import { CROP_MAP, DECORATIONS } from './data';
+import { CROP_MAP, DECORATIONS, areas } from './data';
 import type { GameState } from './types';
 
 const main = SAVE_STORAGE_KEY;
@@ -28,7 +28,7 @@ export function parseSave(raw: string): Parsed {
     if (s.saveVersion > CURRENT_SAVE_VERSION) return { status: 'future' };
     if ((s.saveVersion !== undefined && ![1,2,3].includes(s.saveVersion)) ||
         !count(s.day) || !s.day || !count(s.coins) ||
-        !Array.isArray(s.plots) || s.plots.length !== 24 ||
+        !Array.isArray(s.plots) || s.plots.length !== areas.garden.width*areas.garden.height ||
         (s.screen === 'DAY_SUMMARY' && !record(s.lastDaySummary))) throw Error();
     for (const [index, p] of s.plots.entries()) {
       if (!record(p) || p.index !== index || (p.cropId != null && !crop(p.cropId))) throw Error();
@@ -49,7 +49,18 @@ export function parseSave(raw: string): Parsed {
           (order.rewardSeedId != null && (!crop(order.rewardSeedId) || !count(order.rewardSeedCount)))) throw Error();
       for (const item of order.items) if (!crop(item.cropId) || !count(item.count) || !item.count) throw Error();
     }
-    return { status: 'ok', state: migrateSave(s) };
+    const state=migrateSave(s);
+    // Never silently overwrite a malformed workshop with an empty one.
+    if(s.business!==undefined){
+      const b=s.business;
+      if(!record(b)||!Array.isArray(b.plots)||!Array.isArray(b.lots)||
+        state.business.plots.length!==b.plots.length||state.business.lots.length!==b.lots.length||
+        (b.plots.length&&s.unlockedZones!==4))throw Error();
+      for(const [i,p] of b.plots.entries()){
+        if(!record(p)||p.areaId!=='creek'||p.tileId!==i||p.index!==i||(p.cropId!=null&&!crop(p.cropId)))throw Error();
+      }
+    }
+    return {status:'ok',state};
   } catch {
     return { status: 'invalid' };
   }

@@ -1,3 +1,7 @@
+import {getSellPrice} from './pricing';
+export {getSellPrice} from './pricing';
+import {areas} from './data';
+import {newBusiness,restoreBusiness,settle} from './business';
 import {repair,commitLayout,legacySlots} from './layout';
 import {restoreRewards} from './rewards';
 import {marketFor} from './market';
@@ -92,15 +96,16 @@ export function getAffectedIndices(
   const center = plots[centerIndex];
   if (!center || center.zone > unlockedZones) return [];
 
+  const {width,height}=areas[center.areaId??'garden'];
   if (level === 1) return [centerIndex];
 
   const result: number[] = [];
   if (level === 2) {
     for (let dc = -1; dc <= 1; dc++) {
       const c = center.col + dc;
-      if (c >= 0 && c < 6) {
-        const idx = center.row * 6 + c;
-        if (plots[idx] && plots[idx].zone <= unlockedZones) {
+      if (c >= 0 && c < width) {
+        const idx = center.row * width + c;
+        if (plots[idx] && plots[idx].areaId===center.areaId && plots[idx].zone <= unlockedZones) {
           result.push(idx);
         }
       }
@@ -112,9 +117,9 @@ export function getAffectedIndices(
     for (let dc = -1; dc <= 1; dc++) {
       const r = center.row + dr;
       const c = center.col + dc;
-      if (r >= 0 && r < 4 && c >= 0 && c < 6) {
-        const idx = r * 6 + c;
-        if (plots[idx] && plots[idx].zone <= unlockedZones) {
+      if (r >= 0 && r < height && c >= 0 && c < width) {
+        const idx = r * width + c;
+        if (plots[idx] && plots[idx].areaId===center.areaId && plots[idx].zone <= unlockedZones) {
           result.push(idx);
         }
       }
@@ -147,24 +152,7 @@ export function getSeedPrice(crop: CropDef, season: Season, qty = 1): number {
 export {getPairKey} from './data';
 
 /** Phase D-5: Stacked sell price multiplier capped at GAME_ECONOMY.maxSellMultiplier (x2.2) */
-export function getSellPrice(
-  crop: CropDef,
-  quality: 'normal' | 'golden',
-  state: Pick<GameState, 'tools' | 'placedDecors' | 'pets' | 'permanentSellBonus' | 'season'>
-): number {
-  let mult = 1;
-  if (quality === 'golden') mult *= GAME_ECONOMY.goldenSellMultiplier;
-  if (state.tools.basket === 2) mult += GAME_ECONOMY.basketLv2SellBonus;
-  if (state.tools.basket === 3) mult += GAME_ECONOMY.basketLv3SellBonus;
-  if (state.placedDecors.includes('rose_arch')) mult += GAME_ECONOMY.roseArchSellBonus;
-  if (state.pets.pangpond.owned) mult += GAME_ECONOMY.pangpondSellBonus;
-  mult += state.permanentSellBonus;
-  if (!crop.isHybrid && crop.seasons.includes(state.season)) {
-    mult += GAME_ECONOMY.inSeasonSellBonus;
-  }
-  const cappedMult = Math.min(GAME_ECONOMY.maxSellMultiplier, mult);
-  return Math.round(crop.sellPrice * cappedMult);
-}
+
 
 export function getGoldenChance(state: GameState, fertilized: boolean): number {
   let chance = GAME_ECONOMY.baseGoldenChance;
@@ -366,6 +354,7 @@ export function createNewGameState(): GameState {
     permanentSellBonus: 0,
     breedFailCount: 0,
     triedPairs: [],
+    business:newBusiness(),
     market:marketFor(1),lesson:lesson(),board:{},
     activeTool: 'HARVEST',
     selectedSeedId: 'radish',
@@ -402,11 +391,11 @@ export function migrateSave(raw: unknown): GameState {
   if (!isPlainObject(raw)) return defaults;
 
   const rawPlots = raw.plots;
-  if (!Array.isArray(rawPlots) || rawPlots.length !== 24) {
+  if (!Array.isArray(rawPlots) || rawPlots.length !== defaults.plots.length) {
     return defaults;
   }
 
-  const mergedPlots: PlotTile[] = defaults.plots.map((defPlot, idx) => {
+  const mergePlots = (templates:PlotTile[],rawPlots:unknown[]):PlotTile[] => templates.map((defPlot, idx) => {
     const candidate = rawPlots[idx];
     if (!isPlainObject(candidate)) return defPlot;
     const cropId =
@@ -431,6 +420,7 @@ export function migrateSave(raw: unknown): GameState {
     };
   });
 
+  const mergedPlots=mergePlots(defaults.plots,rawPlots);
   const season: Season = VALID_SEASONS.includes(raw.season as Season)
     ? (raw.season as Season)
     : defaults.season;
@@ -606,6 +596,7 @@ export function migrateSave(raw: unknown): GameState {
       petNotes: Array.isArray(s.petNotes)
         ? s.petNotes.filter((n): n is string => typeof n === 'string')
         : [],
+      businessNotes:Array.isArray(s.businessNotes)?s.businessNotes.filter((n):n is string=>typeof n==='string'):[],
       weatherNote: typeof s.weatherNote === 'string' ? s.weatherNote : '',
       mochiWateredPlots: Array.isArray(s.mochiWateredPlots)
         ? s.mochiWateredPlots.filter((i): i is number => typeof i === 'number')
@@ -664,6 +655,7 @@ export function migrateSave(raw: unknown): GameState {
     triedPairs: Array.isArray(raw.triedPairs)
       ? raw.triedPairs.filter((p): p is string => typeof p === 'string')
       : [],
+    business:restoreBusiness(raw.business,dayVal,mergePlots),
     market:marketFor(dayVal,raw.market as GameState['market'],mergedAlmanac),
     lesson:restoreLesson(raw.lesson,raw.tutorialStep),board:restoreBoard(raw.board,dayVal),
     activeTool:activeTool==="DECOR"?"HARVEST":activeTool,
@@ -721,7 +713,7 @@ export function advanceToNextDay(state: GameState): GameState {
   let cropsGrewCount = 0;
   let cropsMaturedCount = 0;
 
-  const nextPlots: PlotTile[] = state.plots.map((plot) => {
+  const grow = (plot:PlotTile):PlotTile => {
     if (plot.zone > state.unlockedZones) return plot;
 
     let nextGrowth = plot.growthDays;
@@ -760,7 +752,10 @@ export function advanceToNextDay(state: GameState): GameState {
       quality: nextQuality,
       watered: staysMoist,
     };
-  });
+  };
+  const nextPlots=state.plots.map(grow);
+  const sales=settle(state.business,newDay);
+  sales.business.plots=state.business.plots.map(grow);
 
   const petNotes: string[] = [];
   let bonusMorningCoins = 0;
@@ -834,7 +829,7 @@ export function advanceToNextDay(state: GameState): GameState {
   if (unclaimed > 0) {
     unlockNotes.push(`มีรางวัลสมุดภาพรอรับ ${unclaimed} รายการ! แวะเปิดสมุดภาพได้เลย`);
   }
-  const nextCoins = state.coins + bonusMorningCoins;
+  const nextCoins = state.coins + bonusMorningCoins + sales.revenue;
   const nextZone = LAND_ZONES.find((z) => z.zone === state.unlockedZones + 1);
   if (nextZone && nextCoins >= nextZone.price && state.coins < nextZone.price) {
     unlockNotes.push(`เหรียญพอปลดล็อก "${nextZone.nameTh}" แล้ว!`);
@@ -853,10 +848,11 @@ export function advanceToNextDay(state: GameState): GameState {
     nextTomorrowWeather,
     cropsMaturedCount,
     cropsGrewCount,
-    coinsEarnedToday: state.todayStats.coinsEarned + bonusMorningCoins,
+    coinsEarnedToday: state.todayStats.coinsEarned + bonusMorningCoins + sales.revenue,
     harvestedCountToday: state.todayStats.harvestedCount,
     ordersCompletedToday: state.todayStats.ordersCompleted,
     petNotes,
+    businessNotes:sales.notes,
     weatherNote,
     mochiWateredPlots,
     unlockNotes,
@@ -872,7 +868,8 @@ export function advanceToNextDay(state: GameState): GameState {
     timePhase: 'MORNING',
     weather: newWeather,
     tomorrowWeather: nextTomorrowWeather,
-    coins: state.coins + bonusMorningCoins,
+    coins: nextCoins,
+    business:sales.business,
     energy: state.maxEnergy,
     plots: nextPlots,
     pets: {

@@ -118,6 +118,10 @@ export const DaySummaryModal: React.FC<DaySummaryModalProps> = ({
           </div>
         </div>
 
+        {!!summary.businessNotes?.length&&<section className="mt-3 ml-4 rounded-2xl border border-[#dfbf85] bg-[#fff2cd] p-3 text-sm text-[#63412d]">
+          <strong>บัญชีสวนริมห้วย</strong>
+          {summary.businessNotes.map((line,i)=><p className="mt-1" key={i}>{line}</p>)}
+        </section>}
         {/* Overnight Crop Growth Row */}
         <div className="mt-2.5 ml-4 sm:ml-5 grid grid-cols-2 gap-2 text-center">
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#e3d2ba] bg-[#fdfbf4]/92 px-3 py-2.5">

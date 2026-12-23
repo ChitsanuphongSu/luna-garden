@@ -46,6 +46,7 @@ type ShopSubTab = 'MARKET' | 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PE
 
 interface ShopModalProps {
   state: GameState;
+  stall:()=>void;
   trade:Trade;
   initialTab?: ShopSubTab;
   onClose: () => void;
@@ -62,7 +63,7 @@ interface ShopModalProps {
 
 export const ShopModal: React.FC<ShopModalProps> = ({
   state,
-  trade,initialTab = 'SEEDS',
+  stall,trade,initialTab = 'SEEDS',
   onClose,
   onBuySeed,
   onBuyFertilizer,
@@ -214,7 +215,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
         {/* Scrollable Content */}
         <div key={tab} className="flex-1 overflow-y-auto p-5">
-          {tab==='MARKET' && <Market state={state} trade={trade}/>}
+          {tab==='MARKET' && <>
+            <button className="w-full rounded-2xl bg-[#557c48] text-white font-bold py-3 mb-2 cursor-pointer" onClick={stall}>
+              แผงขายทิศใต้ · {state.business.plots.length?'จัดสินค้าจากครัว':'ขยายสวนริมห้วย'}
+            </button>
+            <Market state={state} trade={trade}/>
+          </>}
           {/* TAB 1: SEEDS & FERTILIZER */}
           {tab === 'SEEDS' && (
             <div className="space-y-5">

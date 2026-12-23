@@ -286,6 +286,15 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                 <Store className="h-4 w-4 text-[#c97642]" />
                 <span>ร้านค้า</span>
               </button>
+              {state.unlockedZones===4&&(<button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => openFeature('CREEK')}
+                className="flex min-h-[48px] items-center gap-1.5 rounded-xl border border-[#d7c1a3] bg-[#f8f0df] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#46362c] hover:bg-[#efe2c8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Store className="h-4 w-4 text-[#c97642]" />
+                <span>ริมห้วย</span>
+              </button>)}
 
               <button
                 type="button"
@@ -388,6 +397,15 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                 <Store className="h-5 w-5 text-[#c97642] shrink-0" />
                 <span>ร้านค้าและยุ้งฉาง</span>
               </button>
+              {state.unlockedZones===4&&(<button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => openFeature('CREEK')}
+                className="flex min-h-[56px] items-center gap-2.5 rounded-2xl border border-[#d7c1a3] bg-[#faf4e8] px-4 py-3 text-left text-sm font-semibold text-[#46362c] hover:bg-[#efe2c8] cursor-pointer"
+              >
+                <Store className="h-5 w-5 text-[#c97642] shrink-0" />
+                <span>ริมห้วย</span>
+              </button>)}
 
               <button
                 type="button"

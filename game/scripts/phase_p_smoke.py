@@ -1,0 +1,129 @@
+"""Run against the local production build with synthetic storage only."""
+import json
+import subprocess
+import sys
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+server = ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='dist'))
+Thread(target=server.serve_forever,daemon=True).start()
+fixture=json.loads(subprocess.check_output(['node','--import','tsx','scripts/phase-o-fixture.ts'],encoding='utf8'))
+fixture.pop('business',None)
+fixture['harvested']={key:dict(normal=6,golden=2) for key in ('pumpkin','carrot','strawberry')}
+fixture['seeds']['carrot']=4
+key='luna-garden-save-v3'
+
+def run(browser,w,h,world):
+    ctx=browser.new_context(viewport=dict(width=w,height=h),has_touch=w<1200,reduced_motion='reduce')
+    page=ctx.new_page()
+    page.set_default_timeout(10000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+    page.add_init_script('if(!sessionStorage.seeded){localStorage.setItem('+json.dumps(key)+','+json.dumps(json.dumps(fixture))+');sessionStorage.seeded=1}')
+    page.goto(f"http://127.0.0.1:{server.server_port}/"+('?world=3d' if world else ''))
+    def click(text):
+        page.get_by_text(text,exact=True).first.click()
+    def btn(text):
+        page.get_by_role('button',name=text,exact=True).click()
+    def save():
+        return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)
+    def open_area():
+        btn('แผนที่หมู่บ้าน')
+        click('ข้ามสะพาน · สวนริมห้วย')
+    def shot(label):
+        page.wait_for_timeout(400)
+        assert page.evaluate("()=>[...document.querySelectorAll('.creek section,.creek article')].every(el=>el.scrollWidth<=el.clientWidth+1)")
+        page.screenshot(path=f'../docs/Phase Reports/P-{w}-{label}.jpg',quality=85)
+    def sleep():
+        btn('ปิดสวนริมห้วย')
+        click('เข้านอนข้ามวัน')
+        click('เข้านอนเลย')
+        page.get_by_text('ตื่นรับเช้าวันใหม่',exact=False).wait_for()
+    def wake():
+        page.get_by_text('ตื่นรับเช้าวันใหม่',exact=False).click()
+    click('เข้าสวนต่อจากเดิม')
+    if world:
+        page.locator('[data-stats]').wait_for(state='attached')
+    if w==1440:
+        btn('ริมห้วย')
+    elif w==390:
+        btn('เปิดเมนูระบบสวน')
+        btn('ริมห้วย')
+    else:
+        open_area()
+    click('ขยายสวน')
+    click('ยืนยันซื้อ 2400 เหรียญ')
+    page.locator('.creek-field').wait_for()
+    assert save()['coins']==2600
+    click('พรวน')
+    page.locator('.creek-field button').nth(4).click()
+    page.locator('.creek select').select_option('carrot')
+    click('ปลูก')
+    page.locator('.creek-field button').nth(4).click()
+    assert save()['business']['plots'][4]['cropId']=='carrot'
+    assert save()['plots']==fixture['plots']
+    shot('field')
+    if w==1440:
+        click('ชุมชน')
+        shot('community')
+    click('ครัว')
+    shot('kitchen')
+    click('สั่งผลิต · 16 เหรียญ')
+    assert save()['harvested']['carrot']==dict(normal=5,golden=2)
+    if world and w==1024:
+        btn('ปิดสวนริมห้วย')
+        btn('แผนที่หมู่บ้าน')
+        click('ลานน้ำพุ')
+        page.locator('[data-town="plaza"]').wait_for()
+        for task in ['CREEK','STALL']:
+            btn('มองทั้งหมู่บ้าน')
+            page.wait_for_timeout(1000)
+            page.locator('[data-stop="'+task+'"]').click(timeout=25000)
+            page.wait_for_function("name=>document.querySelector('.garden-use')?.innerText.includes(name)",arg='ริมห้วย' if task=='CREEK' else 'แผงขาย',timeout=25000)
+            if task=='STALL':
+                shot('south')
+            page.keyboard.press('e')
+            btn('ปิดสวนริมห้วย')
+    if not world and w==1440:
+        page.reload()
+        click('เข้าสวนต่อจากเดิม')
+        open_area()
+        sleep()
+        wake()
+        open_area()
+        click('รับซุปฟักทอง')
+        btn('ปิดสวนริมห้วย')
+        page.reload()
+        click('เข้าสวนต่อจากเดิม')
+        open_area()
+        click('แผงขาย')
+        shot('stall')
+        page.get_by_text('วางขาย 1 ชิ้น',exact=False).click()
+        lot=save()['business']['lots'][0]
+        assert lot['status']=='listed'
+        prev=save()['coins']
+        sleep()
+        page.get_by_text('บัญชีสวนริมห้วย',exact=True).wait_for()
+        shot('summary')
+        after=save()
+        assert after['coins']==prev+18+lot['fee']+65+sum(i['value'] for i in lot['inputs'])
+        page.reload()
+        wake()
+        assert save()['coins']==after['coins'] and not save()['business']['lots']
+    assert not errors,errors
+    ctx.close()
+    print('PASS',w,h,world)
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome')
+    for w,h,world in [(1440,900,False),(390,844,True),(768,1024,True),(844,390,False),(1024,768,True),(360,800,False)]:
+        if len(sys.argv)==1 or str(w) in sys.argv[1:]:
+            run(browser,w,h,world)
+    browser.close()

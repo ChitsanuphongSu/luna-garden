@@ -1,3 +1,4 @@
+import {Creek} from './components/Creek';
 import {GardenLights} from './components/GardenClub';
 import {nextGardenGoal} from './game/goals';
 import {Rewards,Layout} from './components/GardenGifts';
@@ -200,7 +201,7 @@ export default function App() {
         onBackToTitle={()=>{show(undefined);onMenu(false);setLight(undefined);actions.handleBackToTitle()}}
       />
 
-      {state.screen==='PLAYING' && <VillageUI state={state} night={night} light={()=>setLight(!night)}
+      {state.screen==='PLAYING' && <VillageUI business={actions.handleOpenModal} state={state} night={night} light={()=>setLight(!night)}
         show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
         locate={npc=>{
           const {location,target}=findResident(npc,state.timePhase,state.locationId);
@@ -235,12 +236,15 @@ export default function App() {
         onOpenModal={actions.handleOpenModal}
       />}
 
+      {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
+        <Creek state={state} close={actions.handleCloseModal} act={actions.operate} tile={actions.creekTile}
+          tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
       {/* Active Feature Modals */}
       {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
       {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}
       {state.layoutNotice&&!paused&&<button className="absolute top-1/3 left-3 z-30 coach-inline" onClick={()=>actions.handleOpenModal('LAYOUT')}>{state.layoutNotice} · ตรวจผัง</button>}
       {state.activeModal === 'SHOP' && (
-        <ShopModal claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
+        <ShopModal stall={()=>actions.handleOpenModal('STALL')} claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
           state={state}
           trade={actions.trade} initialTab={shopInitialTab}
           onClose={actions.handleCloseModal}

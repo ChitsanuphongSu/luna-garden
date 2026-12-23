@@ -1,0 +1,58 @@
+.creek.storybook-panel{background:#fff8e8;color:#59391f;border:4px solid #eccda7;border-radius:28px;font-size:15px;line-height:1.55;box-shadow:inset 0 0 0 3px white,0 18px 40px #43200755}
+.creek header,.creek nav,.creek button,.creek-items,.creek-items span,.creek-tools,.creek-queue,.creek-hero{display:flex;align-items:center;gap:8px}
+.creek header{padding:14px 20px 8px;color:#725333;font-weight:bold}
+.creek header>svg:first-child{color:#678b31}
+.creek header>svg:nth-of-type(2){color:#dc931d}
+.creek strong{font-size:23px;margin-right:auto}
+.creek h2{font-size:20px;font-weight:800;color:#603718}
+.creek button,.creek select{background:linear-gradient(#fffdf4,#f8e9cf);border:1px solid #e4caa5;box-shadow:0 2px #d5b693;border-radius:15px;padding:7px 11px;font-weight:bold;cursor:pointer;justify-content:center;min-height:42px;max-width:100%}
+.creek button:disabled{opacity:.69;cursor:default;box-shadow:none}
+.creek button:enabled:hover{filter:brightness(1.035);border-color:#7f9b43}
+.creek nav{padding:0 18px 10px}
+.creek nav button{flex:1;border-radius:23px}
+.creek button[aria-pressed=true],.creek .go{background:linear-gradient(#97b94b,#668824);color:white;border-color:#5a811f;box-shadow:0 2px #547020}
+.creek section{overflow:auto;padding:6px 18px 18px;overscroll-behavior:contain}
+.creek-split,.creek-people{display:grid;grid-template-columns:36% 1fr;gap:12px}
+.creek-people{grid-template-columns:1fr 1fr}
+.creek aside,.creek article,.creek-queue,.creek details{padding:14px;border-radius:20px;border:1px solid #e6cba8;background:#fffcf4;min-width:0;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.creek article{background:radial-gradient(ellipse at top,#fff7d6,#fff3e0)}
+.creek aside{max-height:375px;overflow:auto;justify-content:start}
+.creek aside button{justify-content:start;text-align:left;flex-shrink:0;padding:6px}
+.creek aside button[aria-pressed=true]{background:#edf6cb;color:#486522;box-shadow:0 1px #85a64d;border-color:#85a64d}
+.creek-art{display:block;width:48px;aspect-ratio:1;flex:none;background-image:url('/creek.png');background-size:300% 300%;background-repeat:no-repeat}
+.creek-hero .creek-art,.creek aside>.creek-art{width:105px}
+.creek-hero{justify-content:center}
+.creek-queue,.creek details{margin-top:12px}
+.creek-queue,.creek-tools,.creek-items{flex-flow:row wrap;justify-content:start}
+.creek-queue .creek-art,.creek article button .creek-art{width:29px}
+.creek .go{padding:10px 12px;font-size:17px}
+.creek label,.creek summary{cursor:pointer;font-weight:bold}
+.creek input{accent-color:#688d27}
+.creek small{font-size:13px;color:#826244}
+.creek-buy{text-align:center}
+.creek-buy .creek-art{width:160px;margin:auto}
+.creek-buy>*{margin:9px auto}
+.creek-field{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;align-self:center;background:#aac56b;border:4px solid #95b15d;border-radius:24px;padding:8px}
+.creek-field button{min-width:0;aspect-ratio:1;flex-direction:column;background:#cb9662;color:white;font-size:12px;gap:1px;padding:1px;box-shadow:inset 0 -4px #74381940;text-shadow:0 1px 2px #49200a;border-color:#ae7037}
+.creek-field button[data-tilled=true]{background:repeating-linear-gradient(115deg,#a2673d,#a2673d 8px,#995932 9px,#995932 14px)}
+.creek-field button[data-wet=true]{background:#644334;border:2px solid #8acdda}
+@media(min-width:681px){
+.creek .kitchen aside{max-height:none;gap:6px}
+.creek .kitchen aside .creek-art{width:39px}
+.creek .kitchen aside button{padding:4px 8px}
+}
+@media(max-width:680px){
+.creek.storybook-panel{font-size:14px;border-radius:20px}
+.creek nav,.creek header,.creek section{padding:6px 9px 10px;gap:4px}
+.creek strong,.creek h2{font-size:17px}
+.creek nav button{padding:6px 1px;flex-direction:column;gap:0;font-size:13px;border-radius:15px}
+.creek-split,.creek-people{grid-template-columns:minmax(0,1fr);gap:8px}
+.creek aside{flex-direction:row;align-items:center}
+.creek aside button{flex-direction:column;font-size:12px;gap:2px;min-width:76px}
+.creek aside>b,.creek aside>p{min-width:90px}
+.creek article,.creek aside,.creek-queue{padding:9px;gap:7px}
+.creek-field{width:min(100%,290px);margin:auto}
+.creek-hero .creek-art{width:74px}
+.creek .go{font-size:15px}
+}
+@media(max-height:480px){.creek-field{width:200px;margin:auto}.creek article{padding:7px;gap:4px}.creek.storybook-panel{font-size:13px}.creek .creek-tools button{padding:5px;min-height:36px}.creek header{padding-block:2px}.creek nav{padding-block:3px}.creek nav button{flex-direction:row}.creek section{min-height:120px}}

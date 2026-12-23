@@ -697,11 +697,13 @@ export const CUSTOMERS = [
   },
 ];
 
-export function createInitialPlots(): PlotTile[] {
+export const areas={garden:{width:6,height:4},creek:{width:3,height:3}};
+export function createInitialPlots(areaId:keyof typeof areas='garden'): PlotTile[] {
+  const {width,height}=areas[areaId];
   const plots: PlotTile[] = [];
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 6; col++) {
-      const index = row * 6 + col;
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const index = row * width + col;
       let zone: 1 | 2 | 3 | 4 = 1;
       if (col <= 2 && row <= 2) {
         zone = 1; // 3x3 = 9 initial plots
@@ -713,11 +715,11 @@ export function createInitialPlots(): PlotTile[] {
         zone = 4; // col 5, rows 0..3 -> +4 plots -> 6x4 = 24 plots
       }
       plots.push({
-        index,
+        index,areaId,tileId:index,
         col,
         row,
         zone,
-        tilled: zone === 1 && row === 1 && col <= 2, // 3 welcoming pre-tilled beds!
+        tilled: areaId==="garden" && zone === 1 && row === 1 && col <= 2, // 3 welcoming pre-tilled beds!
         watered: false,
         fertilized: false,
         cropId: null,
