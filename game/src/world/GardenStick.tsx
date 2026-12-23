@@ -4,23 +4,8 @@ import {usePreferences} from '../game/preferences';
 import type {Target} from './gardenInteraction';
 import './controls.css';
 
-export class Direction {
-  pin?:Target['id'];
-  use?:Target['id'];
-  interrupt=false;
-  x=0;
-  z=0;
-  keys=new Set<string>();
-  pointer:number|null=null;
-  knob:HTMLSpanElement|null=null;
-  stop(){
-    this.keys.clear();
-    this.use=this.pin=undefined;
-    this.pointer=null;
-    this.x=this.z=0;
-    if(this.knob)this.knob.style.transform='';
-  }
-}
+import {Direction} from './direction';
+export {Direction};
 
 export function GardenStick({input,focus,tray}:{input:Direction;focus?:Target;tray:boolean}){
   const {swap,stick}=usePreferences();

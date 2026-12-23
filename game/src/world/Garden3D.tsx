@@ -28,7 +28,7 @@ interface Props {
   feedbacks:FloatingFeedback[];
   onClickPlot:(index:number)=>void;
   onHoverPlot:(index:number|null)=>void;
-  exit:()=>void;
+  exit:()=>void;fail:()=>void;
   paused:boolean;
   onVillage:()=>void;
   expand:()=>void;
@@ -315,7 +315,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
   </>;
 }
 
-export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,paused:blocked,onVillage,onPet,expand}:Props){
+export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,fail,paused:blocked,onVillage,onPet,expand}:Props){
   const coach=state.lesson.status==='active'?tip(state).index:undefined;
   const paused=blocked;
   const layer=useRef<HTMLDivElement>(null);
@@ -344,7 +344,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   const slow=useRef(0);
   function measure(value:string){
     setStats(value);
-    slow.current=setting==='auto' && !document.hidden && parseFloat(value)<42?slow.current+1:0;
+    slow.current=setting==='auto' && !document.hidden && parseFloat(value)<(innerWidth<800?36:53)?slow.current+1:0;
     if(slow.current>=2){
       setAdaptive(q=>Math.max(0,q-1));
       slow.current=0;
@@ -397,7 +397,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
-      <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={exit} measure={measure} quality={quality} target={target}/>
+      <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={fail} measure={measure} quality={quality} target={target}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night

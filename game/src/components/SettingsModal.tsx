@@ -6,6 +6,7 @@ import { GAME_ECONOMY } from '../game/data';
 import { ModalShell } from './ModalShell';
 
 interface SettingsModalProps {
+  world:boolean; toggleWorld:()=>void;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onReplayTutorial?: (step:import('../game/lessons').Step) => void;
@@ -16,7 +17,7 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
-  soundEnabled,
+  world,toggleWorld,soundEnabled,
   onToggleSound,
   onReplayTutorial,
   onExport, onResetGame, onWardrobe,
@@ -55,6 +56,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="flex-1 overflow-y-auto p-5 space-y-4 text-sm text-[#5a473b]">
         <button onClick={onWardrobe} className="w-full rounded-2xl bg-[#557c48] text-white p-3 font-bold cursor-pointer">ตู้เสื้อผ้า · แต่งตัวฟรี</button>
         <section className="rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4 space-y-3">
+          <button type="button" className="w-full min-h-11 rounded-xl bg-[#586481] text-white font-bold cursor-pointer" onClick={toggleWorld}>
+            {world?'สลับเป็น 2D โหมดเบา':'ลองเล่น 3D รุ่นทดลอง'}
+          </button>
           <label className="flex items-center justify-between font-bold">จอยเดินในสวน 3D
             <select className="rounded-xl bg-white p-2" value={prefs.stick}
               onChange={e=>changeOptions({stick:e.target.value as typeof prefs.stick})}>

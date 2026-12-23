@@ -102,3 +102,15 @@
   .walk-controls[data-tray=true]{--lift:calc(169px + env(safe-area-inset-bottom))}
   .garden-weather{top:56px}
 }
+
+@media(max-width:540px){
+  [data-plot] i{padding:1px}
+  [data-plot] i svg{width:12px;height:12px}
+}
+@media(max-height:520px){
+  .garden-weather{top:60px}
+  .h-dvh .town-nav.at-garden{top:60px}
+  .h-dvh .town-nav.at-garden span{display:none}
+  .h-dvh .field-options{left:10px;top:110px}
+  .h-dvh output[data-stats]{display:none}
+}

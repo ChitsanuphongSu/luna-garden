@@ -50,6 +50,7 @@ export default function App() {
   } = useGameActions();
 
   const [world, setWorld] = useState(() => new URLSearchParams(location.search).get('world') === '3d');
+  const [notice,notify]=useState('');
   const exit = useCallback(() => {
     const url = new URL(location.href);
     url.searchParams.delete('world');
@@ -58,19 +59,34 @@ export default function App() {
     setHoveredPlotIndex(null);
   },[setHoveredPlotIndex]);
 
+  const [menu,onMenu]=useState(false);
+  const [editor,setEditor]=useState<'new'|'edit'|null>(null);
+  const [panel,show]=useState<Panel>();
+  const [destination,guide]=useState<Destination>();
+  function toggleWorld(){
+    guide(undefined);
+    actions.handleCloseModal();
+    notify('');
+    if(world){exit();return}
+    const url=new URL(location.href);
+    url.searchParams.set('world','3d');
+    history.replaceState(null,'',url);
+    setWorld(true);
+  }
+  const fallback=useCallback(()=>{
+    guide(undefined);
+    exit();
+    notify('กลับมาใช้โหมดเบาแล้ว หากโหลด 3D ไม่ได้ ให้เชื่อมต่ออินเทอร์เน็ตแล้วโหลดหน้าใหม่');
+  },[exit]);
   useEffect(() => {
     if (!world) return;
     try {
       const test = document.createElement('canvas').getContext('webgl2');
       if (test) test.getExtension('WEBGL_lose_context')?.loseContext();
-      else exit();
-    } catch { exit(); }
-  }, [world, exit]);
+      else fallback();
+    } catch { fallback(); }
+  }, [world, fallback]);
 
-  const [menu,onMenu]=useState(false);
-  const [editor,setEditor]=useState<'new'|'edit'|null>(null);
-  const [panel,show]=useState<Panel>();
-  const [destination,guide]=useState<Destination>();
   const [light,setLight]=useState<boolean>();
   const [version,reset]=useState(0);
   const night=light??state.timePhase==='NIGHT';
@@ -138,14 +154,14 @@ export default function App() {
     <div className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
       {/* Full-Viewport Multi-Layer Living Storybook GardenScene */}
       <div className="absolute inset-0">
-        {!garden ? world?<SceneBoundary exit={()=>{travel('plaza');exit()}}>
+        {!garden ? world?<SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเดินทาง…</div>}>
-            <Town revision={version} state={state} night={night} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
+            <Town fail={fallback} revision={version} state={state} night={night} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
           </Suspense>
-        </SceneBoundary>:<LightTown state={state} night={night} use={useStop}/> : world ? <SceneBoundary exit={exit}>
+        </SceneBoundary>:<LightTown state={state} night={night} use={useStop}/> : world ? <SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
             <Garden3D actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
-              onHoverPlot={setHoveredPlotIndex} exit={exit}
+              onHoverPlot={setHoveredPlotIndex} exit={exit} fail={fallback}
               onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
               expand={actions.handleClickExpandSign}
               paused={paused}/>
@@ -166,6 +182,7 @@ export default function App() {
       </div>
 
       {garden&&!paused&&<GardenLights id={state.rewards.club.active}/>}
+      {notice&&!saveError&&<button aria-label="ปิดข้อความโหมดเบา" onClick={()=>notify('')} className="absolute z-50 top-20 left-1/2 -translate-x-1/2 rounded-xl p-3 bg-amber-50 text-amber-950 w-max max-w-[90vw]"><span role="status">{notice}</span> ×</button>}
       {saveError && (
         <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
           ยังไม่ได้บันทึก • {saveError}
@@ -264,7 +281,7 @@ export default function App() {
       )}
 
       {state.activeModal === 'SETTINGS' && (
-        <SettingsModal
+        <SettingsModal world={world} toggleWorld={toggleWorld}
           soundEnabled={state.soundEnabled}
           onToggleSound={actions.handleToggleSound}
           onReplayTutorial={actions.handleReplayTutorial}

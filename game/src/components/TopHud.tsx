@@ -55,7 +55,7 @@ export const TopHud: React.FC<TopHudProps> = ({
 
   return (
     <header
-      className="pointer-events-none absolute inset-x-0 top-0 z-30 w-full px-3 sm:px-5 pt-2 pb-4"
+      className="game-hud pointer-events-none absolute inset-x-0 top-0 z-30 w-full px-3 sm:px-5 pt-2 pb-4"
       style={{
         background: isNight
           ? 'linear-gradient(180deg, rgba(25, 31, 62, 0.72) 0%, rgba(25, 31, 62, 0.25) 70%, rgba(25, 31, 62, 0) 100%)'
@@ -74,7 +74,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             title="กลับหน้าปก"
           >
             <Home className="h-4 w-4 shrink-0" />
-            <span className="max-w-[32vw] truncate" dir="auto">{state.avatar?.name||'สวนผักลูน่า'}</span>
+            <span className="max-w-[32vw] md:max-w-[12vw] truncate" dir="auto">{state.avatar?.name||'สวนผักลูน่า'}</span>
           </button>
 
           <span aria-hidden="true" className="opacity-50">·</span>
@@ -140,7 +140,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           >
             <WeatherIcon weather={state.weather} size={18} />
             <span>{weather.nameTh}</span>
-            <span className={`hidden sm:inline text-xs ${subTone}`}>
+            <span className={`hidden lg:inline text-xs ${subTone}`}>
               (พรุ่งนี้: {tomorrow.nameTh})
             </span>
           </span>
@@ -163,12 +163,12 @@ export const TopHud: React.FC<TopHudProps> = ({
               />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5 text-xs leading-none">
-                  <span className="hidden sm:inline">พลังงาน</span>
+                  <span className="hidden lg:inline">พลังงาน</span>
                   <span className="tabular-nums font-bold">
                     {state.energy}/{state.maxEnergy}
                   </span>
                 </div>
-                <div className="mt-1 h-2 w-10 sm:w-22 overflow-hidden rounded-full bg-black/20">
+                <div className="mt-1 h-2 w-10 lg:w-22 overflow-hidden rounded-full bg-black/20">
                   <div
                     className="h-full rounded-full transition-transform duration-200 origin-left"
                     style={{
@@ -244,8 +244,8 @@ export const TopHud: React.FC<TopHudProps> = ({
                 />
               )}
               <Moon className="h-4 w-4 shrink-0" />
-              <span className="max-[420px]:sr-only sm:hidden">นอน</span>
-              <span className="hidden sm:inline">เข้านอนข้ามวัน</span>
+              <span className="max-[420px]:sr-only lg:hidden">นอน</span>
+              <span className="hidden lg:inline">เข้านอนข้ามวัน</span>
             </button>
           </div>
         </div>

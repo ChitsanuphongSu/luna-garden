@@ -1,3 +1,4 @@
+import {usePreferences} from '../game/preferences';
 import {current} from '../game/lessons';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -14,7 +15,7 @@ import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
 export type Stop=Point & {name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
-type Props={revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
+type Props={fail:()=>void;revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
   const list:Stop[]=[];
@@ -59,6 +60,8 @@ export default function Town(props:Props){
   const [active,set]=useState<number>();
   const input=useMemo(()=>new Direction(),[]);
   useEffect(()=>{input.stop();zoom(false)},[props.revision,input]);
+  const {quality}=usePreferences();
+  const low=quality==='low'||(quality==='auto'&&innerWidth<900);
   const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.timePhase,state.board.basket]);
   const buttons=useRef<(HTMLButtonElement|null)[]>([]);
   const sign=useRef<HTMLOutputElement>(null);
@@ -77,7 +80,7 @@ export default function Town(props:Props){
   },[night,outside,state.soundEnabled,state.weather]);
   return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
     <div key={props.revision} className="town-fade"/>
-    <Canvas orthographic dpr={[.8,1.35]} gl={{antialias:true}} shadows="soft">
+    <Canvas orthographic dpr={low?.8:[.8,1.25]} gl={{antialias:true}} shadows={{type:T.PCFShadowMap}}>
       <Scene {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
     </Canvas>
     {outside && state.weather==='RAINY' && <WeatherParticles season={state.season} weather="RAINY"/>}
@@ -98,11 +101,18 @@ function animate(rig:Rig,p:Point,yaw:number,t:number,walk:boolean,outside:boolea
   rig.legs.forEach((leg,i)=>leg.rotation.x=walk?.58*Math.sin(t*13+i*Math.PI):0);
   rig.torso.position.y=.5+(walk?.045*Math.abs(Math.sin(t*13)):0);
 }
-function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
+function Scene({fail,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
   sign:React.RefObject<HTMLOutputElement|null>;site:ReturnType<typeof stations>;buttons:React.RefObject<(HTMLButtonElement|null)[]>;input:Direction;
   wide:boolean;set:(i?:number)=>void;aim:React.MutableRefObject<number|undefined>;
 }){
-  const {camera,size}=useThree(),location=state.locationId,outside=location==='plaza';
+  const {camera,size,gl}=useThree(),location=state.locationId,outside=location==='plaza';
+  const {quality}=usePreferences();
+  const shadow=quality==='low'?512:quality==='medium'||(quality==='auto'&&size.width<900)?1024:2048;
+  useEffect(()=>{
+    const canvas=gl.domElement;
+    canvas.addEventListener('webglcontextlost',fail);
+    return ()=>canvas.removeEventListener('webglcontextlost',fail);
+  },[gl,fail]);
   const pos=useMemo(()=>spawn(location,state.spawnId),[location,state.spawnId,revision]);
   const pet=useMemo(()=>({x:pos.x-.75,z:pos.z}),[pos]);
   const mochi=useMemo(bunny,[]);
@@ -297,7 +307,7 @@ function Scene({revision,state,site,sign,buttons,input,wide,paused,set,aim,night
     <color attach="background" args={[night?'#232145':outside?'#86b075':'#705156']}/>
     <hemisphereLight intensity={night?.92:1.86} color={night?'#b4bcff':'#fff9ef'} groundColor={night?'#8463b8':'#ffd59d'}/>
     <directionalLight position={[-7,14,6]} intensity={night?.79:2.04} color={night?'#a7acff':'#fff0d4'} castShadow
-      shadow-mapSize={[2048,2048]} shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={21} shadow-camera-bottom={-21} shadow-normalBias={.035} shadow-bias={-.00012}/>
+      key={shadow} shadow-mapSize={[shadow,shadow]} shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={21} shadow-camera-bottom={-21} shadow-normalBias={.035} shadow-bias={-.00012}/>
     {night && outside && <pointLight position={[11.3,2.8,-10.6]} intensity={11} distance={5.8} color="#69eaff"/>}
     {night && outside && [[-8,-4],[5,-3],[6,7],[-6,7],[11,0],[-2,-5]].map(([x,z])=>
       <pointLight key={x} position={[x,1.9,z]} intensity={9} distance={6} color="#ffad46"/>)}

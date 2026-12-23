@@ -15,17 +15,3 @@ export const GAME_ASSETS = {
   mochiBunny: mochiBunnyImg,
   almanacCrest: almanacCrestImg,
 } as const;
-
-let coverPreloaded = false;
-
-/** Preloads ONLY the Title Screen cover backdrop image via Vite's resolved URL. */
-export function preloadCoverImage(): void {
-  if (coverPreloaded || typeof document === 'undefined') return;
-  coverPreloaded = true;
-  const link = document.createElement('link');
-  link.rel = 'preload';
-  link.as = 'image';
-  link.href = GAME_ASSETS.backdrop;
-  link.type = 'image/webp';
-  document.head.appendChild(link);
-}
