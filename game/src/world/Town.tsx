@@ -1,3 +1,4 @@
+import {gathering} from '../game/village';
 import {today} from '../game/stories';
 import {KitchenLife} from './KitchenLife';
 import {stations as kitchenStations,workplace} from './kitchen';
@@ -60,7 +61,7 @@ export function stations(state:GameState){
   const buyers=customers(state.business,state.day);
   for(const npc of ids){
     const buyer=buyers.find(b=>b.npc===npc);
-    const plan=schedule(npc,state.timePhase);
+    const plan=schedule(npc,state.timePhase,!!gathering(state));
     if(where==='plaza'?plan.inside&&!buyer:!(plan.home===where && plan.inside))continue;
     const s:Stop={...(where==='plaza'?plan.start:{x:2,z:.4}),name:residents[npc][0],verb:'ทัก',npc};
     list.push(s);
@@ -92,7 +93,7 @@ export default function Town(props:Props){
   const {quality}=usePreferences();
   const low=quality==='low'||(quality==='auto'&&innerWidth<900);
   const orders=customers(state.business,state.day).map(b=>b.npc+b.lot.jobId).join(',');
-  const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.day,creek?'':state.timePhase,state.board.basket,orders]);
+  const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.day,state.weather,creek?'':state.timePhase,state.board.basket,orders]);
   const buttons=useMemo(()=>({current:[] as (HTMLButtonElement|null)[]}),[site]);
   const sign=useRef<HTMLOutputElement>(null);
   const aim=useMemo(()=>({current:undefined as number|undefined}),[site]);
@@ -114,7 +115,7 @@ export default function Town(props:Props){
   },[night,outside,creek,state.soundEnabled,state.weather]);
   return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
     <div key={props.revision} className="town-fade"/>
-    <Canvas orthographic dpr={low?.8:[.8,1.25]} gl={{antialias:true}} shadows={{type:T.PCFShadowMap}}>
+    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={low?.8:[.8,1.25]} gl={{antialias:true}} shadows={{type:T.PCFShadowMap}}>
       <Scene {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
     </Canvas>
     {(outside||creek) && state.weather==='RAINY' && <WeatherParticles season={state.season} weather="RAINY"/>}
@@ -156,8 +157,10 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const farmer=useMemo(()=>dressedFarmer(state.avatar??undefined,true),[state.avatar]);
   // Keep the plaza on the same WebGL context during room visits.
   const breeze=useMemo(()=>({value:0}),[]);
-  const event=today(state)?.trigger;
-  const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze,event),[event,creek,insideKitchen,night,state.season,breeze]);
+  const party=outside&&gathering(state);
+  const event=party==='stars'?undefined:today(state)?.trigger;
+  const joined=state.journal.cards.includes(today(state)?.storyId??'');
+  const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze,event,joined),[event,joined,creek,insideKitchen,night,state.season,breeze]);
   const interior=useMemo(()=>location==='plaza'?null:location==='creek'?riverside(night,state.season,breeze):room(location,night),[location,night,state.season,breeze]);
   const landscape=interior??plaza;
   const scenery=creek?landscape:plaza;
@@ -304,14 +307,14 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
       if(buying&&!next&&!paused){
         guest.shopping+=dt;
         if(guest.shopping>=4.5){
-          const plan=schedule(s.npc!,state.timePhase);
+          const plan=schedule(s.npc!,state.timePhase,!!party);
           path.push(...route(s,plan.inside?plan.start:plan.end));
           rig.followHands();
         }
       }
       if(returning&&!paused)guest.shopping+=dt;
       if(guest.gift)guest.gift.visible=guest.shopping>=1.6&&(guest.shopping<4.5||!!returning);
-      if(guest.act(t,dt,paused,reduced,!buying && !next && gap>1.48 && guest.wave===0,fishing,state.bonds[s.npc!])){
+      if(guest.act(t,dt,paused,reduced,!party && !buying && !next && gap>1.48 && guest.wave===0,fishing,state.bonds[s.npc!])){
         celebrating.add(s);
         guest.wave=0;
       }else if(buying&&!next){
@@ -328,6 +331,16 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
         const lift=Math.min(1,guest.wave*4,(1.24-guest.wave)*4);
         rig.followHands(lift*(1.63+.34*Math.sin(guest.wave*14)));
         rig.emote(0,lift*.82);
+      }else if(party&&!next){
+        rig.base.rotation.y=gap<1.48?yaw:Math.atan2(-s.x,-s.z);
+        const beat=reduced?0:Math.sin(t*3+s.x);
+        const stars=party==='stars';
+        const cheers=party==='birthday'||state.season==='AUTUMN';
+        rig.neck.rotation.x+=stars?-.35:.14*beat;
+        rig.torso.rotation.z+=beat*(stars?.02:.08);
+        rig.followHands(stars?.44:cheers?1.32+.36*beat:.6+.54*beat);
+        rig.emote(0,joined?.94:.56);
+        if(joined&&cheers&&!reduced)rig.base.position.y+=.13*Math.max(0,beat);
       }
     }
     if(sign.current){

@@ -185,3 +185,18 @@ it('animates eight jobs, pauses celebrations in dialogue and never replays a sav
     release(rig.base);
   }
 });
+
+it('leaves space for the player at the fountain and a return route from the stall for every guest',()=>{
+  const guests=ids.map(n=>schedule(n,'NIGHT',true));
+  for(const [i,p] of guests.entries()){
+    assert.ok(walkable(p.start));
+    assert.ok(!p.inside);
+    assert.equal(findResident(ids[i],'NIGHT','garden',true).location,'plaza');
+    for(const q of [center,...guests.slice(0,i).map(v=>v.start)])
+      assert.ok(Math.hypot(q.x-p.start.x,q.z-p.start.z)>1.5);
+    for(const x of [4,1,2.5]){
+      const path=route({x,z:9.5},p.end);
+      assert.ok(path.length&&path.every(q=>walkable(q)));
+    }
+  }
+});

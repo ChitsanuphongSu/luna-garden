@@ -68,3 +68,54 @@
 @media(prefers-reduced-motion:no-preference){.story-drizzle{animation:shower 1s linear infinite}@keyframes shower{to{mask-position:0 96px}}}
 .story-stage[data-mood=shy] .story-cast[data-pet=true]>div:first-child{transform:rotate(-10deg)}
 .story-stage[data-mood=startled] .story-cast[data-pet=true]>div:first-child{transform:translateY(-5%)}
+
+.album-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+.album-tabs button,.memory-book select,.seed-note button{border-radius:14px;background:#f1e5cd;padding:6px 10px;font-size:14px;min-height:36px}
+.album-tabs [aria-pressed=true],.seed-note button:not(:disabled){background:#466750;color:#fffbea}
+.album-progress{display:flex;align-items:center;gap:12px;font-size:14px;margin:10px 0}
+.album-progress progress{accent-color:#569875;flex:1;min-width:0}
+.album-row{display:flex;align-items:center;gap:4px}
+.album-row button:first-child{min-width:0;font-size:15px;gap:6px}
+.album-row button:disabled{opacity:.66;cursor:default;text-decoration:none}
+.album-row button span{width:44px;flex:none;aspect-ratio:1;display:grid;place-items:center;background:#f6e1c7;border-radius:14px;overflow:hidden}
+.group-2 button span,.group-3 button span{background:#daebdf}
+.group-4 button span,.group-5 button span{background:#ffe2ee}
+.memory-list .save-star{width:36px;flex:none;justify-content:center;padding:0;color:#865522;font-size:24px}
+.memory-list .save-star[aria-pressed=true]{color:#ab590c;background:#ffe194}
+.last-photo{position:relative;overflow:hidden;border-radius:14px;background:radial-gradient(circle at 50% 18%,#fff9cf 0 7%,transparent 7.5%),radial-gradient(#fff7d0 1px,transparent 1.6px) 0 0/39px 43px,linear-gradient(#473876,#ac84b1 70%,#536857 70%);padding:8% 2% 0;text-align:center;margin:6px auto;max-width:560px}
+.last-photo div{display:flex;justify-content:center;align-items:end}
+.last-photo div:first-child svg{width:12.5%;height:auto}
+.last-photo div:nth-child(2){margin-top:-7%;position:relative}
+.last-photo div:nth-child(2) svg{width:16%;height:auto}
+.last-photo figcaption{background:#fff6df;padding:6px;font-size:14px;margin:0 -3%}
+.seed-note{padding:10px;border-radius:14px;background:#ffedc9;font-size:14px}
+.seed-note textarea{display:block;width:100%;border:1px solid #dbba96;border-radius:10px;background:#fffef8;padding:6px;margin:4px 0;font-size:16px}
+.story-frame .last-photo{max-width:min(475px,55vh)}
+.friend-recall{background:#f8e9c6;padding:9px;border-radius:14px}
+.story-cast>div{max-width:31%}
+.story-stage .mood-spark{position:absolute;left:63%;top:12%;font-size:24px;color:#ffe79f;text-shadow:0 2px 3px #804a32;z-index:2}
+.story-stage[data-talking=true] .mood-spark{left:42%}
+.story-stage[data-mood=bright] .mood-spark{color:#ff7a85}
+@media(prefers-reduced-motion:no-preference){.mood-spark{animation:float-note 1.9s ease-out both}@keyframes float-note{0%{transform:scale(.1)}40%{opacity:1}100%{transform:translateY(-12px);opacity:0}}}
+@media(max-height:540px) and (min-width:600px){.story-frame .last-photo{position:absolute;left:1%;top:10%;width:36%}.story-frame .last-photo figcaption{font-size:12px}}
+
+.story-stage[data-venue=may],.story-stage[data-venue=muang],.story-stage[data-venue=win],.story-stage[data-venue=shopkeeper]{background:linear-gradient(#ffdfa2 0 64%,#b77755 64%)}
+.story-stage[data-venue=saithan]{background:linear-gradient(#b0eaff,#83dcce 76%,#ab7355 76%)}
+.story-stage[data-venue=door]{background:linear-gradient(90deg,#655574 26%,#783e37 26% 70%,#ffdd93 70% 73%,#655574 73%)}
+.story-cast{gap:1%}
+.story-stage .mood-spark{left:80%}
+.story-stage[data-talking=true] .mood-spark{left:53%}
+
+.celebration{margin:8px auto;font-size:15px}
+.celebration>div{display:flex;justify-content:space-evenly;align-items:center;height:52px;overflow:hidden;background:#fff5;border-radius:12px}
+.celebration i{font-style:normal;font-size:21px;color:#bd621d}
+.celebration i:nth-child(3){font-size:32px}
+@media(prefers-reduced-motion:no-preference){
+ .celebration i{animation:gather 1.55s ease-out}
+ .play-SPRING i,.play-stars i{animation-name:petal}
+ .play-SUMMER i:nth-child(3){animation-name:boat}
+ @keyframes gather{30%{transform:translateY(-11px) rotate(12deg)}65%{transform:scale(1.15) rotate(-6deg)}}
+ @keyframes petal{from{transform:translate(40px,-36px) rotate(-45deg)}}
+ @keyframes boat{from{transform:translateX(-140px) rotate(-12deg)}60%{transform:translateX(10px) rotate(9deg)}}
+}
+.memory-book{overflow-anchor:none}.memory-post{scroll-margin:10px}

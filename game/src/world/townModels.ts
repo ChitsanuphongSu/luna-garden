@@ -42,7 +42,7 @@ function notice(b:Batch,x:number,z:number){
     for(let k=0;k<3;k++)b.add('block','#bb8f67',x+j*.7,1.3-k*.16,z+.24,.33,.034,.025);
   }
 }
-export function village(night:boolean,season:Season,clock={value:0},event?:string){
+export function village(night:boolean,season:Season,clock={value:0},event?:string,joined=false){
   let seed=907;
   const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
   const b=new Batch(clock),group=new T.Group();
@@ -83,7 +83,7 @@ export function village(night:boolean,season:Season,clock={value:0},event?:strin
     b.add('ball','#e1ffff',Math.cos(a)*.83,.62,Math.sin(a)*.83,.24,.09,.22);
   }
   b.add('crescent','#ffbe33',0,2.42,0,1.07,1.07,1.32,.46,0,0,night?glow:undefined);
-  if(event)decorate(b,season,night,event==='birthday');
+  if(event)decorate(b,season,night,event==='birthday',joined);
   if(night)b.light(0,2.36,.45,4.2);
   for(const x of [-2.6,2.6])for(const z of [-1.95,1.95]){
     lamp(b,x,z,night);

@@ -37,7 +37,7 @@ def run(browser,w,h,world):
         assert page.evaluate("()=>[...document.querySelectorAll('.memory-page')].every(el=>el.scrollWidth<=el.clientWidth+1)")
         if h<490 and page.locator('.story-stage').count():
             assert page.evaluate("()=>document.querySelector('.story-stage').getBoundingClientRect().right<=document.querySelector('.story-frame header').getBoundingClientRect().left")
-        page.screenshot(path=f'../docs/Phase Reports/Q1-{w}-{label}.jpg',quality=87)
+        page.screenshot(path=f'../docs/Phase Reports/Q2-{w}-{label}.jpg',quality=87)
     def save():
         return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)
     def seed(data):
@@ -94,6 +94,12 @@ def run(browser,w,h,world):
         click('สมุดความทรงจำ · 3 ตรา')
     page.locator('.memory-post button').click()
     shot('festival')
+    assert page.evaluate('''()=> {
+        const rect=document.querySelector('.celebration').getBoundingClientRect();
+        const box=document.querySelector('.memory-book').getBoundingClientRect();
+        return rect.top>=box.top&&rect.bottom<=box.bottom;
+    }''')
+    page.locator('.memory-post button').click()
     assert save()['journal']['cards']==['festival-SPRING']
     page.locator('.memory-list button').first.click()
     shot('rose')
@@ -175,6 +181,72 @@ def run(browser,w,h,world):
         shot('mochi'+str(steps) if steps==3 else ('rain' if name.startswith('คืน') else 'scarf'))
         click('กลับสมุด')
     assert len(save()['journal']['answers'])==3
+    if w in (1024,390):
+        data.update(day=29,dayOfSeason=1,season='SPRING',locationId='garden')
+        for bond in data['bonds'].values():
+            bond['score']=100
+        data['journal']=dict(claimed=['stamp-letter','stamp-basket','stamp-moon'],off=True)
+        seed(data)
+        btn('สมุดชาวบ้าน')
+        page.locator('.memory-entry').first.click()
+        assert save()['journal']['skipped']==[]
+        assert 'stamp-envelope' in save()['journal']['claimed']
+        def read(chapter):
+            page.locator('[data-story="'+chapter+'"]').click()
+        def forward(count):
+            for _ in range(count):click('ถัดไป')
+        btn('ชาวบ้าน')
+        page.get_by_label('เลือกชาวบ้าน').select_option('win')
+        read('help-win')
+        forward(2)
+        click('ดึงเชือกพร้อมกันนะ')
+        shot('win')
+        if world:
+            fps=page.evaluate('''async()=>new Promise(resolve=>{
+                let start=performance.now(),frames=0;
+                function measure(t){
+                    if(t-start>2200)return resolve(Math.round(frames*1000/(t-start)));
+                    frames++;
+                    requestAnimationFrame(measure);
+                }
+                requestAnimationFrame(measure);
+            })''')
+            print('Chrome rAF sample',w,fps)
+        click('กลับสมุด')
+        read('promise-win')
+        page.get_by_text('ผมผูกปมตรงที่เราจับเชือกไว้',exact=False).wait_for()
+        shot('callback')
+        click('กลับสมุด')
+        btn('โปรด · วันที่ลมหยุด')
+        btn('รายการโปรด')
+        assert page.locator('[data-story]').count()==1
+        btn('เรื่องหลัก')
+        read('envelope')
+        forward(2)
+        page.locator('.seed-note textarea').last.fill('ยินดีต้อนรับ เราจะรอที่สวน')
+        click('เก็บข้อความในซอง')
+        forward(1)
+        click('ให้โมจิลงชื่อก่อนนะ')
+        forward(2)
+        shot('finale')
+        click('จบตอน')
+        btn('โปสการ์ด')
+        shot('postcards')
+        page.reload()
+        click('เข้าสวนต่อจากเดิม')
+        btn('สมุดชาวบ้าน')
+        page.locator('.memory-entry').first.click()
+        assert save()['journal']['letter']=='ยินดีต้อนรับ เราจะรอที่สวน'
+        assert save()['journal']['favorites']==['help-win']
+        for _ in range(5):
+            read('letter')
+            if world:page.locator('.story-stage canvas').wait_for()
+            click('กลับสมุด')
+        page.wait_for_timeout(900)
+        assert page.locator('.story-stage canvas').count()==0
+        assert page.locator('canvas').count()==int(world)
+        print('PASS finale, memory, favorites, repeat x5',w)
+        data.pop('journal',None)
     if w==1024:
         for n,season in enumerate(['SUMMER','AUTUMN','WINTER']):
             data.update(day=14+n*7,dayOfSeason=7,season=season,locationId='plaza',timePhase='NIGHT',energy=3)
@@ -184,7 +256,20 @@ def run(browser,w,h,world):
             assert 'stamp-festival-'+season in save()['journal']['claimed']
             shot(season)
         print('PASS night festivals')
+    if w==390:
+        data['journal']=dict(claimed=['stamp-letter','stamp-basket','stamp-moon','stamp-envelope'],pending=['basket','moon'])
+        seed(data)
+        page.get_by_text('ตะกร้าใบแรก',exact=True).wait_for()
+        page.keyboard.press('Escape')
+        page.get_by_text('ดอกไม้ใต้แสงจันทร์',exact=True).wait_for()
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(420)
+        assert save()['journal']['pending']==['moon']
+        click('ข้ามฉาก')
+        assert save()['journal']['pending']==[]
+        print('PASS double skip')
     assert not errors,errors
+    print('PASS all',w)
     ctx.close()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')

@@ -117,10 +117,19 @@ export function socialize(state:GameState,id:Villager,gift?:Gift):GameState{
   const points=gift?favorites[id]===gift.crop?4:2:1;
   return {...state,harvested,bonds:{...state.bonds,[id]:{...b,[key]:state.day,score:Math.min(100,b.score+points)}}};
 }
-export function schedule(id:Villager,time:TimePhase){
+export function gathering(s:GameState){
+  if(s.dayOfSeason===3||s.dayOfSeason===6)return 'birthday';
+  if(s.dayOfSeason===7)return 'festival';
+  if(s.weather==='STARFALL'&&s.timePhase==='NIGHT')return 'stars';
+}
+export function schedule(id:Villager,time:TimePhase,party=false){
   const i=ids.indexOf(id),home:Door=id==='shopkeeper'?'shop':id;
   const door=doors.find(d=>d.id===home)!;
   const start={x:door.x+(door.x>14||id==='muang'?-1:1),z:door.z+1};
+  if(party){
+    const [x,z]=[[-3.8,-1],[-3.7,1],[-1.85,3.1],[-1.15,-2.65],[1.15,-2.65],[3.8,-1],[3.7,1],[1.85,3.1]][i];
+    return {home,start:{x,z},end:{x,z},inside:false};
+  }
   const market=[[-3,2],[3,-2],[-4,3.5],[7,-2],[-1,-3],[9,-2],[4,3],[5,-2]][i];
   const evening=[[-8,2],[-2,4],[-11,7],[-5,-8],[3,-7],[13,0],[14,8],[6,-2]][i];
   const [x,z]=time==='AFTERNOON'?market:evening;
@@ -129,8 +138,8 @@ export function schedule(id:Villager,time:TimePhase){
 
 // A separate target keeps a resident distinct from their front door.
 export type Destination=Door|'market'|{npc:Villager};
-export function findResident(npc:Villager,time:TimePhase,where:Location){
-  const {home,inside}=schedule(npc,time);
+export function findResident(npc:Villager,time:TimePhase,where:Location,party=false){
+  const {home,inside}=schedule(npc,time,party);
   const location:Location=inside?home:'plaza';
   const target:Destination=inside && where!==home?home:{npc};
   return {location,target};

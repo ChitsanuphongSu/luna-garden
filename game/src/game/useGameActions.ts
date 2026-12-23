@@ -84,6 +84,7 @@ export function useGameActions() {
   const [library, setLibrary] = useState(() => readSaves());
   const [savedSnapshot, setSavedSnapshot] = useState(library.state);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const skippedAt=useRef(-Infinity);
   const [state, setState] = useState(() => library.state ?? createNewGameState());
   const stateRef = useRef<GameState>(state);
 
@@ -945,7 +946,14 @@ export function useGameActions() {
     mochiWateringBurst,
     sleepConfirmInfo,
     actions: {
-      story:(choice:Choice)=>applyTransition(prev=>({next:{...prev,journal:advance(prev.journal,choice,today(prev))}}),true),
+      story:(choice:Choice)=>{
+        if(choice==='skip'){
+          const now=performance.now();
+          if(now-skippedAt.current<380)return;
+          skippedAt.current=now;
+        }
+        applyTransition(prev=>({next:{...prev,journal:advance(prev.journal,choice,today(prev))}}),true);
+      },
       handleToggleSound,
       handleStartContinue,
       handleStartNew,

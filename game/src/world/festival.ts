@@ -7,7 +7,7 @@ export const festivalColors:Record<Season,string[]>={
 };
 
 // Keep the celebration inside the existing fountain island and above the lanes.
-export function decorate(b:Batch,season:Season,night:boolean,birthday:boolean){
+export function decorate(b:Batch,season:Season,night:boolean,birthday:boolean,joined=false){
   const colors=festivalColors[season];
   const warm=night?glow:undefined;
   for(const side of [-1,1]){
@@ -33,6 +33,22 @@ export function decorate(b:Batch,season:Season,night:boolean,birthday:boolean){
         b.add('ball',colors[j],x+dx,2.86+(j%2)*.31,z,.43,.55,.43);
       }
     }
+  }
+  // The cake, supper and hearth stay within the island's collision radius.
+  if(birthday||season==='AUTUMN'){
+    b.add('tube','#ac6438',0,.62,1.22,.98,.17,.74);
+    b.add('tube',birthday?'#fff5d8':'#ffb547',0,.86,1.22,.72,.34,.57);
+    for(const x of [-.21,0,.21]){
+      b.add('tube',birthday?'#fc6384':'#bc4929',x,1.11,1.24,.079,.21,.079);
+      if(!joined&&birthday)b.add('bud','#ffca41',x,1.29,1.24,.105,.18,.11,0,0,0,glow);
+    }
+  }else if(season==='WINTER'){
+    for(const x of [-.23,0,.23])b.add('bud','#ff9921',x,.96,1.31,.32,x?.57:.94,.39,-x,0,0,glow);
+    b.light(0,1.2,1.42,2.4);
+  }
+  if(joined)for(let i=0;i<18;i++){
+    const a=i*.92,r=1+i%3*.37;
+    b.add('ball',colors[i%3],r*Math.cos(a),1.15+i*.088,r*Math.sin(a),.1,.12,.1,0,0,0,glow);
   }
   for(let i=0;i<20;i++){
     const a=i*Math.PI/10,x=1.36*Math.sin(a),z=1.36*Math.cos(a);

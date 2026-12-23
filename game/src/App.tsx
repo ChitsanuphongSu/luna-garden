@@ -1,3 +1,4 @@
+import {gathering} from './game/village';
 import {Memories,StoryScene} from './components/Stories';
 import {lookup} from './game/stories';
 import {Creek} from './components/Creek';
@@ -219,7 +220,7 @@ export default function App() {
       {state.screen==='PLAYING' && <VillageUI memories={()=>memories(true)} business={open} state={state} night={night} light={()=>setLight(!night)}
         show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
         locate={npc=>{
-          const {location,target}=findResident(npc,state.timePhase,state.locationId);
+          const {location,target}=findResident(npc,state.timePhase,state.locationId,!!gathering(state));
           show(undefined);
           if(!world){
             if(location!==state.locationId)travel(location);

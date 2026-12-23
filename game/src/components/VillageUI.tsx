@@ -1,3 +1,5 @@
+import {recall} from '../game/friendStories';
+import {gathering} from '../game/village';
 import {today} from '../game/stories';
 import {tastes,recipes} from '../game/business';
 import {JobBoard} from './JobBoard';
@@ -54,7 +56,7 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
   const label=where==='plaza'?'ลานจันทร์เสี้ยว':where==='creek'?'สวนริมห้วย':where==='kitchen'?'โรงครัว':places[where][0];
   function profile(n:Villager){
     const b=state.bonds[n],h=hearts(b.score);
-    const [name,role]=residents[n],plan=schedule(n,state.timePhase);
+    const [name,role]=residents[n],plan=schedule(n,state.timePhase,!!gathering(state));
     return <article className="bond" key={n}>
       <div className="friend-portrait" aria-hidden><PaperDoll avatar={residents[n][3]} close/></div>
       <b>{name} · {role}</b>
@@ -62,7 +64,7 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
         <p key={id}>📌 {jobs[id].title}</p>)}
       <div><span className="hearts">{'♥'.repeat(h)}{'♡'.repeat(5-h)}</span> {ranks[h]} · {b.score}/100</div>
       <div className="bond-track"><div style={{width:b.score+'%'}}/></div>
-      <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้า'+places[plan.home][0]:state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
+      <p>ชอบ{CROP_MAP[favorites[n]].nameTh} · {gathering(state)?'อยู่ที่ลานน้ำพุ':plan.inside?'อยู่ใน'+places[plan.home][0]:state.timePhase==='MORNING'?'หน้า'+places[plan.home][0]:state.timePhase==='AFTERNOON'?'ลานและตลาด':'เดินเล่นในหมู่บ้าน'}</p>
       <p>♥ สินค้าโปรด · {tastes[n].map(r=>recipes[r].name).join(' · ')}</p>
       {h<5 && <small>ถัดไป {levels[h+1]} คะแนน · {benefits[h+1]}{h>=1?' (เตรียมไว้สำหรับเฟสถัดไป)':''}</small>}
       {panel==='book' && <div className="bond-actions">
@@ -113,6 +115,7 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
         {id && <>
           {profile(id)}
           <JobBoard state={state} job={job} owner={id}/>
+          {recall(state.journal,id)&&<p className="friend-recall">💭 {recall(state.journal,id)}</p>}
           <p className="greeting">{hearts(state.bonds[id].score)?'ดีใจที่ได้เจอกันอีกนะ '+(state.avatar?.name??'เพื่อน')+'! ':''}{state.timePhase==='MORNING'?lines[id]:remarks[id][state.timePhase==='AFTERNOON'?0:state.timePhase==='EVENING'?1:2]}</p>
           {hearts(state.bonds[id].score)>0 && <p>{remarks[id][3]}</p>}
           {hearts(state.bonds[id].score)>hearts(previous[id].score) &&
@@ -149,7 +152,7 @@ export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(
       <button onClick={()=>use({...base,task:'STALL'})}>แผงขายทิศใต้</button></>}
       {['plaza','ton','muang','rose','win','library'].includes(d)&&<button onClick={()=>use({...base,task:'market'})}>ตลาดชุมชน</button>}
       {d==='plaza' && current(state,'basket')?.progress===0 && <button onClick={()=>use({...base,task:'basket'})}>เก็บตะกร้าริมสะพาน</button>}
-      {ids.filter(n=>{const s=schedule(n,state.timePhase);return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}
+      {ids.filter(n=>{const s=schedule(n,state.timePhase,!!gathering(state));return s.inside?s.home===d:d==='plaza'}).map(n=><button key={n} onClick={()=>use({...base,npc:n})}>ทัก {residents[n][0]}</button>)}
     </section>
   </div>
 }

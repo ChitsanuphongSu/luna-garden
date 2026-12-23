@@ -395,7 +395,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
   const affected=tile && state.activeTool!=='DECOR'?getAffectedIndices(tile.index,level,state.plots,state.unlockedZones):[];
   const last=feedbacks.at(-1);
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
-    <Canvas orthographic dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
+    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
       gl={{antialias:true}} fallback={<button onClick={exit}>กลับสวน 2D</button>}>
       <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={fail} measure={measure} quality={quality} target={target}/>
     </Canvas>

@@ -1,3 +1,4 @@
+import {arcs} from './friendStories';
 import {promptFor} from './storyDirection';
 import type {GameState,Season} from './types';
 import {ids,levels,type Villager} from './village';
@@ -6,7 +7,7 @@ import {HYBRID_CROPS} from './data';
 
 export type Speaker=Villager|'mochi';
 type Line=[Speaker,string];
-type Trigger='arrival'|'sale'|'bloom'|'heart'|'birthday'|'festival'|'stars'|'kitchen'|'mochi';
+type Trigger='arrival'|'sale'|'bloom'|'heart'|'birthday'|'festival'|'stars'|'kitchen'|'mochi'|'finale';
 export type Chapter={storyId:string;title:string;trigger:Trigger;priority:number;rewardId:string;stamp:string;
   conditions:(s:GameState)=>boolean;lines:Line[]};
 function chapter(storyId:string,title:string,trigger:Trigger,priority:number,stamp:string,
@@ -93,7 +94,12 @@ export const stories:Chapter[]=[
   ...ids.flatMap(npc=>{
     const [season,day,reply]=birthdays[npc];
     const [title,stamp,a,b]=friends[npc],name=residents[npc][0];
+    const {worry,close}=arcs[npc];
     return [
+      chapter('help-'+npc,worry[0],'heart',9,stamp,s=>s.bonds[npc].score>=levels[3],
+        [['mochi','{name} วันนี้'+name+'ดูเงียบไปหน่อย เราไปนั่งด้วยกันเถอะ'],[npc,worry[1]],[npc,worry[2]],['mochi','โมจิขออยู่ช่วยด้วยนะ ถึงจะตัวเล็กแต่รอเป็นเพื่อนเก่งมากเลย']]),
+      chapter('promise-'+npc,close[0],'heart',10,stamp,s=>s.bonds[npc].score>=levels[5],
+        [[npc,'ดีใจที่เธอแวะมานะ {name} มีเรื่องที่อยากเล่าให้ฟังพอดี'],[npc,close[1]],[npc,close[2]],['mochi','วันนี้ขอโมจิเดินกลับบ้านช้า ๆ นะ อยากจำเรื่องนี้ไปนาน ๆ']]),
       chapter('heart-'+npc,title,'heart',7,stamp,s=>s.bonds[npc].score>=levels[1],
         [['mochi','วันนี้'+name+'ชวนเรามานั่งข้าง ๆ ฟังด้วยกันนะ'],[npc,a],[npc,b]]),
       chapter('birthday-'+npc,'วันเกิดของ'+name,'birthday',8,'🎂',
@@ -101,22 +107,32 @@ export const stories:Chapter[]=[
           ['mochi','เบา ๆ นะ ซ่อนการ์ดไว้ข้างน้ำพุก่อน… อ้าว '+name+' มาแล้ว!'],
           [npc,reply],
           ['mochi','ปีหน้าเราจะเขียนให้เต็มอีกด้านเลย สุขสันต์วันเกิดนะ '+name]])];
-  })
+  }),
+  chapter('envelope','ซองเมล็ดใบต่อไป','finale',11,'💌',s=>s.day>28&&s.pets.mochi.affection>=4&&
+    ids.every(n=>s.bonds[n].score>=levels[3])&&['letter','basket','moon'].every(id=>s.journal.claimed.includes('stamp-'+id)),[
+    ['mochi','{name} ได้ยินเสียงเคาะไหม ก๊อก ก๊อก… คราวนี้มาจากลานน้ำพุ ทุกคนรอเราอยู่'],
+    ['shopkeeper','เมย์เย็บถุงใบนี้ วินเอาแป้งมาทำกาวติดซอง ส่วนเมล็ดข้างใน ทุกบ้านแบ่งมาคนละนิด'],
+    ['shopkeeper','วันแรกเธอเป็นคนเปิดซอง วันนี้ขอให้เธอเขียนถึงคนที่จะมาเปิดซองใบต่อไปนะจ๊ะ'],
+    ['mochi','ขอประทับเท้าข้างลายมือเธอนะ คราวนี้โมจิจะระวังหู… สัญญา!'],
+    ['shopkeeper','ขยับเข้ามาใกล้กันอีกนิดนะ ให้คนที่เปิดซองมองเห็นหน้าทุกคนที่รอเขาอยู่'],
+    ['mochi','กลับบ้านกันเถอะ {name}… คืนนี้โมจิไม่ต้องเงี่ยหูรอฟังเสียงเท้าแล้ว เราเดินกลับด้วยกันนี่นา']])
 ].sort((a,b)=>a.priority-b.priority);
-export type Journal={answers:Record<string,number>;cards:string[];off:boolean;seen:string[];skipped:string[];claimed:string[];pending:string[];cursor:number};
-export const blankJournal=():Journal=>({answers:{},cards:[],off:false,seen:[],skipped:[],claimed:[],pending:[],cursor:0});
+export type Journal={favorites:string[];letter:string;answers:Record<string,number>;cards:string[];off:boolean;seen:string[];skipped:string[];claimed:string[];pending:string[];cursor:number};
+export const blankJournal=():Journal=>({favorites:[],letter:'',answers:{},cards:[],off:false,seen:[],skipped:[],claimed:[],pending:[],cursor:0});
 export const lookup=(id:string)=>stories.find(c=>c.storyId===id);
 export function unlock(s:GameState,archive=false,legacy=false):GameState{
   const j=s.journal;
   if(j.claimed.length===stories.length)return s;
-  const fresh=stories.filter(c=>!j.claimed.includes(c.rewardId)&&(c.conditions(s)||
+  const fresh=stories.filter(c=>c.trigger!=='finale'&&!j.claimed.includes(c.rewardId)&&(c.conditions(s)||
     (legacy&&c.trigger==='bloom'&&HYBRID_CROPS.some(c=>s.almanac[c.id]?.discovered))));
+  const finale=lookup('envelope')!;
+  if(!j.claimed.includes(finale.rewardId)&&finale.conditions({...s,journal:{...j,claimed:j.claimed.concat(fresh.map(c=>c.rewardId))}}))fresh.push(finale);
   if(!fresh.length)return s;
   const silent=archive||j.off;
   // Side chapters are invitations in the book. Never open a dialog while steering.
-  const automatic=fresh.filter(c=>['arrival','sale','bloom','kitchen'].includes(c.trigger));
+  const automatic=fresh.filter(c=>['arrival','sale','bloom','kitchen','finale'].includes(c.trigger));
   return {...s,journal:{...j,claimed:j.claimed.concat(fresh.map(c=>c.rewardId)),
-    skipped:silent?j.skipped.concat(fresh.map(c=>c.storyId)):j.skipped,
+    skipped:j.skipped,
     pending:silent?j.pending:j.pending.concat(automatic.map(c=>c.storyId))}};
 }
 export function restoreJournal(s:GameState,raw:unknown){
@@ -126,29 +142,42 @@ export function restoreJournal(s:GameState,raw:unknown){
   const claimed=stories.filter(c=>Array.isArray(r.claimed)&&r.claimed.includes(c.rewardId)).map(c=>c.rewardId);
   const known=(id:string)=>claimed.includes(lookup(id)!.rewardId);
   const seen=valid(r.seen).filter(known);
-  const pending=valid(r.pending).filter(id=>known(id)&&!seen.includes(id));
-  const skipped=valid(r.skipped).filter(id=>known(id)&&!seen.includes(id)&&!pending.includes(id));
+  const pending=valid(r.pending).filter(id=>known(id)&&!seen.includes(id)&&
+    ['arrival','sale','bloom','kitchen','finale'].includes(lookup(id)!.trigger));
+  // Earlier versions also marked unread side chapters as skipped on migration.
+  const skipped=valid(r.skipped).filter(id=>known(id)&&!seen.includes(id)&&!pending.includes(id)&&
+    ['arrival','sale','bloom','kitchen','finale'].includes(lookup(id)!.trigger));
   const index=r.cursor??0;
   const cursor=pending.length&&Number.isInteger(index)&&index>=0&&index<lookup(pending[0])!.lines.length?index:0;
-  const cards=valid(r.cards).filter(id=>known(id)&&['festival','birthday'].includes(lookup(id)!.trigger));
+  const cards=valid(r.cards).filter(id=>known(id)&&['festival','birthday','stars'].includes(lookup(id)!.trigger));
   const answers:Record<string,number>={};
   for(const c of stories){
     const answer=r.answers?.[c.storyId];
     if(known(c.storyId)&&promptFor(c)&&(answer===0||answer===1))answers[c.storyId]=answer;
   }
-  const journal={answers,cards,off:r.off===true,seen,pending,skipped,claimed,cursor};
+  const favorites=valid(r.favorites).filter(known);
+  const letter=known('envelope')?cleanLetter(r.letter):'';
+  const journal={favorites,letter,answers,cards,off:r.off===true,seen,pending,skipped,claimed,cursor};
   return unlock({...s,journal:journal.off?advance(journal,'off'):journal},true);
 }
-export type Choice='join'|'next'|'skip'|'off'|'on'|{read:string}|{answer:string;index:number};
+const cleanLetter=(s:unknown)=>typeof s==='string'?Array.from(s.replace(/\s+/g,' ').trim()).slice(0,120).join(''):'';
+export type Choice={favorite:string}|{letter:string}|'join'|'next'|'skip'|'off'|'on'|{read:string}|{answer:string;index:number};
 export function today(s:GameState){
-  return stories.find(c=>(c.trigger==='birthday'||c.trigger==='festival')&&c.conditions(s));
+  return stories.find(c=>(c.trigger==='birthday'||c.trigger==='festival')&&c.conditions(s))
+    ??stories.find(c=>c.trigger==='stars'&&c.conditions(s));
 }
 export function advance(j:Journal,choice:Choice,event?:Chapter):Journal{
   if(choice==='join'){
-    if(!event||!['birthday','festival'].includes(event.trigger)||!j.claimed.includes(event.rewardId)||j.cards.includes(event.storyId))return j;
+    if(!event||!['birthday','festival','stars'].includes(event.trigger)||!j.claimed.includes(event.rewardId)||j.cards.includes(event.storyId))return j;
     return {...j,cards:[...j.cards,event.storyId]};
   }
   if(typeof choice==='object'){
+    if('letter' in choice)return j.claimed.includes('stamp-envelope')?{...j,letter:cleanLetter(choice.letter)}:j;
+    if('favorite' in choice){
+      const id=choice.favorite;
+      if(!j.claimed.includes(lookup(id)?.rewardId??''))return j;
+      return {...j,favorites:j.favorites.includes(id)?j.favorites.filter(x=>x!==id):[...j.favorites,id]};
+    }
     if('answer' in choice){
       const c=lookup(choice.answer);
       if(!c||!j.claimed.includes(c.rewardId)||!promptFor(c)||![0,1].includes(choice.index))return j;
