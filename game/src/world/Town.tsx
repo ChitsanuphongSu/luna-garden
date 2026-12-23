@@ -156,7 +156,8 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const farmer=useMemo(()=>dressedFarmer(state.avatar??undefined,true),[state.avatar]);
   // Keep the plaza on the same WebGL context during room visits.
   const breeze=useMemo(()=>({value:0}),[]);
-  const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze),[creek,insideKitchen,night,state.season,breeze]);
+  const event=today(state)?.trigger;
+  const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze,event),[event,creek,insideKitchen,night,state.season,breeze]);
   const interior=useMemo(()=>location==='plaza'?null:location==='creek'?riverside(night,state.season,breeze):room(location,night),[location,night,state.season,breeze]);
   const landscape=interior??plaza;
   const scenery=creek?landscape:plaza;
@@ -401,6 +402,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
         const wet=status.watered?'yes':'no';
         if(el.dataset.wet!==wet)el.dataset.wet=wet;
       }
+      if(s.task==='festival'&&!wide)y+=Math.min(66,scale*1.14);
       if(insideKitchen&&s.dish)y=Math.max(y,w<650?196:127);
       if(!wide&&s.tile===undefined){
         if(creek&&s.task==='enterKitchen'){

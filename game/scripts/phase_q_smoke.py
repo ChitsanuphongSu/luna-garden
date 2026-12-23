@@ -30,9 +30,14 @@ def run(browser,w,h,world):
     def btn(name):
         page.get_by_role('button',name=name,exact=True).click()
     def shot(label):
+        if world and page.locator('.story-stage').count():
+            page.locator('.story-stage canvas').wait_for()
+            page.wait_for_timeout(900)
         page.wait_for_timeout(550)
         assert page.evaluate("()=>[...document.querySelectorAll('.memory-page')].every(el=>el.scrollWidth<=el.clientWidth+1)")
-        page.screenshot(path=f'../docs/Phase Reports/Q-{w}-{label}.jpg',quality=87)
+        if h<490 and page.locator('.story-stage').count():
+            assert page.evaluate("()=>document.querySelector('.story-stage').getBoundingClientRect().right<=document.querySelector('.story-frame header').getBoundingClientRect().left")
+        page.screenshot(path=f'../docs/Phase Reports/Q1-{w}-{label}.jpg',quality=87)
     def save():
         return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)
     def seed(data):
@@ -47,19 +52,27 @@ def run(browser,w,h,world):
     page.wait_for_timeout(1600 if world else 200)
     shot('letter')
     page.keyboard.press('Enter')
+    shot('choice')
+    click('ขอเทียบรอยเท้าหน่อย')
+    assert save()['journal']['answers']['letter']==1
+    shot('surprise')
     click('ถัดไป')
     page.get_by_text('3 / 5',exact=True).wait_for()
     page.reload()
     click('เข้าสวนต่อจากเดิม')
     page.get_by_text('3 / 5',exact=True).wait_for()
     shot('luna')
+    assert save()['journal']['answers']['letter']==1
     click('ข้ามฉาก')
     page.locator('.coach').wait_for()
     assert save()['lesson']['status']=='active'
     btn('สมุดชาวบ้าน')
     click('สมุดความทรงจำ · 1 ตรา')
     page.locator('.memory-list button').first.click()
-    for i in range(4):click('ถัดไป')
+    click('ถัดไป')
+    click('ช่วยแกะซองเบา ๆ')
+    assert save()['journal']['answers']['letter']==0
+    for i in range(3):click('ถัดไป')
     click('จบตอน')
     click('ปิดเรื่องทั้งหมด')
     btn('ปิดสมุดความทรงจำ')
@@ -74,6 +87,7 @@ def run(browser,w,h,world):
     if world:
         page.locator('[data-stop=festival]').click()
         page.wait_for_function("()=>document.querySelector('.garden-use')?.innerText.includes('งานที่น้ำพุ')")
+        shot('plaza')
         page.keyboard.press('e')
     else:
         btn('สมุดชาวบ้าน')
@@ -147,6 +161,29 @@ def run(browser,w,h,world):
         click('ข้ามฉาก')
         assert not save()['business']['lots'] and len(save()['business']['history'])==1
         print('PASS post-summary story')
+    data.pop('business',None)
+    data.update(day=4,dayOfSeason=4,weather='SUNNY',timePhase='MORNING',locationId='garden')
+    data['pets']['mochi']['affection']=4
+    seed(data)
+    btn('สมุดชาวบ้าน')
+    page.locator('.memory-entry').first.click()
+    shot('book')
+    for name,steps in [('คืนที่ประตูแง้มอยู่',2),('ด้ายสีแอปริคอต',2),('คนที่ได้ยินเสียงกลับบ้าน',3)]:
+        page.locator('.memory-list button').filter(has_text=name).click()
+        for _ in range(steps):click('ถัดไป')
+        page.locator('.story-options button').last.click()
+        shot('mochi'+str(steps) if steps==3 else ('rain' if name.startswith('คืน') else 'scarf'))
+        click('กลับสมุด')
+    assert len(save()['journal']['answers'])==3
+    if w==1024:
+        for n,season in enumerate(['SUMMER','AUTUMN','WINTER']):
+            data.update(day=14+n*7,dayOfSeason=7,season=season,locationId='plaza',timePhase='NIGHT',energy=3)
+            seed(data)
+            page.locator('[data-stop=festival]').wait_for()
+            page.wait_for_timeout(1400)
+            assert 'stamp-festival-'+season in save()['journal']['claimed']
+            shot(season)
+        print('PASS night festivals')
     assert not errors,errors
     ctx.close()
 with sync_playwright() as pw:

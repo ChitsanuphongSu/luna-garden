@@ -1,3 +1,4 @@
+import {promptFor,moodFor} from './storyDirection';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {advance,unlock,stories,today,lookup,restoreJournal} from './stories';
@@ -93,4 +94,38 @@ test('first stall sale waits through summary, disabled stories stay unlocked aft
   assert.ok(later.journal.claimed.includes('stamp-basket'));
   assert.deepEqual(advance(later.journal,'on').pending,[]);
   assert.equal(later.lesson.status,'active');
+});
+
+test('Mochi memories follow affection even with stories disabled and never interrupt petting',()=>{
+  let s=unlock(createNewGameState());
+  s.journal=advance(s.journal,'off');
+  for(const [i,id] of ['doorstep','stitch','homecoming'].entries()){
+    assert.ok(!s.journal.claimed.includes('stamp-'+id));
+    s.pets.mochi.affection=i+2;
+    s=unlock(s);
+    assert.ok(s.journal.claimed.includes('stamp-'+id));
+    assert.deepEqual(s.journal.pending,[]);
+    assert.deepEqual(reload(s).journal,s.journal);
+    assert.equal(unlock(s),s);
+  }
+});
+test('a saved reply can be replaced on replay, never grants currency, stamps or extra bond',()=>{
+  const s=unlock(createNewGameState());
+  const j=advance(s.journal,'next');
+  assert.equal(advance(j,{answer:'letter',index:2}),j);
+  assert.equal(advance(j,{answer:'stitch',index:0}),j);
+  const picked=advance(j,{answer:'letter',index:0});
+  assert.equal(reload({...s,journal:picked}).journal.answers.letter,0);
+  const replay=advance(advance(picked,'skip'),{answer:'letter',index:1});
+  assert.deepEqual(replay,{...advance(j,'skip'),answers:{letter:1}});
+  assert.deepEqual(restoreJournal(s,{...j,answers:{bad:0,letter:9}}).journal.answers,{});
+});
+test('all response points have two distinct lines and a valid speaker cue',()=>{
+  for(const c of stories){
+    const p=promptFor(c);
+    if(!p)continue;
+    assert.ok(c.lines[p.at]&&moodFor(c,p.at));
+    assert.notEqual(p.options[0][0],p.options[1][0]);
+    assert.notEqual(p.options[0][1],p.options[1][1]);
+  }
 });

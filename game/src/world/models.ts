@@ -1084,7 +1084,7 @@ export function companion(id:'pangpond'|'marmalade'){
   }};
 }
 
-export function bunny(){
+export function bunny(story=false){
   const b=new Batch(), fur='#fff1cf';
   const base=new Batch(), body=new Batch(), gaze=new Batch();
   const feet=new Batch();
@@ -1098,9 +1098,15 @@ export function bunny(){
     eyes(gaze,i,.164,.884,.421,.098);
 
   }
-  b.add('smile','#6d2534',0,.781,.47,.109,.096,.03);
-  b.add('round','#ff9781',0,.766,.488,.052,.03,.019);
+  const mouth=story?new Batch():b;
+  mouth.add('smile','#6d2534',0,story?0:.781,.47,.109,.096,.03);
+  mouth.add('round','#ff9781',0,story?-.015:.766,.488,.052,.03,.019);
   const rig=characterRig(base.build(),body.build(),b.build(),gaze.build(),true);
+  const lips=story?mouth.build():null;
+  if(lips){
+    lips.position.y=.781;
+    rig.head.add(lips);
+  }
   const hop=new T.Group(), paws=feet.build();
   paws.traverse(o=>o.layers.set(1));
   hop.add(paws,rig.torso);
@@ -1117,7 +1123,7 @@ export function bunny(){
     rig.head.add(ear);
     return ear;
   });
-  return {...rig,hop,ears};
+  return {...rig,hop,ears,lips};
 }
 
 // Moving actors and editable plots use their own soft contact shadows. They

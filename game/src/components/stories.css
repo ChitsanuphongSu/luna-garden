@@ -27,3 +27,44 @@
 @media(prefers-reduced-motion:no-preference){.memory-face{animation:memory-arrive .28s ease-out}@keyframes memory-arrive{from{opacity:.35;transform:translateY(6px)}}}
 @media(prefers-reduced-motion:reduce){.memory-night{animation:none!important}}
 .memory-post{background:#ffebc3;padding:10px 14px;border-radius:14px;margin:10px 0}.memory-post button{color:#35614f;text-decoration:underline}
+
+.memory-night:has(.story-frame){align-items:center!important;padding:8px!important;background:linear-gradient(#211b3788,#22142f99)!important}
+.story-frame{padding:14px 20px;--pad:20px}
+.story-stage{height:clamp(145px,31dvh,300px);margin:-14px calc(-1 * var(--pad)) 12px;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 22% 16%,#fff6c5 0 5%,transparent 5.4%),linear-gradient(#8dd5db,#ffedbd 76%,#aaca87 76%)}
+.story-stage[data-night=true]{background:radial-gradient(circle at 78% 21%,#fff2b9 0 5%,transparent 5.3%),linear-gradient(#363567,#ab8ac0 75%,#706889 75%)}
+.story-frame header{padding-bottom:6px}
+.story-frame .memory-line{margin:10px 0;min-height:85px;font-size:17px}
+.story-frame .memory-face{width:74px}
+.story-frame footer{border-top:1px dashed #dbbd94;padding-top:7px}
+.story-options{display:flex;gap:7px;flex-wrap:wrap;margin:6px 0}
+.story-options button{flex:1 1 180px;justify-content:center;border:1px solid #c7b1d9;background:#f3e9fa;color:#604274;padding:6px 10px;font-size:15px;line-height:1.45}
+.story-options button:hover{background:#e8d6f4}
+.story-response,.memory-list small.story-saved{display:block;font-weight:500;color:#6d4a8c;white-space:normal;font-size:14px}
+.story-cast{height:100%;display:flex;justify-content:center;gap:4%;align-items:flex-end}
+.story-cast>div{height:96%;max-width:43%;transform-origin:center bottom}
+.story-cast svg{height:100%;width:auto;max-width:100%}
+.story-cast[data-pet=true]>div+div,.story-cast[data-pet=false]>div:first-child{filter:brightness(.88);transform:scale(.82)}
+.story-cast[data-pet=true]>div:first-child,.story-cast[data-pet=false]>div+div{animation:cast-talk .55s ease-out}
+@keyframes cast-talk{35%{transform:translateY(-3%) rotate(-4deg)}}
+.party-SPRING,.party-SUMMER,.party-AUTUMN,.party-WINTER{border:2px solid #ffcc87!important;background:linear-gradient(120deg,#fff2b5,var(--fest))!important;color:#55364b!important}
+.party-SPRING{--fest:#ffc1d7}.party-SUMMER{--fest:#8ee8df}.party-AUTUMN{--fest:#ffb06e}.party-WINTER{--fest:#c4d6ff}
+@media(max-width:520px){.story-frame{--pad:12px;padding:14px 12px}.story-frame .memory-face{width:54px}.story-frame .memory-line{font-size:16px}.story-stage{height:clamp(130px,26dvh,216px)}}
+@media(max-height:540px) and (min-width:600px){
+ .memory-panel:has(.story-frame){max-width:960px}
+ .story-frame{position:relative;padding:9px 12px 9px 39%;min-height:275px;font-size:14px}
+ .story-frame .memory-face,.story-frame .memory-stamp{display:none}
+ .story-frame .memory-line{min-height:0;font-size:15px;line-height:1.4}
+ .story-frame .story-stage{position:absolute;left:0;top:0;width:37%;height:100%;margin:0}
+ .story-options button{font-size:13px;flex-basis:120px;padding:3px}
+ .story-frame footer button{font-size:13px;padding:4px}
+}
+@media(prefers-reduced-motion:reduce){.story-cast>div{animation:none!important}}
+
+.story-stage{position:relative}
+.story-bunting,.story-drizzle{position:absolute;inset:0;display:flex;justify-content:space-between;overflow:hidden}
+.story-bunting i{width:5%;height:14%;clip-path:polygon(0 0,100% 0,50% 100%);background:#ff9c84}
+.story-bunting i:nth-child(3n){background:#fff09d}.story-bunting i:nth-child(3n+1){background:#60c5be}
+.story-drizzle{background:repeating-linear-gradient(108deg,transparent 0 15px,#cccfff40 16px,transparent 17px 48px);mask-image:repeating-linear-gradient(0deg,#000 0 12px,transparent 13px 48px)}
+@media(prefers-reduced-motion:no-preference){.story-drizzle{animation:shower 1s linear infinite}@keyframes shower{to{mask-position:0 96px}}}
+.story-stage[data-mood=shy] .story-cast[data-pet=true]>div:first-child{transform:rotate(-10deg)}
+.story-stage[data-mood=startled] .story-cast[data-pet=true]>div:first-child{transform:translateY(-5%)}

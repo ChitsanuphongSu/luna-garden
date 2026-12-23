@@ -1,3 +1,4 @@
+import {promptFor} from './storyDirection';
 import type {GameState,Season} from './types';
 import {ids,levels,type Villager} from './village';
 import {residents} from './residents';
@@ -5,7 +6,7 @@ import {HYBRID_CROPS} from './data';
 
 export type Speaker=Villager|'mochi';
 type Line=[Speaker,string];
-type Trigger='arrival'|'sale'|'bloom'|'heart'|'birthday'|'festival'|'stars'|'kitchen';
+type Trigger='arrival'|'sale'|'bloom'|'heart'|'birthday'|'festival'|'stars'|'kitchen'|'mochi';
 export type Chapter={storyId:string;title:string;trigger:Trigger;priority:number;rewardId:string;stamp:string;
   conditions:(s:GameState)=>boolean;lines:Line[]};
 function chapter(storyId:string,title:string,trigger:Trigger,priority:number,stamp:string,
@@ -58,6 +59,25 @@ export const stories:Chapter[]=[
     ['shopkeeper','จำซองเปล่าได้ไหมจ๊ะ ตอนฉันย้ายมา ก็มีคนฝากเมล็ดไว้ใต้ประตูเหมือนกัน'],
     ['shopkeeper','ฉันจะเก็บเมล็ดจากสวนของเราใส่ซองนี้ ฝากไว้ให้คนรุ่นต่อไป วันที่เขาเพิ่งมาถึง'],
     ['mochi','ขอโมจิประทับเท้าตรงนี้นะ… เขาจะได้รู้ว่ามีคนรอเขาอยู่']]),
+  chapter('doorstep','คืนที่ประตูแง้มอยู่','mochi',4,'🐾',s=>s.pets.mochi.affection>=2,[
+    ['mochi','เคยสงสัยไหม ทำไมโมจิต้องนอนหันหูไปทางประตูทุกคืน'],
+    ['shopkeeper','คืนนั้นฝนตกหนัก ฉันได้ยินเสียงข่วนประตู พอเปิดดู มีลูกกระต่ายตัวเปียกกอดซองเมล็ดอยู่'],
+    ['mochi','ลมพัดซองมาจากร้าน โมจิวิ่งตามเก็บให้ แต่พอถึงหน้าบ้าน… ไม่กล้าเคาะ'],
+    ['shopkeeper','ฉันเลยแง้มประตูไว้ วางผ้าแห้งลงข้างตัว แล้วนั่งรอจนเจ้าตัวเล็กขยับเข้ามาเอง'],
+    ['mochi','เช้าวันนั้นซองแห้งแล้ว แต่รอยเท้าโมจิยังอยู่ ลูน่าบอกว่านั่นเป็นลายเซ็นแรกของโมจิ']]),
+  chapter('stitch','ด้ายสีแอปริคอต','mochi',4,'🧣',s=>s.pets.mochi.affection>=3,[
+    ['mochi','ใต้หมอนโมจิมีผ้าผืนหนึ่ง เก่าจนต้องพับซ่อนรอยขาดไว้เลย'],
+    ['may','จำได้สิ ลูน่าหอบผ้าเช็ดตัวผืนใหญ่มาให้ฉันตัดเป็นผ้าพันคอผืนจิ๋ว'],
+    ['mochi','วันนั้นโมจินั่งเฝ้าจักรเย็บผ้า จนเมย์ต้องเย็บเบาะให้เพิ่มอีกใบ'],
+    ['may','พอเย็บเสร็จ โมจิกลับคาบผ้าพันคอไปห่มซองเมล็ด กลัวว่าเมล็ดจะหนาวเหมือนตัวเอง'],
+    ['mochi','เมล็ดก็ต้องรอใครสักคนมาเปิดซองเหมือนกันนี่นา']]),
+  chapter('homecoming','คนที่ได้ยินเสียงกลับบ้าน','mochi',4,'🏡',s=>s.pets.mochi.affection>=4,[
+    ['mochi','ก่อนที่ {name} จะมา โมจิเคยนั่งตรงประตูนี้ทุกเย็นเลย'],
+    ['shopkeeper','ฉันถามว่า รอให้คนมาเก็บซองหรือ เจ้าตัวเล็กส่ายหูจนผ้าพันคอหลุด'],
+    ['mochi','ตอนนั้นโมจิคิดว่า ถ้าใครมาถึงแล้วไม่กล้าเคาะเหมือนเรา จะทำยังไงดี'],
+    ['mochi','ก็เลยเอาหูแนบพื้นไว้ พอได้ยินเสียงเท้าเธอ โมจิรีบมุดไปดันซองใต้ประตู… แล้วหูก็ติด'],
+    ['shopkeeper','ทีนี้รู้แล้วนะจ๊ะ ว่าทำไมจดหมายถึงมาถึงมือเธอพอดี'],
+    ['mochi','ตอนนี้โมจิยังเงี่ยหูฟังทุกเย็นนะ แต่คราวนี้จำเสียงเท้าคนที่กลับบ้านได้แล้ว']]),
   chapter('stars','ไปรษณีย์หิ่งห้อย','stars',4,'💫',s=>s.weather==='STARFALL'&&s.timePhase==='NIGHT',[
     ['mochi','หิ่งห้อยพาโมจิไปเจอจดหมายจากหอดูดาว ลองฟังนะ'],
     ['ton','คืนดาวตก ลองมองหาแสงบนต้นลูกผสม แล้วลองจับคู่พริกกับมะเขือเทศดูสิ'],
@@ -83,8 +103,8 @@ export const stories:Chapter[]=[
           ['mochi','ปีหน้าเราจะเขียนให้เต็มอีกด้านเลย สุขสันต์วันเกิดนะ '+name]])];
   })
 ].sort((a,b)=>a.priority-b.priority);
-export type Journal={cards:string[];off:boolean;seen:string[];skipped:string[];claimed:string[];pending:string[];cursor:number};
-export const blankJournal=():Journal=>({cards:[],off:false,seen:[],skipped:[],claimed:[],pending:[],cursor:0});
+export type Journal={answers:Record<string,number>;cards:string[];off:boolean;seen:string[];skipped:string[];claimed:string[];pending:string[];cursor:number};
+export const blankJournal=():Journal=>({answers:{},cards:[],off:false,seen:[],skipped:[],claimed:[],pending:[],cursor:0});
 export const lookup=(id:string)=>stories.find(c=>c.storyId===id);
 export function unlock(s:GameState,archive=false,legacy=false):GameState{
   const j=s.journal;
@@ -111,10 +131,15 @@ export function restoreJournal(s:GameState,raw:unknown){
   const index=r.cursor??0;
   const cursor=pending.length&&Number.isInteger(index)&&index>=0&&index<lookup(pending[0])!.lines.length?index:0;
   const cards=valid(r.cards).filter(id=>known(id)&&['festival','birthday'].includes(lookup(id)!.trigger));
-  const journal={cards,off:r.off===true,seen,pending,skipped,claimed,cursor};
+  const answers:Record<string,number>={};
+  for(const c of stories){
+    const answer=r.answers?.[c.storyId];
+    if(known(c.storyId)&&promptFor(c)&&(answer===0||answer===1))answers[c.storyId]=answer;
+  }
+  const journal={answers,cards,off:r.off===true,seen,pending,skipped,claimed,cursor};
   return unlock({...s,journal:journal.off?advance(journal,'off'):journal},true);
 }
-export type Choice='join'|'next'|'skip'|'off'|'on'|{read:string};
+export type Choice='join'|'next'|'skip'|'off'|'on'|{read:string}|{answer:string;index:number};
 export function today(s:GameState){
   return stories.find(c=>(c.trigger==='birthday'||c.trigger==='festival')&&c.conditions(s));
 }
@@ -124,6 +149,11 @@ export function advance(j:Journal,choice:Choice,event?:Chapter):Journal{
     return {...j,cards:[...j.cards,event.storyId]};
   }
   if(typeof choice==='object'){
+    if('answer' in choice){
+      const c=lookup(choice.answer);
+      if(!c||!j.claimed.includes(c.rewardId)||!promptFor(c)||![0,1].includes(choice.index))return j;
+      return {...j,answers:{...j.answers,[c.storyId]:choice.index}};
+    }
     const id=choice.read;
     if(!j.claimed.includes(lookup(id)?.rewardId??'')||j.seen.includes(id))return j;
     return {...j,seen:[...j.seen,id],skipped:j.skipped.filter(x=>x!==id)};

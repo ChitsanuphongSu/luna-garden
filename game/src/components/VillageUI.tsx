@@ -85,7 +85,8 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
         <header><strong>{id?residents[id][0]:panel==='book'?'สมุดชาวบ้าน':panel==='map'?'แผนที่หมู่บ้านลูน่า':'สมุดเจ้าบ้าน'}</strong>
         <button onClick={close} aria-label="ปิดหน้าต่างหมู่บ้าน"><X/></button></header>
         {panel==='map' && <>
-          {today(state)&&<button className="memory-entry" onClick={memories}>งานที่น้ำพุ · {today(state)?.title}</button>}
+          {state.journal.claimed.includes('stamp-doorstep')&&<button className="memory-entry" onClick={memories}>🐾 ความทรงจำของโมจิ</button>}
+        {today(state)&&<button className="memory-entry" onClick={memories}>งานที่น้ำพุ · {today(state)?.title}</button>}
           <img src={night?nightMap:dayMap} alt="ภาพต้นแบบหมู่บ้านลูน่า"/>
           <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
           {state.visited.some(d=>d!==where)&&<>
@@ -143,6 +144,7 @@ export function LightTown({state,night,use}:{state:GameState;night:boolean;use:(
       </>:d==='plaza'?doors.map(p=><button key={p.id} onClick={()=>use({...base,door:p.id})}>{p.name}</button>):<>
         {(tasks[d]??['note']).map(task=><button key={task} onClick={()=>use({...base,task})}>{names[task!]}</button>)}
         <button onClick={()=>use({...base,task:'exit'})}>ออกจากห้อง</button></>}
+      {d==='plaza'&&today(state)&&<button className={'party-'+state.season} onClick={()=>use({...base,task:'festival'})}>{today(state)?.stamp} งานที่น้ำพุ · {today(state)?.title}</button>}
       {d==='plaza'&&<><button onClick={()=>use({...base,task:'CREEK'})}>ข้ามสะพาน · สวนริมห้วย</button>
       <button onClick={()=>use({...base,task:'STALL'})}>แผงขายทิศใต้</button></>}
       {['plaza','ton','muang','rose','win','library'].includes(d)&&<button onClick={()=>use({...base,task:'market'})}>ตลาดชุมชน</button>}

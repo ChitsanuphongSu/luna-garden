@@ -254,8 +254,8 @@ export default function App() {
       {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
         <Creek initial={state.locationId==='kitchen'?initialDish:undefined} watch={world?()=>travel('plaza','stall'):undefined} kitchen={creek||state.locationId==='kitchen'} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,world)} tile={actions.creekTile}
           tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
-      {book&&<Memories state={state} act={actions.story} close={()=>memories(false)}/>}
-      {chapter&&<StoryScene chapter={chapter} state={state} act={actions.story}/>}
+      {book&&<Memories world={world} state={state} act={actions.story} close={()=>memories(false)}/>}
+      {chapter&&<StoryScene key={chapter.storyId} world={world} chapter={chapter} state={state} act={actions.story}/>}
       {/* Active Feature Modals */}
       {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
       {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}
