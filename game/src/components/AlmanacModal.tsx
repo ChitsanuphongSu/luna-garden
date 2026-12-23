@@ -21,6 +21,8 @@ import { GameState, Season } from '../game/types';
 import { ModalShell } from './ModalShell';
 import { CropIllustration } from './StorybookArt';
 
+const CropStudy=React.lazy(()=>import('../world/CropStudy'));
+
 interface AlmanacModalProps {
   state: GameState;
   onClose: () => void;
@@ -78,6 +80,8 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
   onClose,
   onClaimMilestone,
 }) => {
+  const [focus,inspect]=useState<string>();
+  const specimen=CROPS.find(c=>c.id===focus&&state.almanac[c.id]?.discovered);
   const [filter, setFilter] = useState<'ALL' | 'BASE' | 'HYBRID' | 'RARE' | 'READY' | 'SEASON'>('ALL');
   const discoveredCount = getDiscoveredCount(state.almanac);
   const pct = Math.round((discoveredCount / CROPS.length) * 100);
@@ -92,6 +96,7 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
   });
 
   return (
+    <>
     <ModalShell
       onClose={onClose}
       ariaLabelledBy="almanac-modal-title"
@@ -276,6 +281,10 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
                     className="pointer-events-none absolute -top-1.5 left-1/2 h-2.5 w-7 -translate-x-1/2 rounded-xs bg-[#e9d8b8]/85 border border-[#d6c09d]"
                     aria-hidden="true"
                   />
+                  {discovered&&<button type="button" className="absolute inset-0 z-10 cursor-zoom-in rounded-xl"
+                    aria-label={'ชมโมเดล '+crop.nameTh} onClick={()=>inspect(crop.id)}>
+                    <span aria-hidden className="absolute bottom-0 right-0 rounded-full bg-white text-[#674482] px-1">＋</span>
+                  </button>}
                   <CropIllustration
                     cropId={crop.id}
                     size={52}
@@ -337,5 +346,20 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
         </div>
       </div>
     </ModalShell>
+    {specimen&&<ModalShell onClose={()=>inspect(undefined)} ariaLabel={'ชมโมเดล '+specimen.nameTh}
+      maxWidthClass="max-w-md" zIndexClass="z-[70]">
+      <section className="text-center text-white rounded-2xl overflow-hidden"
+        style={{background:'radial-gradient(ellipse at 50% 48%, #665681, #322d52 75%)'}}>
+        <div className="flex items-center justify-between px-4 pt-3">
+          <span className="text-sm text-amber-200">{({common:'ทั่วไป',uncommon:'พิเศษ',rare:'หายาก',legendary:'ตำนาน'})[specimen.rarity]}</span>
+          <button className="p-3" aria-label="กลับสมุดภาพ" onClick={()=>inspect(undefined)}><X size={21}/></button>
+        </div>
+        <h3 className="text-2xl font-bold">{specimen.nameTh}</h3>
+        <React.Suspense fallback={<p className="p-10">กำลังเปิดโมเดล…</p>}>
+          <CropStudy id={specimen.id}/>
+        </React.Suspense>
+      </section>
+    </ModalShell>}
+    </>
   );
 };

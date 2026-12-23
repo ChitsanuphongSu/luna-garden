@@ -6,6 +6,7 @@ import { organic, blossom, face, hatBrim, lock } from './softForms';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { PlotTile } from '../game/types';
+import { harvestArt } from './harvestArt';
 import { CROP_MAP } from '../game/data';
 import { getEffectiveGrowDays } from '../game/engine';
 
@@ -52,7 +53,23 @@ function smileArc(){
   const curve=new T.QuadraticBezierCurve3(new T.Vector3(-.5,.12,0),new T.Vector3(0,-.33,.05),new T.Vector3(.5,.12,0));
   return new T.TubeGeometry(curve,16,.068,6,false);
 }
+function gemStar(n:number,inner:number){
+  const s=new T.Shape();
+  for(let i=0;i<2*n;i++){
+    const a=Math.PI*i/n,r=i%2?inner:.5;
+    if(i===0)s.moveTo(0,r);
+    else s.lineTo(-Math.sin(a)*r,Math.cos(a)*r);
+  }
+  s.closePath();
+  return profile(s,.012);
+}
+const heart=new T.Shape();
+heart.moveTo(0,-.49);
+heart.bezierCurveTo(-.92,.14,-.33,.68,0,.26);
+heart.bezierCurveTo(.33,.68,.92,.14,0,-.49);
 const forms = {
+  fruit:new T.IcosahedronGeometry(.5,1), crystal:new T.OctahedronGeometry(.5),
+  star:gemStar(5,.238), sparkle:gemStar(4,.145), heart:profile(heart,.017),
   lock:lock(),
   peach:face('#ff9078',.68),pink:face('#ff6399',.86),bare:face('#ffffff',0),
   arc:smileArc(),pillow:new RoundedBoxGeometry(1,1,1,3,.32),
@@ -103,6 +120,27 @@ const pi=Math.PI;
 // Group repeated shapes by geometry and material, keeping individual instance colours.
 export class Batch {
   wind?:WindKind;
+  // One animated material per bed, driven by the scene clock. No per-plant lights or frame callbacks.
+  private shimmer?:T.MeshBasicMaterial;
+  glint(shape:Form,color:string,x:number,y:number,z:number,r:number,tilt:number,speed:number){
+    if(this.time&&!this.shimmer){
+      const clock=this.time;
+      this.shimmer=glow.clone();
+      this.shimmer.onBeforeCompile=shader=>{
+        shader.uniforms.lunaTime=clock;
+        shader.vertexShader='uniform float lunaTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          vec3 origin=instanceMatrix[3].xyz;
+          float rate=length(instanceMatrix[2].xyz)/length(instanceMatrix[0].xyz);
+          float t=lunaTime*(1.15+rate*4.)+dot(origin,vec3(7.,3.,5.));
+          float pulse=.5+.5*sin(t);
+          vec3 transformed=position*(.55+.57*pulse);
+          transformed.y+=.32*sin(t*.68);
+          transformed.x+=.18*cos(t*.79);
+        `);
+      };
+    }
+    this.add(shape,color,x,y,z,r,r,r*speed,tilt,-.52,0,this.shimmer??glow);
+  }
   private materials=new Map<string,T.Material>();
   constructor(private time?:Breeze,private fabric?:T.Material){}
   parts=new Map<string,{shape:Form,material:T.Material,items:[T.Matrix4,string][]}>();
@@ -130,7 +168,7 @@ export class Batch {
       const mesh=new T.InstancedMesh(forms[shape],material,items.length);
       items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
       mesh.castShadow=mesh.receiveShadow=!material.transparent && material!==glow;
-      if(moving.has(material)){
+      if(material===this.shimmer||moving.has(material)){
         mesh.layers.set(1);
         mesh.userData.ownedMaterial=true;
       }
@@ -1182,9 +1220,13 @@ export function center(p:PlotTile,mobile:boolean){
 import {botanicalParts} from '../game/botany';
 import {newModels} from '../game/collection';
 // A picked crop uses the same silhouette and palette as its planted counterpart.
-function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean,x:number,z:number,picked=false){
+function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean,x:number,z:number,showAura=true){
   const c=CROP_MAP[id];
   const size=(mobile?.83:1.13)*(.42+progress*.58);
+  if(progress>=1){
+    harvestArt(b,c,golden,mobile?.83:1.13,x,z,showAura);
+    return;
+  }
   if(newModels.has(c.modelId)){
     const stage=progress<=0?0:progress<.5?1:progress<1?2:3;
     const scale=size*.01;
@@ -1198,58 +1240,22 @@ function produce(b:Batch,id:string,golden:boolean,progress:number,mobile:boolean
     b.wind=undefined;
     return top;
   }
-  let y=.31;
-  if(progress>0 && progress<.5 && !picked){
-    b.add('blade',c.palette.leaf,x,.43,z,.48,.54,.41,.39);
-    y=.53;
-  }else if(progress>0){
-    const carrot=id.includes('carrot'),berry=id.includes('berry'),yam=id==='sweet_potato'||id==='velvet_yam';
-    const col=golden?gold:id==='carrot'?'#ff730e':id==='strawberry'?'#f8324f':c.id==='radish'?'#fff5df':c.palette.primary;
-    const h=(carrot?.81:yam?.43:id==='snow_turnip'?.47:id==='crystal_radish'?.72:.596)*size;
-    const pumpkin=id.includes('pumpkin')||id.includes('melon'),corn=id.includes('corn');
-    const cabbage=id.includes('cabbage'),tomato=id.includes('tomato');
-    if(pumpkin||cabbage)for(let j=0;j<8;j++){
-      const a=j*Math.PI/4;
-      b.add(cabbage?'blade':'ball',golden?gold:j%2?col:c.palette.secondary,x+Math.sin(a)*size*.29,.31+.25*size,z+Math.cos(a)*size*.29,.39*size,.59*size,.42*size,0,.52,a);
-    }
-    if(corn)for(let j=0;j<28;j++)b.add('ball',golden?gold:j%3?col:c.palette.accent,x+Math.sin(j*1.58)*.21*size,.43+j*.032*size,z+Math.cos(j*1.58)*.21*size,.22*size,.21*size,.22*size);
-    if(tomato||id.includes('berry'))for(const s of [-1,1])b.add('ball',golden?gold:col,x+s*size*.28,.31+.39*size,z+.11*size,.47*size,.51*size,.46*size);
-    if(c.isHybrid)for(let j=0;j<3;j++)bloom(b,x+.29*size*Math.sin(j*2.1),.31+.54*size,z+.29*size*Math.cos(j*2.1),golden?gold:c.palette.accent,size*(id==='luna_blossom'?.27:.106));
-    if(!picked && (carrot || c.id==='radish')) b.add('ball','#935632',x,.307,z,.844*size,.06,.845*size);
-    b.add(carrot?'carrot':berry||id==='crystal_radish'?'ball':'round',col,x,.31+h*.46,z,
-      (corn?.43:carrot?.59:yam?1.1:id==='snow_turnip'?.97:.83)*size,h*(corn?1.7:1.23),
-      (corn?.45:carrot?.57:yam?.54:.77)*size,yam?.36:0);
-    if(id==='rainbow_carrot')for(let k=0;k<3;k++)
-      b.add('tube',golden?gold:['#ff8067','#ffcd40','#bd75ee'][k],x,.31+size*(.34+.13*k),z,(.44+k*.064)*size,.1*size,(.44+k*.064)*size);
-    if(id==='heart_tomato')for(const side of [-1,1])
-      b.add('round',col,x+side*.23*size,.31+.52*size,z,.58*size,.65*size,.64*size,-side*.55);
-    if(id==='luna_blossom'||id==='rose_radish')for(let i=0;i<7;i++){
-      const a=i*2*Math.PI/7;
-      b.add('bud',golden?gold:i%2?col:c.palette.secondary,x+Math.cos(a)*.42*size,.31+(.4+.38*Math.sin(a))*size,z+.12*size,.42*size,.64*size,.36*size,a-1.57);
-    }
-    if(berry) for(let k=0;k<5;k++)b.add('ball','#ffe379',x+Math.sin(k*1.21)*size*.22,.34+h*(k%2?.3:.65),z+.31*size,.058,.069,.08);
-    y+=h*.83;
-  }
   b.wind='leaf';
-  const compact=id.includes('pumpkin')||id.includes('cabbage')||id.includes('berry')||id.includes('tomato');
-  const count=progress<=0?2:compact?3:id==='luna_blossom'?0:id==='sweet_potato'?2:5;
+  const count=progress>0?5:2;
   for(let j=0;j<count;j++){
-    const angle=(j-(count-1)/2)/(count-1);
-    const length=(compact?.38:id.includes('turnip')?.66:id.includes('corn')?.57:.84)*size*(1-.36*Math.abs(angle));
-    b.add('blade',['#65992b','#90ba36','#82b336','#558829','#78aa33'][j],
-      x,y-.068*size,z+.045*Math.cos(j*3),length*.54,length,length,
-      -angle*1.92,-.35+.24*Math.cos(j*2),angle*.45);
+    const a=j*Math.PI*2/count;
+    b.add('blade',j%2?c.palette.leaf:'#9bc947',x,.31,z,size*.47,size*.84,size*.63,0,.65,a);
   }
   b.wind=undefined;
-  return y;
+  if(progress>=.5)b.add('fruit',c.palette.primary,x,.31+size*.48,z,size*.48,size*.53,size*.48);
 }
 export function pickedCrop(id:string){return cropModel(id,3)}
-export function cropModel(id:string,stage:number){
-  const b=new Batch();
+export function cropModel(id:string,stage:number,clock?:Breeze,showAura=true){
+  const b=new Batch(clock);
   if(stage===0){
     b.add('bud','#ad653b',0,0,0,.65,1,.49,-.58);
     b.add('round','#ffe5aa',.15,-.08,.19,.13,.32,.09,-.5);
-  }else produce(b,id,false,stage===1?.23:stage===2?.6:1,false,0,0,stage===3);
+  }else produce(b,id,false,stage===1?.23:stage===2?.6:1,false,0,0,showAura);
   const group=b.build();
   return liveGeometry(group);
 }

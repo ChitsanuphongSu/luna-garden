@@ -320,3 +320,29 @@ it('allows walking out if a seed is planted directly underfoot',()=>{
   for(let i=0;i<16;i++)slide(pos,{x:1,z:0},1/60,plots);
   assert.ok(pos.x<=tile.col-.36);
 });
+
+import {CROPS} from '../game/data';
+import {auras} from './harvestArt';
+import {cropModel} from './models';
+
+it('gives every rare and legendary plant its own mature aura and keeps silhouettes clean',()=>{
+  const rare=CROPS.filter(c=>c.rarity==='rare'||c.rarity==='legendary').map(c=>c.id);
+  assert.deepEqual(Object.keys(auras).sort(),rare.sort());
+  assert.equal(new Set(Object.values(auras).map(a=>a.slice(0,3).join())).size,rare.length);
+  for(const c of CROPS){
+    for(const [stage,show] of [[0,true],[1,true],[2,true],[3,true],[3,false]] as const){
+      const group=cropModel(c.id,stage,{value:1},show);
+      let count=0,sparks=0;
+      group.traverse(node=>{
+        if(!(node instanceof InstancedMesh))return;
+        count+=node.count;
+        assert.ok(node.instanceMatrix.array.every(Number.isFinite),c.id);
+        if(node.material.isMeshBasicMaterial&&!node.material.transparent)sparks+=node.count;
+      });
+      assert.ok(count>0&&count<100,c.id);
+      const lit=show&&stage===3&&rare.includes(c.id);
+      assert.equal(sparks,lit?(c.rarity==='legendary'?5:3):0,c.id);
+      release(group);
+    }
+  }
+});

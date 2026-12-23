@@ -12,7 +12,7 @@ export type Subject={kind:'portrait'|'outfit';avatar:Avatar;part?:Part;close?:bo
   |{kind:'map';night:boolean;season:Season}
   |{kind:'food';id:Recipe|'bridge'|'stall'}
   |{kind:'crest'|'greenhouse'|'cottage'}
-  |{kind:'customer'|'pet'|'crop'|'decor'|'motif'|'weather';id:string;stage?:number;night?:boolean};
+  |{kind:'customer'|'pet'|'crop'|'decor'|'motif'|'weather';id:string;stage?:number;night?:boolean;silhouette?:boolean};
 
 function portrait(avatar:Avatar,part?:Part,close=false){
   const rig=dressedFarmer(avatar,true);
@@ -130,7 +130,7 @@ function emblem(id:string){
 
 function make(s:Subject){
   switch(s.kind){
-    case 'crop':return cropModel(s.id,s.stage??3);
+    case 'crop':return cropModel(s.id,s.stage??3,undefined,!s.silhouette);
     case 'portrait':case 'outfit':return portrait(s.avatar,s.part,s.close);
     case 'charm':{
       const b=new Batch();
@@ -179,7 +179,7 @@ function render(key:string){
       group.updateMatrixWorld(true);
       const box=new T.Box3();
       group.traverseVisible(node=>{
-        if(node instanceof T.InstancedMesh){
+        if(node instanceof T.InstancedMesh&&!(s.kind==='crop'&&node.material.transparent)){
           node.computeBoundingBox();
           box.union(node.boundingBox!.clone().applyMatrix4(node.matrixWorld));
         }

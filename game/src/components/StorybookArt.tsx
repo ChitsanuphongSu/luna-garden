@@ -5,7 +5,7 @@ import type {WeatherType} from '../game/types';
 type CropProps={cropId:string;size?:number;stage?:number;silhouette?:boolean;className?:string};
 export function CropIllustration({cropId,size=56,stage=3,silhouette,className=''}:CropProps){
   const crop=CROP_MAP[cropId];
-  return crop?<ModelView kind="crop" id={cropId} size={size} stage={stage}
+  return crop?<ModelView kind="crop" silhouette={silhouette} id={cropId} size={size} stage={stage}
     className={className+(silhouette?' brightness-0 opacity-60':'')}
     label={silhouette?'พืชที่ยังไม่ค้นพบ':crop.nameTh}/>:null;
 }
