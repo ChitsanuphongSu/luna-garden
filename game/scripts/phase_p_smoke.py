@@ -20,7 +20,7 @@ fixture['seeds']['carrot']=4
 key='luna-garden-save-v3'
 
 def run(browser,w,h,world):
-    ctx=browser.new_context(viewport=dict(width=w,height=h),has_touch=w<1200,reduced_motion='reduce')
+    ctx=browser.new_context(viewport=dict(width=w,height=h),has_touch=w<1200,reduced_motion='no-preference' if world else 'reduce')
     page=ctx.new_page()
     page.set_default_timeout(10000)
     errors=[]
@@ -40,7 +40,7 @@ def run(browser,w,h,world):
     def shot(label):
         page.wait_for_timeout(400)
         assert page.evaluate("()=>[...document.querySelectorAll('.creek section,.creek article')].every(el=>el.scrollWidth<=el.clientWidth+1)")
-        page.screenshot(path=f'../docs/Phase Reports/P-{w}-{label}.jpg',quality=85)
+        page.screenshot(path=f'../docs/Phase Reports/P1-{w}-{label}.jpg',quality=85)
     def sleep():
         btn('ปิดสวนริมห้วย')
         click('เข้านอนข้ามวัน')
@@ -60,6 +60,66 @@ def run(browser,w,h,world):
         open_area()
     click('ขยายสวน')
     click('ยืนยันซื้อ 2400 เหรียญ')
+    if world:
+        town=page.locator('[data-town=creek]')
+        town.wait_for()
+        page.wait_for_timeout(2200)
+        def walk(task,name):
+            page.locator('[data-stop="'+task+'"]').click(timeout=15000)
+            page.wait_for_function("name=>document.querySelector('.garden-use')?.innerText.includes(name)",arg=name,timeout=18000)
+            page.keyboard.press('e')
+        def work():
+            node=page.locator('[data-tile="4"]')
+            if w==390:node.tap()
+            else:node.click()
+        shot('river')
+        assert save()['locationId']=='creek'
+        if w==390:
+            stick=page.locator('[data-stick]')
+            rect=stick.bounding_box()
+            x,y=rect['x']+rect['width']/2,rect['y']+rect['height']/2
+            session=ctx.new_cdp_session(page)
+            for phase,delta in [('touchStart',0),('touchMove',30)]:
+                session.send('Input.dispatchTouchEvent',dict(type=phase,touchPoints=[dict(x=x+delta,y=y)]))
+            page.wait_for_timeout(300)
+            session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+        page.keyboard.down('d')
+        page.wait_for_timeout(400)
+        page.keyboard.up('d')
+        if w==1024:page.keyboard.press('1')
+        else:click('พรวน')
+        work()
+        page.wait_for_function("()=>JSON.parse(localStorage.getItem('luna-garden-save-v3')).business.plots[4].tilled")
+        click('ปลูก')
+        page.locator('.river-tools select').select_option('carrot')
+        work()
+        page.wait_for_function("()=>JSON.parse(localStorage.getItem('luna-garden-save-v3')).business.plots[4].cropId==='carrot'")
+        assert save()['plots']==fixture['plots']
+        click('รดน้ำ')
+        btn('ดูแสงกลางคืน')
+        page.wait_for_timeout(600)
+        shot('night')
+        btn('ดูแสงกลางวัน')
+        walk('CREEK','โรงครัว')
+        click('สั่งผลิต · 16 เหรียญ')
+        page.get_by_text('กำลังทำซุปฟักทอง',exact=True).wait_for()
+        shot('cook')
+        assert save()['harvested']['carrot']==dict(normal=5,golden=2)
+        page.reload()
+        click('เข้าสวนต่อจากเดิม')
+        town.wait_for()
+        page.wait_for_timeout(1500)
+        assert len(save()['business']['lots'])==1
+        walk('exit','กลับหมู่บ้าน')
+        page.locator('[data-town=plaza]').wait_for()
+        if w==1024:
+            btn('แผนที่หมู่บ้าน')
+            click('ข้ามสะพาน · สวนริมห้วย')
+            town.wait_for()
+        assert not errors,errors
+        print('PASS creek',w)
+        ctx.close()
+        return
     page.locator('.creek-field').wait_for()
     assert save()['coins']==2600
     click('พรวน')
@@ -77,20 +137,6 @@ def run(browser,w,h,world):
     shot('kitchen')
     click('สั่งผลิต · 16 เหรียญ')
     assert save()['harvested']['carrot']==dict(normal=5,golden=2)
-    if world and w==1024:
-        btn('ปิดสวนริมห้วย')
-        btn('แผนที่หมู่บ้าน')
-        click('ลานน้ำพุ')
-        page.locator('[data-town="plaza"]').wait_for()
-        for task in ['CREEK','STALL']:
-            btn('มองทั้งหมู่บ้าน')
-            page.wait_for_timeout(1000)
-            page.locator('[data-stop="'+task+'"]').click(timeout=25000)
-            page.wait_for_function("name=>document.querySelector('.garden-use')?.innerText.includes(name)",arg='ริมห้วย' if task=='CREEK' else 'แผงขาย',timeout=25000)
-            if task=='STALL':
-                shot('south')
-            page.keyboard.press('e')
-            btn('ปิดสวนริมห้วย')
     if not world and w==1440:
         page.reload()
         click('เข้าสวนต่อจากเดิม')
@@ -109,10 +155,27 @@ def run(browser,w,h,world):
         lot=save()['business']['lots'][0]
         assert lot['status']=='listed'
         prev=save()['coins']
+        btn('ปิดสวนริมห้วย')
+        page.goto(page.url.split('?')[0]+'?world=3d')
+        click('เข้าสวนต่อจากเดิม')
+        btn('แผนที่หมู่บ้าน')
+        click('ทางใต้ · แผงขาย')
+        click('ไปดูลูกค้าที่แผงขาย')
+        page.locator('[data-town=plaza]').wait_for()
+        page.get_by_text('โรส จองซุปฟักทอง',exact=True).wait_for(timeout=32000)
+        shot('buyer')
+        assert save()['coins']==prev and save()['business']['lots'][0]['status']=='listed'
+        btn('แผนที่หมู่บ้าน')
+        click('ไปทันที · สวนผัก')
+        page.locator('[data-stats]').wait_for(state='attached')
+        page.goto(page.url.split('?')[0])
+        click('เข้าสวนต่อจากเดิม')
+        open_area()
         sleep()
         page.get_by_text('บัญชีสวนริมห้วย',exact=True).wait_for()
         shot('summary')
         after=save()
+        assert 'โรส ซื้อซุปฟักทอง' in after['business']['history'][0]
         assert after['coins']==prev+18+lot['fee']+65+sum(i['value'] for i in lot['inputs'])
         page.reload()
         wake()
@@ -123,7 +186,7 @@ def run(browser,w,h,world):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')
-    for w,h,world in [(1440,900,False),(390,844,True),(768,1024,True),(844,390,False),(1024,768,True),(360,800,False)]:
+    for w,h,world in [(1440,900,False),(390,844,True),(768,1024,True),(844,390,True),(1024,768,True),(360,800,False)]:
         if len(sys.argv)==1 or str(w) in sys.argv[1:]:
             run(browser,w,h,world)
     browser.close()

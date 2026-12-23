@@ -195,7 +195,7 @@ export function useGameActions() {
   // Keyboard shortcuts (1-6 switches tools; Escape is managed by ModalShell focus stack)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (state.screen !== 'PLAYING' || state.locationId!=='garden' || !state.avatar || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
+      if (state.screen !== 'PLAYING' || (state.locationId!=='garden'&&state.locationId!=='creek') || !state.avatar || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
         document.querySelector('[aria-modal="true"],dialog[open],[data-wardrobe]')) return;
       if (state.activeModal !== 'NONE' || sleepConfirmInfo !== null) return;
       const target = e.target as HTMLElement | null;
@@ -219,6 +219,7 @@ export function useGameActions() {
       const digit=e.code.startsWith('Digit')?e.code.slice(5):e.key;
       if (toolKeys[digit]) {
         const nextTool = toolKeys[digit];
+        if(nextTool==='DECOR'&&state.locationId==='creek')return;
         applyTransition((prev) => ({
           next: nextTool==='DECOR'?{...prev,activeModal:'LAYOUT'}:{ ...prev, activeTool: nextTool },
           effects: { sounds: [() => soundFX.playClick()] },
@@ -227,7 +228,7 @@ export function useGameActions() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.screen, state.avatar, state.activeModal, sleepConfirmInfo, applyTransition]);
+  }, [state.screen, state.avatar, state.locationId, state.activeModal, sleepConfirmInfo, applyTransition]);
 
   const handleToggleSound = useCallback(() => {
     applyTransition((prev) => {
@@ -950,7 +951,7 @@ export function useGameActions() {
       handleCloseModal,
       travel:(locationId:Location,spawnId='entrance')=>applyTransition(prev=>({
         next:{...prev,locationId,spawnId,activeModal:'NONE',
-          visited:locationId==='plaza'||prev.visited.includes(locationId)?prev.visited:[...prev.visited,locationId]},
+          visited:locationId==='plaza'||locationId==='creek'||prev.visited.includes(locationId)?prev.visited:[...prev.visited,locationId]},
       })),
       greet:(id:Villager,gift?:Gift)=>applyTransition(prev=>({next:socialize(prev,id,gift)})),
       handleClickExpandSign,
@@ -967,7 +968,14 @@ export function useGameActions() {
       executeSleep,
       requestSleep,
       handleWakeUp,
-      operate:(action:BusinessAction)=>applyTransition(prev=>({next:operate(prev,action)})),
+      operate:(action:BusinessAction,explore=false)=>applyTransition(prev=>{
+        const next=operate(prev,action);
+        if(next===prev||!explore)return {next};
+        if(action==='land')return {next:{...next,locationId:'creek',spawnId:'entrance',activeModal:'NONE'}};
+        if(typeof action==='object'&&'cook' in action&&prev.locationId==='creek')
+          return {next:{...next,activeModal:'NONE'},effects:{sounds:[()=>soundFX.playClick()]}};
+        return {next};
+      }),
       creekTile:(i:number)=>handleClickPlot(i,'creek'),
       handleClickPlot:(i:number)=>handleClickPlot(i),
       handlePetClick,
@@ -1464,11 +1472,12 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
 
 export function workArea(state:GameState,area:'garden'|'creek',plotIndex:number):TransitionOutcome{
   if(area==='garden')return workTile(state,plotIndex);
-  if(!['CREEK','STALL','COMMUNITY'].includes(state.activeModal)||!state.business.plots.length)return {next:state};
+  const outdoors=state.locationId==='creek'&&state.activeModal==='NONE';
+  if(!state.business.plots.length||(!outdoors&&!['CREEK','STALL','COMMUNITY'].includes(state.activeModal)))return {next:state};
   const result=workTile({...state,plots:state.business.plots},plotIndex);
   const {effects,next}=result;
   return {
     next:{...next,plots:state.plots,business:{...state.business,plots:next.plots}},
-    effects:{sounds:effects?.sounds,feedbacks:effects?.feedbacks?.map(({text,tone})=>({text,tone}))}
+    effects:{sounds:effects?.sounds,plotFx:state.activeModal==='NONE'?effects?.plotFx:undefined,feedbacks:effects?.feedbacks?.map(({text,tone})=>({text,tone}))}
   };
 }

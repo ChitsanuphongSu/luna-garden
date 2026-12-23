@@ -56,3 +56,31 @@
 .creek .go{font-size:15px}
 }
 @media(max-height:480px){.creek-field{width:200px;margin:auto}.creek article{padding:7px;gap:4px}.creek.storybook-panel{font-size:13px}.creek .creek-tools button{padding:5px;min-height:36px}.creek header{padding-block:2px}.creek nav{padding-block:3px}.creek nav button{flex-direction:row}.creek section{min-height:120px}}
+
+.town-scene[data-town=creek] .town-stop[data-tile]{
+  border-radius:50%;width:34px;height:34px;padding:0;color:#fff8dc;
+  background:#59371982;border:1px solid #ffefc580;box-shadow:none;z-index:1
+}
+.town-scene[data-town=creek] .town-stop[data-tile][data-focus=true]{background:#ffcd57;color:#533425}
+.town-scene[data-town=creek] .walk-controls{--lift:calc(92px + env(safe-area-inset-bottom))}
+.town-scene[data-town=creek] .town-route{bottom:25%;z-index:5}
+.river-tools{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:22;color:#513421;width:max-content;max-width:98vw;text-align:center;font-size:14px}
+.river-tools output{display:block;margin:0 auto 5px;background:#fff8e8e8;width:fit-content;max-width:100%;border-radius:17px;padding:2px 10px;font-size:12px}
+.river-tools div{display:flex;flex-wrap:wrap;align-items:center;gap:4px;justify-content:center;padding:6px;border:2px solid #fffdf5;border-radius:19px;background:#fff5e6f0;box-shadow:0 4px 14px #48341444}
+.river-tools button,.river-tools select{border:1px solid #d8b885;background:#fffaf1;border-radius:14px;font-weight:700;cursor:pointer;padding:8px 14px;min-height:42px}
+.river-tools button[aria-pressed=true]{color:#fff;background:#507c4c}
+@media(max-width:650px){
+  .river-tools button,.river-tools select{padding:6px 9px;font-size:13px}
+  .river-tools select{width:94%}
+  .town-scene[data-town=creek]:has(.river-tools select) .walk-controls{--lift:calc(145px + env(safe-area-inset-bottom))}
+  .town-scene[data-town=creek] .town-route{bottom:31%}
+}
+@media(max-height:490px){
+  .river-tools{bottom:4px}
+  .river-tools output{display:none}
+  .river-tools button,.river-tools select{padding:4px 8px;min-height:34px;font-size:12px}
+  .town-scene[data-town=creek] .walk-controls{--lift:calc(57px + env(safe-area-inset-bottom))}
+}
+
+.town-scene[data-town=creek] .town-stop[data-wet=yes]{border-color:#91e5ff;color:#cef3ff}
+.town-scene[data-town=creek] .town-stop[data-focus=true]{color:#533425}

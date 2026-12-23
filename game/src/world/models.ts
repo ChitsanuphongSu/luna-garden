@@ -1169,6 +1169,7 @@ export function beds(plots:PlotTile[],mobile:boolean,time?:Breeze){
 }
 export function center(p:PlotTile,mobile:boolean){
   const d=mobile?1.26:1.81;
+  if(p.areaId==='creek')return [(p.col-1)*1.81+2,(p.row-1)*1.81+1.89];
   return [(p.col-1)*d+(mobile?.6:.643), (p.row-1)*d+2.73];
 }
 

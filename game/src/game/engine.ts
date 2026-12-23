@@ -607,11 +607,12 @@ export function migrateSave(raw: unknown): GameState {
     };
   }
 
+  const business=restoreBusiness(raw.business,dayVal,mergePlots);
   return {
     ...defaults,
     saveVersion: CURRENT_SAVE_VERSION,
     visited:visitedDoors(raw.visited,raw.locationId),
-    ...restoreLocation(raw.locationId,raw.spawnId),
+    ...restoreLocation(raw.locationId==='creek'&&!business.plots.length?'plaza':raw.locationId,raw.spawnId),
     bonds:bonds(raw.bonds),
     screen: restoredSummary ? 'DAY_SUMMARY' : 'TITLE_MENU',
     day: dayVal,
@@ -655,7 +656,7 @@ export function migrateSave(raw: unknown): GameState {
     triedPairs: Array.isArray(raw.triedPairs)
       ? raw.triedPairs.filter((p): p is string => typeof p === 'string')
       : [],
-    business:restoreBusiness(raw.business,dayVal,mergePlots),
+    business,
     market:marketFor(dayVal,raw.market as GameState['market'],mergedAlmanac),
     lesson:restoreLesson(raw.lesson,raw.tutorialStep),board:restoreBoard(raw.board,dayVal),
     activeTool:activeTool==="DECOR"?"HARVEST":activeTool,

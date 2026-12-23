@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {operate,quote,stock,raw,price,margin,LAND,millOpen,cornDue,type Recipe} from './business';
+import {customers,operate,quote,stock,raw,price,margin,LAND,millOpen,cornDue,type Recipe} from './business';
 import {advanceToNextDay,createNewGameState,getAffectedIndices,getSellPrice} from './engine';
 import {parseSave,serialize} from './storage';
 import {jobAction} from './lessons';
@@ -160,4 +160,71 @@ test('bad duplicate lots and mixed areas cannot silently replace the save',()=>{
   s.business.lots.pop();
   s.business.plots[0].areaId='garden';
   assert.equal(parseSave(serialize(s)).status,'invalid');
+});
+
+import {route,walkable,spawn,schedule,ids} from './village';
+import {residents} from './residents';
+import {center} from '../world/models';
+import {counter} from '../world/creekModels';
+
+test('3D creek restores only purchased land and supports the shared tool transaction',()=>{
+  const empty=reload({...createNewGameState(),locationId:'creek'});
+  assert.equal(empty.locationId,'plaza');
+  const s=reload({...base(),locationId:'creek',activeTool:'HOE'});
+  assert.equal(s.locationId,'creek');
+  const next=workArea(s,'creek',4);
+  assert.equal(next.next.plots,s.plots);
+  assert.equal(next.next.business.plots[4].tilled,true);
+  assert.equal(next.effects?.plotFx?.[0].kind,'hoe');
+  assert.equal(workArea(empty,'creek',0).next,empty);
+  assert.equal(reload({...s,locationId:'plaza',spawnId:'stall'}).spawnId,'stall');
+});
+
+test('creek routes link all beds, kitchen and return bridge without crossing the water or stove',()=>{
+  const nodes=base().business.plots.map(p=>{
+    const [x,z]=center(p,false);
+    return {x,z};
+  });
+  nodes.push(spawn('creek','entrance'),{x:-7.5,z:3.5},counter);
+  for(const from of nodes)for(const to of nodes){
+    if(from===to)continue;
+    const path=route(from,to,'creek');
+    assert.ok(path.length);
+    assert.ok(path.every(p=>walkable(p,'creek')));
+  }
+  assert.ok(!walkable({x:-7,z:2},'creek'));
+  assert.ok(!walkable({x:-2,z:-3},'creek'));
+  assert.ok(!walkable({x:-.85,z:-.82},'creek'));
+});
+
+test('every stall customer can arrive and leave from each daily schedule',()=>{
+  for(const npc of ids)for(const period of ['MORNING','AFTERNOON','EVENING','NIGHT'] as const){
+    const {start,end}=schedule(npc,period);
+    for(const x of [4,1,2.5]){
+      const stop={x,z:9.5};
+      assert.ok(route(start,stop).length);
+      assert.ok(route(stop,end).length);
+    }
+  }
+});
+
+test('customer reservations follow price, do not pay early and match settled receipts',()=>{
+  let s=collect(advanceToNextDay(cook(cook(cook(base(),'jam'),'cake'),'soup')));
+  const prev=s.coins;
+  for(const [i,lot] of s.business.lots.entries())
+    s=operate(s,{list:lot.recipeId,first:lot.jobId,qty:1,rate:[120,100,90][i]});
+  const buyers=customers(s.business,s.day);
+  assert.deepEqual(buyers.map(b=>b.lot.recipeId),['soup','cake']);
+  assert.equal(new Set(buyers.map(b=>b.npc)).size,2);
+  assert.deepEqual(customers(reload(s).business,s.day),buyers);
+  assert.equal(s.coins,prev);
+  const revised=operate(s,{remove:buyers[0].lot.jobId});
+  assert.deepEqual(customers(revised.business,s.day).map(b=>b.lot.recipeId),['cake']);
+  const closed=reload(advanceToNextDay(s));
+  assert.equal(closed.coins,prev+buyers.reduce((n,b)=>n+price(b.lot),0));
+  for(const {npc,lot} of buyers)assert.ok(closed.business.history.some(line=>
+    line.includes(residents[npc][0]+' ซื้อ')&&line.includes('#'+lot.jobId)));
+  assert.equal(stock(closed.business,'jam').length,1);
+  assert.deepEqual(customers(closed.business,closed.day),[]);
+  assert.equal(advanceToNextDay(closed).coins,closed.coins);
 });

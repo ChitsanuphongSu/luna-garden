@@ -1,3 +1,5 @@
+import {residents} from './residents';
+import {ids} from './village';
 import {CROP_MAP,createInitialPlots} from './data';
 import {getSellPrice} from './pricing';
 import {reserved} from './lessons';
@@ -108,25 +110,30 @@ export function operate(s:GameState,a:BusinessAction):GameState{
 }
 
 // Prefer affordable listings. A buyer willing to pay 120% can also buy a cheaper item.
+export function customers(b:Business,day:number){
+  const listed=b.lots.filter(l=>l.status==='listed').sort((a,b)=>a.rate-b.rate);
+  return listed.filter((l,i)=>i<capacity(l.rate)).map((lot,i)=>({
+    lot,npc:ids[(day+3*i)%ids.length],slot:i
+  }));
+}
+
 export function settle(b:Business,day:number){
   const notes:string[]=[],sold:string[]=[],lots:Lot[]=[];
   let revenue=0,ready=0,returned=0,profit=0;
-  const listed=b.lots.filter(l=>l.status==='listed').sort((a,b)=>a.rate-b.rate);
-  const winners=new Set<Lot>();
-  for(const l of listed)if(winners.size<capacity(l.rate))winners.add(l);
+  const winners=new Map(customers(b,day-1).map(({lot,npc})=>[lot,residents[npc][0]]));
   for(const l of b.lots){
     if(l.status==='cooking'&&l.readyDay<=day){lots.push({...l,status:'ready'});ready++}
     else if(l.status!=='listed')lots.push(l);
     else if(!winners.has(l)){lots.push({...l,status:'stock',rate:100});returned++}
     else{
       revenue+=price(l);profit+=margin(l);
-      const line='วันที่ '+(day-1)+' · '+recipes[l.recipeId].name+' #'+l.jobId+' · '+ingredients(l)+
+      const line='วันที่ '+(day-1)+' · '+winners.get(l)+' ซื้อ'+recipes[l.recipeId].name+' #'+l.jobId+' · '+ingredients(l)+
         (l.parents.length?' · แป้งและน้ำผึ้ง '+l.parents.join(' / '):'')+' · ขาย '+price(l)+' − ค่าผลิต '+l.fee+' − ขายสด '+raw(l)+' = '+margin(l);
       sold.push(line);
     }
   }
   if(ready)notes.push('สวนริมห้วย · รับสินค้าได้ '+ready+' ชิ้น');
-  if(listed.length)notes.push('แผงขาย · ขายได้ '+sold.length+' ชิ้น รับ '+revenue+' เหรียญ · ส่วนต่างจากขายสด '+profit+' · คืนคลัง '+returned+' ชิ้น',...sold);
+  if(winners.size||returned)notes.push('แผงขาย · ขายได้ '+sold.length+' ชิ้น รับ '+revenue+' เหรียญ · ส่วนต่างจากขายสด '+profit+' · คืนคลัง '+returned+' ชิ้น',...sold);
   return {business:{...b,lots,history:[...sold,...b.history].slice(0,30)},revenue,notes};
 }
 

@@ -98,7 +98,13 @@ export default function App() {
     actions.travel(to,entry);
     reset(v=>v+1);
   }
+  const creek=world&&state.locationId==='creek';
+  function open(tab:Parameters<typeof actions.handleOpenModal>[0]){
+    if(tab==='CREEK'&&world&&!creek&&state.business.plots.length)travel('creek');
+    else actions.handleOpenModal(tab);
+  }
   function useStop(s:Stop){
+    if(s.tile!==undefined){actions.creekTile(s.tile);return}
     if(s.task==='market')actions.openMarket();
     else if(s.task==='basket')actions.job('basket','find',current(state,'basket')?.start??0);
     else if(s.door)travel(s.door);
@@ -107,7 +113,7 @@ export default function App() {
     else if(s.task==='sleep')actions.requestSleep();
     else if(s.task==='closet')setEditor('edit');
     else if(s.task==='note')show('note');
-    else if(s.task)actions.handleOpenModal(s.task);
+    else if(s.task)open(s.task);
   }
   useEffect(()=>{setLight(undefined)},[state.day,state.timePhase]);
   const legacy=!editor && state.screen==='PLAYING' && !state.avatar;
@@ -157,7 +163,7 @@ export default function App() {
       <div className="absolute inset-0">
         {!garden ? world?<SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเดินทาง…</div>}>
-            <Town fail={fallback} revision={version} state={state} night={night} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
+            <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} fail={fallback} revision={version} state={state} night={night} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
           </Suspense>
         </SceneBoundary>:<LightTown state={state} night={night} use={useStop}/> : world ? <SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
@@ -177,7 +183,7 @@ export default function App() {
           onClickExpandSign={actions.handleClickExpandSign}
           onHoverPlot={setHoveredPlotIndex}
           onPetClick={actions.handlePetClick}
-          onOpenModal={actions.handleOpenModal}
+          onOpenModal={open}
           onRequestSleep={actions.requestSleep}
         />}
       </div>
@@ -201,7 +207,7 @@ export default function App() {
         onBackToTitle={()=>{show(undefined);onMenu(false);setLight(undefined);actions.handleBackToTitle()}}
       />
 
-      {state.screen==='PLAYING' && <VillageUI business={actions.handleOpenModal} state={state} night={night} light={()=>setLight(!night)}
+      {state.screen==='PLAYING' && <VillageUI business={open} state={state} night={night} light={()=>setLight(!night)}
         show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
         locate={npc=>{
           const {location,target}=findResident(npc,state.timePhase,state.locationId);
@@ -233,11 +239,11 @@ export default function App() {
         highlightTool={tutorialHighlightTool}
         onSelectTool={actions.handleSelectTool}
         onSelectSeed={actions.handleSelectSeed}
-        onOpenModal={actions.handleOpenModal}
+        onOpenModal={open}
       />}
 
       {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
-        <Creek state={state} close={actions.handleCloseModal} act={actions.operate} tile={actions.creekTile}
+        <Creek watch={world?()=>travel('plaza','stall'):undefined} kitchen={creek} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,world)} tile={actions.creekTile}
           tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
       {/* Active Feature Modals */}
       {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}

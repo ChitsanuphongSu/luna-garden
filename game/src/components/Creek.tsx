@@ -1,15 +1,17 @@
+import {residents} from '../game/residents';
+import {customers} from '../game/business';
 import {useState} from 'react';
 import {CookingPot,Sprout,Store,Users,X,Coins} from 'lucide-react';
 import type {GameState,ToolId} from '../game/types';
 import {CROPS,CROP_MAP} from '../game/data';
 import {getEffectiveGrowDays} from '../game/engine';
-import {recipes,recipeIds,quote,stock,queue,raw,price,margin,rates,capacity,ingredients,available,
+import {recipes,recipeIds,quote,stock,queue,raw,price,margin,rates,ingredients,available,
   millOpen,cornDue,LIMIT,LAND,HIVE,ROD,type BusinessAction,type Recipe} from '../game/business';
 import {ModalShell} from './ModalShell';
 import {CropIllustration} from './StorybookArt';
 import './creek.css';
 
-type Props={state:GameState;close:()=>void;act:(a:BusinessAction)=>void;tile:(i:number)=>void;
+type Props={watch?:()=>void;kitchen?:boolean;state:GameState;close:()=>void;act:(a:BusinessAction)=>void;tile:(i:number)=>void;
   tool:(t:ToolId)=>void;seed:(id:string)=>void;message?:string};
 const tabs=[['สวน',Sprout],['ครัว',CookingPot],['แผงขาย',Store],['ชุมชน',Users]] as const;
 const tools=[['HOE','พรวน'],['SEED','ปลูก'],['WATER','รดน้ำ'],['HARVEST','เก็บ'],['FERTILIZER','ใส่ปุ๋ย']] as const;
@@ -19,7 +21,7 @@ function Art({id}:{id:Recipe|'bridge'|'stall'}){
 }
 export function Creek(p:Props){
   const {state:s,act}=p,b=s.business;
-  const [tab,select]=useState(s.activeModal==='STALL'?2:s.activeModal==='COMMUNITY'?3:0);
+  const [tab,select]=useState(s.activeModal==='STALL'?2:s.activeModal==='COMMUNITY'?3:p.kitchen?1:0);
   const [confirm,ask]=useState(false);
   const owned=b.plots.length>0;
   const waiting=queue(b);
@@ -94,7 +96,8 @@ function Kitchen({state:s,act}:Props){
   </div>
 }
 
-function Stall({state:s,act}:Props){
+function Stall({state:s,act,watch}:Props){
+  const buyers=customers(s.business,s.day);
   const b=s.business,listed=b.lots.filter(l=>l.status==='listed');
   const [selected,pick]=useState<Recipe>(),[qty,count]=useState(1),[rate,setRate]=useState(100);
   const ids=recipeIds.filter(k=>stock(b,k).length);
@@ -117,7 +120,8 @@ function Stall({state:s,act}:Props){
         {batch.map(l=><p key={l.jobId}>#{l.jobId} · {ingredients(l)} · ขาย {price(l,rate)} · ส่วนต่าง {margin(l,rate)}</p>)}
         <button className="go" onClick={()=>{act({list:id,qty:n,rate,first:lots[0].jobId});count(1)}}>วางขาย {n} ชิ้น · {batch.reduce((sum,l)=>sum+price(l,rate),0)} เหรียญ</button>
       </>}
-      {listed.slice().sort((a,b)=>a.rate-b.rate).map((l,i)=><button key={l.jobId} onClick={()=>act({remove:l.jobId})}><Art id={l.recipeId}/>{recipes[l.recipeId].name} · {price(l)} · {i<capacity(l.rate)?'ขายได้':'รอคืน'} × ถอน</button>)}
+      {watch&&listed.length>0&&<button className="go" onClick={watch}>ไปดูลูกค้าที่แผงขาย</button>}
+      {listed.slice().sort((a,b)=>a.rate-b.rate).map((l,i)=><button key={l.jobId} onClick={()=>act({remove:l.jobId})}><Art id={l.recipeId}/>{recipes[l.recipeId].name} · {price(l)} · {buyers[i]?'จองโดย'+residents[buyers[i].npc][0]:'รอคืน'} × ถอน</button>)}
       </article>
     </div>
     {b.history.length>0&&<details><summary>บัญชีแผงขาย · ล่าสุด {b.history.length} ชิ้น</summary>{b.history.map((x,i)=><p key={i}>{x}</p>)}</details>}
