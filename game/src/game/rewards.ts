@@ -1,15 +1,16 @@
+import {restoreClub,clubAction,sniffSeed,type Club,type ClubAction} from './gardenClub';
 import {CROP_MAP,BASE_CROPS} from './data';
 import {decorById} from './layout';
 import {count,reserved} from './lessons';
 import type {GameState,PetState} from './types';
 
 export type PetId=PetState['id'];
-export type Rewards={date:number;visits:number;stamps:number;claimed:string[];care:number;harvest:number;village:number;bonus:number;rose:boolean;basket:boolean;petTip:boolean};
+export type Rewards={club:Club;date:number;visits:number;stamps:number;claimed:string[];care:number;harvest:number;village:number;bonus:number;rose:boolean;basket:boolean;petTip:boolean};
 export const today=()=>Math.floor((Date.now()+7*3600000)/86400000);
 export function restoreRewards(raw?:Partial<Rewards>,day=today()):Rewards{
  const safe=(n?:number)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:0;
  const date=Math.max(day,safe(raw?.date)),same=date===raw?.date;
- return {date,visits:safe(raw?.visits),stamps:safe(raw?.stamps),rose:raw?.rose===true,basket:raw?.basket===true,
+ return {club:restoreClub(raw?.club),date,visits:safe(raw?.visits),stamps:safe(raw?.stamps),rose:raw?.rose===true,basket:raw?.basket===true,
    petTip:raw?.petTip===true,claimed:same&&Array.isArray(raw?.claimed)?raw.claimed.filter(k=>['visit','care','work','bonus'].includes(k)):[],
    bonus:same?safe(raw.bonus):0,care:same?safe(raw.care):0,harvest:same?safe(raw.harvest):0,village:same?safe(raw.village):0};
 }
@@ -77,9 +78,10 @@ export function unlocked(s:GameState,id:string){
  return true;
 }
 export function cost(id:string){return Math.ceil((decorById.get(id)?.price??0)/60)}
-export function reward(s:GameState,id:string,method:'claim'|'buy'|'stamp',date:number){
+export function reward(s:GameState,id:string,method:'claim'|'buy'|'stamp'|ClubAction,date:number){
  const r=s.rewards;
  if(date!==r.date)return s;
+ if(method==='express'||method==='nursery'||method==='festival'||method==='equip')return clubAction(s,id,method);
  if(method==='claim'){
    const entry=gifts(s).find(x=>x.id===id);
    if(!entry?.ready||r.claimed.includes(id))return s;
@@ -100,11 +102,11 @@ export function reward(s:GameState,id:string,method:'claim'|'buy'|'stamp',date:n
  }
  return {...s,coins:s.coins-price,harvested,ownedDecors:[...s.ownedDecors,id],rewards:{...r,stamps:r.stamps-stamps}};
 }
-export type Claim=(id:string,method:'claim'|'buy'|'stamp',date:number)=>void;
+export type Claim=(id:string,method:'claim'|'buy'|'stamp'|ClubAction,date:number)=>void;
 export const skills={mochi:'ฝนจิ๋ว · รดแปลงแห้งเพิ่ม',pangpond:'อุ้งเท้าขยัน · พรวนดินว่าง',marmalade:'ปุ๋ยนำโชค · ใส่ปุ๋ยให้ต้นอ่อน'};
 export function petSkill(s:GameState,id:PetId){
  const p=s.pets[id];
- if(!p.owned||p.pettedToday)return {plots:s.plots,n:0};
+ if(!p.owned||p.pettedToday)return {plots:s.plots,n:0,packet:undefined};
  let n=0;
  const plots=s.plots.map(x=>{
    if(x.zone>s.unlockedZones||n>=(p.affection>=9?2:1))return x;
@@ -114,5 +116,5 @@ export function petSkill(s:GameState,id:PetId){
    if(id==='marmalade'&&!x.fertilized){n++;return {...x,fertilized:true}}
    return x;
  });
- return {plots:n?plots:s.plots,n};
+ return {plots:n?plots:s.plots,n,packet:id==='pangpond'&&!n?sniffSeed(s):undefined};
 }

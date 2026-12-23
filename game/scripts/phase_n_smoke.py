@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     page.on("pageerror",lambda e:print(e))
     page.on("console",lambda msg:print(msg.text) if msg.type=="error" else None)
     page.goto(url+("?world=3d" if world else ""))
-    if not world:capture("N-cover")
+    if not world and "--club" not in sys.argv:capture("N-cover")
     click("เริ่มปลูกผักเลย")
     click("เข้าสวน")
     def button(name):page.get_by_role('button',name=name,exact=True).click()
@@ -52,6 +52,103 @@ with sync_playwright() as pw:
         page.locator("canvas").first.screenshot(path="public/garden-cover.jpg",quality=92)
         sys.exit()
     button('ข้าม')
+    if '--club' in sys.argv:
+        page.wait_for_timeout(400)
+        s=save()
+        s.update(coins=75000,unlockedZones=4,harvested={'radish':dict(normal=55,golden=0)})
+        s['pets']['pangpond'].update(owned=True,affection=9)
+        for p in s['plots']:p['tilled']=True
+        s['seeds']['strawberry']=0
+        if world:
+            s['timePhase']='NIGHT'
+            s['rewards']['club'].update(active='lanterns',owned=['lanterns'])
+        resume(s)
+        dog=page.locator('[data-actor="pangpond"]') if world else page.get_by_role('button',name='ลูบหัวน้องหมาปังปอนด์')
+        def pet_dog():
+            if not world:return dog.click()
+            dog.wait_for()
+            b=dog.bounding_box()
+            page.mouse.click(b['x']+b['width']/2,b['y']+b['height']/2)
+        page.wait_for_timeout(2000)
+        pet_dog()
+        page.wait_for_timeout(500)
+        assert save()['seeds']['strawberry']==2
+        pet_dog()
+        assert save()['seeds']['strawberry']==2
+        if world:
+            page.locator('.garden-lights.lanterns').wait_for()
+            page.wait_for_timeout(2300)
+            capture('N2-garden')
+            # Load a commissioned packet on the 3D fixture and plant it with the actual controls.
+            trial=save()
+            trial['seeds']['rainbow_carrot']=1
+            resume(trial)
+            page.locator('[data-plot="0"]').wait_for()
+            page.keyboard.press('2')
+            click('แครอทสายรุ้ง')
+            page.locator('[data-plot="0"]').click()
+            page.wait_for_function("()=>JSON.parse(localStorage.getItem('luna-garden-save-v3')).plots[0].cropId==='rainbow_carrot'")
+            ripe=save()
+            assert not ripe['almanac']['rainbow_carrot']['discovered']
+            ripe['plots'][0]['growthDays']=5
+            resume(ripe)
+            page.locator('[data-plot="0"]').wait_for()
+            page.keyboard.press('4')
+            page.locator('[data-plot="0"]').click()
+            page.wait_for_function("()=>JSON.parse(localStorage.getItem('luna-garden-save-v3')).almanac.rainbow_carrot.discovered")
+        else:
+            def press(pattern):page.get_by_role('button',name=re.compile(pattern)).first.click()
+            button('ร้านค้า')
+            press('ยุ้งฉางขายผัก')
+            press('ขาย 1 ')
+            page.wait_for_timeout(250)
+            assert save()['rewards']['club']['sold']==1
+            press('ขายทั้งหมด .*สูงสุด')
+            press('^ยืนยันขาย')
+            page.wait_for_function("()=>JSON.parse(localStorage.getItem('luna-garden-save-v3')).rewards.club.sold>1",timeout=5000)
+            before=save()
+            n=before['rewards']['club']['sold']
+            assert n==55-before['harvested']['radish']['normal'] and n>=45
+            page.set_viewport_size(dict(width=390,height=844))
+            page.locator('.seed-club').scroll_into_view_if_needed()
+            capture('N2-nursery')
+            press('ฝากเพาะ ·')
+            page.wait_for_timeout(300)
+            a=save()
+            assert a['rewards']['club']['sold']==n-45 and a['coins']==before['coins']-1500
+            assert a['seeds']['rainbow_carrot']==1 and not a['almanac']['rainbow_carrot']['discovered']
+            button('ของตกแต่งสวน')
+            button('เทศกาลในสวน')
+            button('โคมคืนจันทร์')
+            page.locator('.festival').scroll_into_view_if_needed()
+            capture('N2-preview')
+            press('ซื้อและใช้')
+            page.wait_for_timeout(400)
+            assert save()['coins']==a['coins']-19000
+            button('ปิดเอฟเฟกต์')
+            button('ใช้ในสวน')
+            button('ปิดร้านค้า')
+            page.locator('.garden-lights.lanterns').wait_for()
+            assert save()['coins']==a['coins']-19000
+            resume(save())
+            page.locator('.garden-lights.lanterns').wait_for()
+            assert save()['rewards']['club']['last']==s['day']
+            balance=save()['coins']
+            trial=save()
+            trial['rewards']['club'].update(sold=20,last=0)
+            trial['harvested']['radish']['normal']=2
+            resume(trial)
+            page.set_viewport_size(dict(width=1024,height=840))
+            button('ร้านค้า')
+            press('ยุ้งฉางขายผัก')
+            page.locator('.seed-club summary').click()
+            button('ใช้ 20 ชิ้น + 4,000 เหรียญ')
+            page.wait_for_timeout(350)
+            assert save()['coins']==balance-4000 and save()['rewards']['club']['sold']==0
+            assert save()['seeds']['rainbow_carrot']==1 and sum(save()['seeds'].values())==sum(trial['seeds'].values())+1
+        assert not errors,errors
+        print('PASS club',world)
+        sys.exit()
     import time
     widths=[360,390,768,1024,1440]
     if world:

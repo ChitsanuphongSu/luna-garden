@@ -1,3 +1,4 @@
+import {Festival} from './GardenClub';
 import {useState} from 'react';
 import {Gift,RotateCw,Undo2,X} from 'lucide-react';
 import {DECORATIONS,PETS} from '../game/data';
@@ -38,6 +39,7 @@ export function Rewards({state,close,claim,shop}:{claim:Claim;shop:()=>void}&Pro
        <PetSprite petId={p.id} size={48}/>
        <div className="flex-1"><b>{p.nameTh} · ♥ {pet.affection}</b>
          <p>{skills[p.id]} {pet.affection>=9?2:1} แปลงเมื่อลูบ</p>
+         {p.id==='pangpond'&&<p>ถ้าไม่มีดินให้พรวน จะหาเมล็ดพื้นฐานที่ยังไม่มีในถุงหรือแปลง {pet.affection>=9?2:1} ซอง เน้นพ่อแม่พันธุ์และออเดอร์</p>}
          <small>{pet.owned?pet.pettedToday?'ลูบแล้ววันนี้':'แตะตัวน้องในสวนได้เลย':'รับเลี้ยงได้ที่ร้านลูน่า'}</small></div>
      </article>
    })}
@@ -57,9 +59,10 @@ export function DecorShop({state,claim,edit}:{state:GameState;claim:Claim;edit:(
  const [picked,setPicked]=useState('');
  const list=DECORATIONS.filter(d=>(d.collection??0)===group);
  const d=list.find(o=>o.id===picked)??list[0];
- const owned=state.ownedDecors.includes(d.id),allowed=unlocked(state,d.id);
+ const owned=!!d&&state.ownedDecors.includes(d.id),allowed=!!d&&unlocked(state,d.id);
  return <div className="keepsakes catalog">
-   <nav>{collections.map((label,i)=><button key={label} aria-pressed={group===i} onClick={()=>setGroup(i)}>{label}</button>)}</nav>
+   <nav>{collections.map((label,i)=><button key={label} aria-pressed={group===i} onClick={()=>setGroup(i)}>{label}</button>)}<button aria-pressed={group===-1} onClick={()=>setGroup(-1)}>เทศกาลในสวน</button></nav>
+   {group===-1?<Festival state={state} claim={claim}/>:<>
    <section className="postcard">
      <DecorSprite decorId={d.id} size={83}/>
      <div><b>{d.nameTh} · มี {Number(owned)} ชิ้น</b>
@@ -79,6 +82,7 @@ export function DecorShop({state,claim,edit}:{state:GameState;claim:Claim;edit:(
      <DecorSprite decorId={o.id} size={56}/><span>{o.nameTh}</span>
      <small>{state.placedDecors.includes(o.id)?'วางแล้ว':state.ownedDecors.includes(o.id)?'ในคลัง':o.price?o.price+' เหรียญ':'ของขวัญ'}</small>
    </button>)}</div>
+   </>}
  </div>
 }
 export function Layout({state,close,save,shop}:Props&{save:(items:Placement[])=>void;shop:()=>void}){

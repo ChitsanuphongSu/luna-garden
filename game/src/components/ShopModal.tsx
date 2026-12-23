@@ -1,3 +1,4 @@
+import {Nursery} from './GardenClub';
 import {DecorShop} from './GardenGifts';
 import {skills,type Claim} from '../game/rewards';
 import {Market} from './Market';
@@ -401,6 +402,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </button>
               </div>
 
+              <Nursery state={state} claim={claim}/>
               {barnItems.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[#d7c1a3] py-12 text-center text-sm text-[#6b5749]">
                   ยังไม่มีผักในยุ้งฉาง ลองไปเก็บเกี่ยวผักที่โตเต็มที่ในสวนกันก่อนนะ!
@@ -606,6 +608,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           <p className="mt-0.5 text-xs text-[#3f7a4f]">
                             {pet.petBonusTh} · ♥ +1
                             <br/>{skills[pet.id]} 1 แปลง · เมื่อรับหัวใจที่ 10 ช่วยได้ 2 แปลง
+                            {pet.id==='pangpond'&&<><br/>ถ้าพรวนครบแล้ว จะหาเมล็ดพื้นฐานที่ขาด 1–2 ซอง</>}
                           </p>
                         </div>
                       </div>

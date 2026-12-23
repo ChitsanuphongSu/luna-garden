@@ -1,3 +1,4 @@
+import {GardenLights} from './components/GardenClub';
 import {nextGardenGoal} from './game/goals';
 import {Rewards,Layout} from './components/GardenGifts';
 import {tip,current} from './game/lessons';
@@ -164,6 +165,7 @@ export default function App() {
         />}
       </div>
 
+      {garden&&!paused&&<GardenLights id={state.rewards.club.active}/>}
       {saveError && (
         <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
           ยังไม่ได้บันทึก • {saveError}

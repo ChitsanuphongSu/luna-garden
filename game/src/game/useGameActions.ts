@@ -1,3 +1,4 @@
+import {saleCredit} from './gardenClub';
 import {reward,petSkill,skills,recordRewards,refresh,type Claim} from './rewards';
 import {commitLayout,type Placement} from './layout';
 import {trade,recordPlant} from './market';
@@ -959,11 +960,14 @@ export function useGameActions() {
         const assist=petSkill(prev,petId);
         const nextEnergy = Math.min(prev.maxEnergy, prev.energy + bonusEnergy);
         if(petId==='mochi')message='โมจิ ♥ +1 · พลังงาน +'+(nextEnergy-prev.energy);
-        if(!assist.n)message+=' · ตอนนี้ไม่มีแปลงที่ต้องช่วย';
+        const packet=assist.packet;
+        if(packet)message+=' · คาบเมล็ด'+CROP_MAP[packet.id].nameTh+' ×'+packet.qty+' มาฝาก';
+        else if(!assist.n)message+=' · ตอนนี้ไม่มีแปลงที่ต้องช่วย';
         if(assist.n)message+=' · '+skills[petId]+' '+assist.n+' แปลง';
         return {
           next: {
             ...prev,
+            seeds:packet?{...prev.seeds,[packet.id]:packet.qty}:prev.seeds,
             plots:assist.plots,coins: prev.coins + bonusCoins,
             energy: nextEnergy,
             timePhase: afterWork(prev,nextEnergy),
@@ -1050,7 +1054,7 @@ export function useGameActions() {
         return {
           next: {
             ...prev,
-            lesson:saleProof(prev,earned,qty),
+            lesson:saleProof(prev,earned,qty),rewards:saleCredit(prev,qty),
             coins: prev.coins + earned,
             harvested: {
               ...prev.harvested,
@@ -1080,7 +1084,7 @@ export function useGameActions() {
         return {
           next: {
             ...prev,
-            lesson:saleProof(prev,plan.totalEarned,plan.soldCount),
+            lesson:saleProof(prev,plan.totalEarned,plan.soldCount),rewards:saleCredit(prev,plan.soldCount),
             coins: prev.coins + plan.totalEarned,
             harvested: plan.nextHarvested,
             todayStats: {
