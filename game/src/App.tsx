@@ -1,3 +1,4 @@
+import {nextGardenGoal} from './game/goals';
 import {Rewards,Layout} from './components/GardenGifts';
 import {tip,current} from './game/lessons';
 import {VillageUI,LightTown,type Panel} from './components/VillageUI';
@@ -120,9 +121,10 @@ export default function App() {
   const learning=state.lesson.status==='active';
   const tutorialHighlightTool=learning?lessonTip.tool??null:null;
   const tutorialHighlightSleep=learning && lessonTip.step==='sleep';
-  function visit(d?:Door|'market'){
+  function visit(d?:Door|'market',quick=false){
     show(undefined);
-    if(!d)travel('plaza');
+    if(quick&&d&&d!=='market'&&state.visited.includes(d))travel(d);
+    else if(!d)travel('plaza');
     else if(!world && d==='market'){travel('plaza');actions.openMarket()}
     else if(!world && d!=='market')travel(d);
     else{
@@ -283,7 +285,7 @@ export default function App() {
       )}
 
       {state.screen === 'DAY_SUMMARY' && state.lastDaySummary && (
-        <DaySummaryModal nextGoal={learning?lessonTip.message:undefined}
+        <DaySummaryModal nextGoal={learning?lessonTip.message:nextGardenGoal(state)}
           summary={state.lastDaySummary}
           onWakeUp={actions.handleWakeUp}
         />

@@ -70,7 +70,7 @@ export function giftText(g:Gift){
 }
 export function unlocked(s:GameState,id:string){
  if(s.ownedDecors.includes(id))return true;
- if(id==='rose_arch')return s.rewards.rose;
+ if(id==='rose_arch')return s.rewards.rose||!!s.almanac.rose_radish?.discovered;
  if(id==='basket')return s.rewards.basket;
  if(id==='ribbon')return count(s,'strawberry')>reserved(s,'strawberry');
  if(id.startsWith('friend_'))return s.bonds[id.slice(7) as keyof GameState['bonds']]?.score>=100;

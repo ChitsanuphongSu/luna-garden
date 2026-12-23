@@ -2,7 +2,7 @@ import {repair,commitLayout,legacySlots} from './layout';
 import {restoreRewards} from './rewards';
 import {marketFor} from './market';
 import {lesson,restoreLesson,restoreBoard,reserved,pair} from './lessons';
-import {bonds,restoreLocation} from './village';
+import {bonds,restoreLocation,visitedDoors} from './village';
 import {normalizeAvatar} from './avatar';
 import {
   ALMANAC_MILESTONES,originalIds,
@@ -294,6 +294,7 @@ export function createNewGameState(): GameState {
     saveVersion: CURRENT_SAVE_VERSION,
     avatar: null,
     bonds:bonds(),
+    visited:['garden'],
     locationId: 'garden',
     spawnId: 'entrance',
     screen: 'TITLE_MENU',
@@ -618,6 +619,7 @@ export function migrateSave(raw: unknown): GameState {
   return {
     ...defaults,
     saveVersion: CURRENT_SAVE_VERSION,
+    visited:visitedDoors(raw.visited,raw.locationId),
     ...restoreLocation(raw.locationId,raw.spawnId),
     bonds:bonds(raw.bonds),
     screen: restoredSummary ? 'DAY_SUMMARY' : 'TITLE_MENU',

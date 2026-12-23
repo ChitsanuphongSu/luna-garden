@@ -46,7 +46,7 @@ export function Rewards({state,close,claim,shop}:{claim:Claim;shop:()=>void}&Pro
  </ModalShell>
 }
 function requirement(id:string){
- if(id==='rose_arch')return 'ส่งงานช่อวันเกิดให้โรส';
+ if(id==='rose_arch')return 'ส่งงานช่อวันเกิดให้โรส หรือค้นพบหัวไชเท้ากุหลาบ';
  if(id==='basket')return 'คืนตะกร้าให้สายธาร';
  if(id==='ribbon')return 'ให้เมย์ใช้สตรอว์เบอร์รี 1 ผลย้อมผ้า';
  if(id.startsWith('friend_'))return 'สนิทกับ'+residents[id.slice(7) as keyof typeof residents][0]+' ครบ 5 หัวใจ';
@@ -65,6 +65,7 @@ export function DecorShop({state,claim,edit}:{state:GameState;claim:Claim;edit:(
      <div><b>{d.nameTh} · มี {Number(owned)} ชิ้น</b>
      <p>{d.buffTh} · {d.width??1} × 1 ช่อง</p>
      {!owned&&<p>{requirement(d.id)}</p>}
+     {!owned&&d.price>0&&<p>{state.coins>=d.price?'ซื้อแล้วเหลือ '+(state.coins-d.price):'ขาดอีก '+(d.price-state.coins)} เหรียญ</p>}
      <div className="row">
      {owned?<button onClick={edit}>จัดสวน</button>:<>
        <button disabled={!allowed||state.coins<d.price} onClick={()=>claim(d.id,'buy',state.rewards.date)}>

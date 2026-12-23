@@ -147,6 +147,9 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
             </span>
           </div>
 
+          <p className="mb-2 text-sm leading-relaxed text-[#655038]">
+            ชุดเดิม {milestoneCount(state.almanac,originalIds.size)}/{originalIds.size} · ชุดเสริม {discoveredCount-milestoneCount(state.almanac,originalIds.size)}/{CROPS.length-originalIds.size}
+          </p>
           {/* Visual Progress Bar */}
           <div
             className="relative mb-4 h-3 w-full overflow-hidden rounded-full bg-[#e8dcc6]"

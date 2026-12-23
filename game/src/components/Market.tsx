@@ -24,6 +24,12 @@ export function Market({state,trade}:{state:GameState;trade:Trade}){
  return <section className="bazaar" data-night={night}>
    <header><Store size={32}/><div><h3>ตลาดชุมชน · วันที่ {state.day}</h3>
     <p>{visiting(state.day)?'พ่อค้ามาถึงแล้ว · ':''}พ่อค้าแวะวันที่ 3 และ 6 ของฤดู · กลับมาวันที่ {nextVisit(state.day)}</p></div></header>
+   <div aria-label="ปฏิทินพ่อค้าเดินทาง" className="my-3 grid grid-cols-7 gap-1">
+     {Array.from({length:7},(_,i)=>state.day+i).map(d=>
+       <div key={d} className={'rounded-xl text-center py-2 text-xs leading-relaxed '+(visiting(d)?'bg-emerald-800 text-white':'bg-amber-100 text-amber-950')}>
+         {d===state.day?'วันนี้':d}<br/>{visiting(d)?'มา':'·'}
+       </div>)}
+   </div>
    {state.locationId==='library'&&forecast}
    <nav>{[['all','ทุกแผง'],['open','ซื้อได้เลย'],['night','ยามค่ำ'],['local','ร้านอาชีพ']].map(([id,label])=>
     <button key={id} aria-pressed={section===id} onClick={()=>show(id)}>{label}</button>)}</nav>
@@ -43,7 +49,7 @@ export function Market({state,trade}:{state:GameState;trade:Trade}){
        </div>
        <b>{o.description}{o.energy>0?' · ฟื้นสูงสุด '+o.energy+' พลัง':''}</b>
        <p>{o.ids.map(id=>CROP_MAP[id].nameTh).join(' · ')}</p>
-       <footer><span>{!o.left?'หมดวันนี้':o.lock||(o.price>state.coins?'เงินไม่พอ':'พร้อมขาย')}</span>
+       <footer><span>{!o.left?'หมดวันนี้':o.lock||(o.price>state.coins?'เงินไม่พอ':'ซื้อแล้วเหลือ '+(state.coins-o.price))}</span>
          <button disabled={closed} onClick={()=>{
            trade(o.key,state.day);
            setReceipt('ซื้อ'+o.description+' แล้ว · จ่าย '+o.price+' เหรียญ');

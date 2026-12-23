@@ -8,6 +8,7 @@ import {
   findHybridRecipe,
 } from '../game/data';
 import { getPairKey, getTotalHarvestedOfCrop } from '../game/engine';
+import {readyRecipe} from '../game/goals';
 import { GameState } from '../game/types';
 import { ModalShell } from './ModalShell';
 import { CropIllustration } from './StorybookArt';
@@ -94,7 +95,8 @@ export const HybridModal: React.FC<HybridModalProps> = ({
   );
 
   // Pick 1 undiscovered hybrid for the 3-tier clue card (NEVER reveals parent names!)
-  const nextUndiscovered = HYBRID_CROPS.find(
+  const ready=readyRecipe(state);
+  const nextUndiscovered = ready??HYBRID_CROPS.find(
     (h) => !state.almanac[h.id]?.discovered
   );
   const clueTier =
@@ -358,6 +360,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
                 </span>
               </div>
 
+              {ready&&<p className="mt-2 text-sm leading-relaxed text-emerald-800">มีวัตถุดิบครบสำหรับปริศนานี้ แม้กันผักส่งงานบนกระดานไว้แล้ว</p>}
               {/* Tier 1: Poetic Riddle */}
               <p className="mt-1.5 text-xs sm:text-sm text-[#4e3866] leading-relaxed">
                 &ldquo;{nextUndiscovered.riddle}&rdquo;

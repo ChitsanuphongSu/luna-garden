@@ -16,6 +16,7 @@ export const DAYS_PER_SEASON = 7;
  * All UI copy and engine logic read from this object so displayed numbers never drift.
  */
 export const GAME_ECONOMY = {
+  hybridPremium: 0.65,
   startingCoins: 120,
   startingEnergy: 40,
   fertilizerPrice1: 30,
@@ -510,14 +511,14 @@ export const LAND_ZONES: {
     zone: 3,
     nameTh: 'แปลงทุ่งดอกไม้ทิศใต้ (+5 แปลง)',
     plotsAdded: 5,
-    price: 520,
+    price: 420,
     descTh: 'ขยายสวนเป็น 20 แปลง (5×4) รับแสงแดดเต็มที่',
   },
   {
     zone: 4,
     nameTh: 'แปลงลูน่าเต็มพื้นที่ (+4 แปลง)',
     plotsAdded: 4,
-    price: 850,
+    price: 540,
     descTh: 'ปลดล็อกครบ 24 แปลง (6×4) เต็มทุ่งสวนผักลูน่า',
   },
 ];
@@ -734,6 +735,7 @@ export function isCropInSeason(crop: CropDef, season: Season): boolean {
 }
 
 export function getUnitSeedPrice(crop: CropDef, season: Season): number {
+  if(crop.isHybrid)return crop.seedPrice+Math.round(Math.max(0,crop.sellPrice-220)*GAME_ECONOMY.hybridPremium);
   return isCropInSeason(crop, season)
     ? crop.seedPrice
     : Math.ceil(crop.seedPrice * GAME_ECONOMY.offSeasonSeedMultiplier);

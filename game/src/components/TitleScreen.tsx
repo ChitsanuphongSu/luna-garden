@@ -34,12 +34,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Full-bleed Storybook Illustration Backdrop */}
       {!imgError ? (
         <img
-          src={GAME_ASSETS.backdrop}
-          alt="ทิวทัศน์สวนผักลูน่าสไตล์หนังสือนิทานสีพาสเทล"
+          src="/garden-cover.jpg"
+          alt="ทิวทัศน์สวนผักลูน่ากับโมจิยามเช้า"
           fetchPriority="high"
           decoding="async"
           onError={() => setImgError(true)}
-          className="absolute inset-0 h-full w-full object-cover object-[34%_center] sm:object-center"
+          className="absolute inset-0 h-full w-full object-cover object-[22%_center] sm:object-center"
         />
       ) : (
         <div
@@ -74,9 +74,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </header>
 
       {/* Center Storybook Cover Card */}
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-5 py-6">
-        <div className="storybook-panel w-full max-w-xl rounded-3xl p-7 sm:p-9 text-center animate-modal">
-          <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-2 border-[#d7c1a3] bg-[#fdfbf4] shadow-sm">
+      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-end sm:items-center justify-end px-5 py-6">
+        <div className="storybook-panel w-full max-w-md rounded-3xl p-5 sm:p-7 text-center animate-modal">
+          <div className="mx-auto mb-4 h-16 w-16 overflow-hidden rounded-full border-2 border-[#d7c1a3] bg-[#fdfbf4] shadow-sm">
             <img
               src={GAME_ASSETS.almanacCrest}
               alt="ตราสัญลักษณ์สวนผักลูน่า"
@@ -94,11 +94,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             สวนผักลูน่า
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-sm sm:text-base leading-relaxed text-[#6b5749]">
-            พรวนดิน รดน้ำ เก็บเกี่ยวผักสดตามจังหวะวันและฤดูกาล ส่งออเดอร์ให้ชาวบ้าน
-            ทดลองผสมพันธุ์ผักหายากลงสมุดภาพ และใช้เวลาอบอุ่นกับน้องสัตว์เลี้ยงในสวนของคุณ
-          </p>
-
           {/* Clean unboxed feature highlights */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#7c6656]">
             <span>ผัก {CROPS.length} พันธุ์ ({HYBRID_CROPS.length} ลูกผสม)</span>
@@ -110,8 +105,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
           {hasSave && savedState && (
             <div className="mt-5 rounded-2xl bg-[#f6efe0] px-4 py-3 text-xs text-[#5d4a3d] border border-[#e2d0b7]">
-              <span className="font-semibold text-[#46362c]">{savedState.avatar?.name?<bdi>สวนของ {savedState.avatar.name}</bdi>:'บันทึกเดิมพร้อมเล่นต่อ'}</span> ·{' '}
-              วันที่ <span className="tabular-nums font-semibold">{savedState.day}</span> ·{' '}
               {SEASON_INFO[savedState.season].nameTh} ·{' '}
               <span className="tabular-nums font-semibold">{savedState.coins}</span> เหรียญ
             </div>
@@ -125,7 +118,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl bg-[#549266] px-7 py-3.5 text-sm sm:text-base font-semibold text-white shadow-sm transition-transform duration-150 hover:bg-[#437c54] hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
-              <span>{hasSave ? 'เข้าสวนต่อจากเดิม' : 'เริ่มปลูกผักเลย'}</span>
+              <span><span>{hasSave ? 'เข้าสวนต่อจากเดิม' : 'เริ่มปลูกผักเลย'}</span>
+                {hasSave&&savedState&&<small className="block leading-relaxed">วันที่ {savedState.day} · <bdi>{savedState.avatar?.name||'ชาวสวนลูน่า'}</bdi></small>}
+              </span>
             </button>
 
             {hasSave && !confirmReset && (

@@ -32,6 +32,9 @@ export function spawn(location:Location,entry:string){
   const door=doors.find(d=>d.id===entry);
   return door?{x:door.x,z:door.z+.65,yaw:0}:{...center,yaw:Math.PI};
 }
+export function visitedDoors(raw:unknown,location:unknown){
+  return doors.filter(d=>d.id==='garden'||d.id===location||(Array.isArray(raw)&&raw.includes(d.id))).map(d=>d.id);
+}
 export function restoreLocation(location:unknown,entry:unknown){
   const locationId:Location=location===undefined?'garden':typeof location==='string' && Object.hasOwn(places,location)?location as Door:'plaza';
   const spawnId=locationId==='plaza' && doors.some(d=>d.id===entry)?String(entry):'entrance';

@@ -1405,7 +1405,8 @@ export function useGameActions() {
       handleOpenModal,
       handleCloseModal,
       travel:(locationId:Location,spawnId='entrance')=>applyTransition(prev=>({
-        next:{...prev,locationId,spawnId,activeModal:'NONE'},
+        next:{...prev,locationId,spawnId,activeModal:'NONE',
+          visited:locationId==='plaza'||prev.visited.includes(locationId)?prev.visited:[...prev.visited,locationId]},
       })),
       greet:(id:Villager,gift?:Gift)=>applyTransition(prev=>({next:socialize(prev,id,gift)})),
       handleClickExpandSign,

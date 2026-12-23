@@ -83,7 +83,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   // Eligible seeds to buy: All base crops (sorted with in-season first!) + discovered hybrid crops
   const [mode,filter]=useState('ทั้งหมด');
+  const [query,search]=useState('');
+  const balance=(cost:number)=> <small className="block text-xs leading-relaxed">{state.coins>=cost?'เหลือ '+(state.coins-cost):'ขาด '+(cost-state.coins)}</small>;
   function eligible(c:typeof BASE_CROPS[number]){
+    if(!c.nameTh.includes(query.trim()))return false;
     if(mode==='ฤดูนี้')return isCropInSeason(c,state.season);
     if(mode==='หายาก')return c.rarity==='rare'||c.rarity==='legendary';
     if(mode==='พร้อมปลูก')return state.seeds[c.id]>0;
@@ -154,17 +157,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           aria-hidden="true"
         />
 
-        <div className="flex items-center justify-between gap-4 border-b border-[#e5d5be] bg-[#f8f0e0] px-5 py-4">
+        <div className="flex items-center justify-between gap-2 border-b border-[#e5d5be] bg-[#f8f0e0] px-3 py-2 sm:px-5 sm:py-4">
           <div className="flex items-center gap-4 min-w-0">
-            <ResidentPortrait id="shopkeeper"/>
+            <div className="hidden sm:block"><ResidentPortrait id="shopkeeper"/></div>
             <div className="min-w-0">
               <h2
                 id="shop-modal-title"
                 className="font-story text-xl sm:text-2xl font-bold text-[#46362c]"
               >
-                {tab==='MARKET'?'ตลาดลูน่า':'ร้านค้าสวนลูน่าและยุ้งฉาง'}
+                {tab==='MARKET'?'ตลาดลูน่า':'ร้านลูน่า'}
               </h2>
-              <div hidden={tab==='MARKET'} className="mt-1 rounded-xl border border-[#e3d2ba] bg-[#fdfbf4] px-3 py-1.5 text-xs text-[#5e4a3d]">
+              <div hidden={tab==='MARKET'} className="hidden sm:block mt-1 rounded-xl border border-[#e3d2ba] bg-[#fdfbf4] px-3 py-1.5 text-xs text-[#5e4a3d]">
                 &ldquo;ยินดีต้อนรับจ้า! ตอนนี้คือ{' '}
                 <strong className="text-[#46362c]">{SEASON_INFO[state.season].nameTh}</strong>{' '}
                 — ผักประจำฤดูขายได้แพงขึ้น +{Math.round(GAME_ECONOMY.inSeasonSellBonus * 100)}% (เมล็ดนอกฤดูราคา ×{GAME_ECONOMY.offSeasonSeedMultiplier} และโตช้าลง +1 วัน)&rdquo;
@@ -214,7 +217,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           {/* TAB 1: SEEDS & FERTILIZER */}
           {tab === 'SEEDS' && (
             <div className="space-y-5">
-              {/* Fertilizer Highlight Row */}
+              <input type="search" aria-label="ค้นหาเมล็ด" placeholder="ค้นหาเมล็ดตามชื่อผัก" value={query}
+                onChange={e=>search(e.target.value)} className="w-full rounded-2xl bg-white border border-[#d7c1a3] px-4 py-3 text-base leading-relaxed"/>
+              {!query.trim()&&<>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3d2ba] bg-[#fbf5e6] p-4">
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f7e7ba] text-[#b57718] shrink-0">
@@ -236,7 +241,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     onClick={() => onBuyFertilizer(1)}
                     className="min-h-[44px] rounded-xl bg-[#549266] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#437c54] disabled:opacity-45 whitespace-nowrap tabular-nums cursor-pointer"
                   >
-                    ซื้อ ×1 ({GAME_ECONOMY.fertilizerPrice1})
+                    ซื้อ ×1 ({GAME_ECONOMY.fertilizerPrice1}){balance(GAME_ECONOMY.fertilizerPrice1)}
                   </button>
                   <button
                     type="button"
@@ -244,11 +249,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     onClick={() => onBuyFertilizer(5)}
                     className="min-h-[44px] rounded-xl bg-[#df7b4b] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#cc693a] disabled:opacity-45 whitespace-nowrap tabular-nums cursor-pointer"
                   >
-                    ซื้อ ×5 ({GAME_ECONOMY.fertilizerPrice5})
+                    ซื้อ ×5 ({GAME_ECONOMY.fertilizerPrice5}){balance(GAME_ECONOMY.fertilizerPrice5)}
                   </button>
                 </div>
               </div>
 
+              </>}
               <div className="flex flex-wrap gap-1">
                 {['ทั้งหมด','ฤดูนี้','หายาก','พร้อมปลูก'].map(m=><button key={m} aria-pressed={mode===m}
                   className="min-h-11 rounded-xl px-3 text-sm bg-amber-100 text-amber-950 aria-pressed:bg-green-800 aria-pressed:text-white" onClick={()=>filter(m)}>{m}</button>)}
@@ -296,7 +302,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                               )}
                             </div>
                             <div className="mt-0.5 text-xs text-[#665345] tabular-nums">
-                              โต {growDaysNow} วัน · ขาย ~{crop.sellPrice} เหรียญ · มี {owned} ซอง
+                              โต {growDaysNow} วัน · ขายวันนี้ {getSellPrice(crop,'normal',state)} เหรียญ · มี {owned} ซอง
                             </div>
                           </div>
                         </div>
@@ -308,7 +314,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             onClick={() => onBuySeed(crop.id, 1)}
                             className="min-h-[44px] rounded-xl bg-[#549266] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#437c54] disabled:opacity-40 whitespace-nowrap tabular-nums cursor-pointer"
                           >
-                            ×1 ({unitPrice})
+                            ×1 ({unitPrice}){balance(unitPrice)}
                           </button>
                           <button
                             type="button"
@@ -316,7 +322,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             onClick={() => onBuySeed(crop.id, 5)}
                             className="min-h-[44px] rounded-xl border border-[#d7c1a3] bg-[#f8f0df] px-2.5 py-1.5 text-xs font-semibold text-[#46362c] hover:bg-[#eee0c6] disabled:opacity-40 whitespace-nowrap tabular-nums cursor-pointer"
                           >
-                            ×5 ({price5})
+                            ×5 ({price5}){balance(price5)}
                           </button>
                         </div>
                       </div>
@@ -338,7 +344,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       return (
                         <div
                           key={crop.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl border border-[#d8c8e8] bg-[#faf7fd] p-3.5"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d8c8e8] bg-[#faf7fd] p-3.5"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#efe7f8] shrink-0">
@@ -349,7 +355,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 {crop.nameTh}
                               </div>
                               <div className="text-xs text-[#665345] tabular-nums">
-                                ปลูกได้ทุกฤดู · โต {crop.growDays} วัน · ขาย ~{crop.sellPrice} · มี {owned}
+                                ปลูกได้ทุกฤดู · โต {crop.growDays} วัน · ขายวันนี้ {getSellPrice(crop,'normal',state)} · มี {owned}
                               </div>
                             </div>
                           </div>
@@ -359,7 +365,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             onClick={() => onBuySeed(crop.id, 1)}
                             className="min-h-[44px] rounded-xl bg-[#8c64b0] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#775199] disabled:opacity-40 whitespace-nowrap tabular-nums shrink-0 cursor-pointer"
                           >
-                            ซื้อ ×1 ({unitPrice})
+                            ซื้อ ×1 ({unitPrice}){balance(unitPrice)}
                           </button>
                         </div>
                       );
@@ -382,7 +388,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     แผงขายผักสดจากยุ้งฉาง
                   </h3>
                   <p className="text-xs text-[#665345]">
-                    เคล็ดลับ: กดขายทั้งหมดจะมีตัวเลือกกันผักไว้สำหรับผสมพันธุ์และส่งออเดอร์ให้ด้วยนะ!
+                    ขายรวมจะกันไว้ {sellAllPreview.keptCount} ชิ้น · ปรับได้ก่อนยืนยัน
                   </p>
                 </div>
                 <button
@@ -408,7 +414,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     return (
                       <div
                         key={`${item.cropId}_${item.quality}`}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-[#e3d2ba] bg-[#fdfbf4] p-3.5"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e3d2ba] bg-[#fdfbf4] p-3.5"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f5ede0] shrink-0">
@@ -424,7 +430,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                               )}
                             </div>
                             <div className="text-xs text-[#665345] tabular-nums">
-                              มี {item.count} ชิ้น · ชิ้นละ {unitPrice} เหรียญ
+                              มี {item.count} ชิ้น · ชิ้นละ {unitPrice} เหรียญ<br/>ขายรวมกันไว้ {sellAllPreview.nextHarvested[item.cropId]?.[item.quality]??0} ชิ้น
                             </div>
                           </div>
                         </div>
@@ -497,7 +503,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         onClick={() => onUpgradeTool(toolKey)}
                         className="min-h-[44px] rounded-xl bg-[#df7b4b] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#cc693a] disabled:opacity-40 whitespace-nowrap tabular-nums shrink-0 cursor-pointer"
                       >
-                        อัปเกรด ({nextTier.price} เหรียญ)
+                        อัปเกรด ({nextTier.price} เหรียญ){balance(nextTier.price)}
                       </button>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#3f7a4f] whitespace-nowrap">
@@ -542,7 +548,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       >
                         {isNext
                           ? `ซื้อขยายแปลง (${z.price} เหรียญ)`
-                          : 'ต้องปลดล็อกโซนก่อนหน้า'}
+                          : 'ต้องปลดล็อกโซนก่อนหน้า'}{isNext&&balance(z.price)}
                       </button>
                     )}
                   </div>
@@ -621,7 +627,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           onClick={() => onAdoptPet(pet.id)}
                           className="min-h-[44px] rounded-xl bg-[#df7b4b] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#cc693a] disabled:opacity-40 whitespace-nowrap tabular-nums shrink-0 cursor-pointer"
                         >
-                          รับเลี้ยง ({pet.price} เหรียญ)
+                          รับเลี้ยง ({pet.price} เหรียญ){balance(pet.price)}
                         </button>
                       )}
                     </div>

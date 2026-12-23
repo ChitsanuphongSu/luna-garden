@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  LAND_ZONES,
   CROP_MAP,
   CROPS,
   DAYS_PER_SEASON,
@@ -585,5 +586,46 @@ describe('Phase M gifts, companions and garden plans',()=>{
    assert.deepEqual(b.placements,a.placements);
    const c=commitLayout(b,[]);
    assert.equal(c.maxEnergy,40);assert.equal(c.energy,s.energy);assert.equal(c.coins,s.coins);
+ });
+});
+
+import {nextGardenGoal,readyRecipe} from './goals';
+describe('Phase N',()=>{
+ it('excludes produce pledged to the bouquet from new recipe clues',()=>{
+   const s=createNewGameState();
+   s.harvested={carrot:{normal:1,golden:0},strawberry:{normal:2,golden:0}};
+   assert.equal(readyRecipe(s)?.id,'rainbow_carrot');
+   assert.equal(readyRecipe(jobAction(s,'bouquet','accept',s.day)),undefined);
+ });
+ it('allows a garden-only route to the classic arch and charges the full price once',()=>{
+   const s=createNewGameState();
+   s.coins=700;
+   assert.equal(reward(s,'rose_arch','buy',s.rewards.date),s);
+   s.almanac.rose_radish.discovered=true;
+   const b=reward(s,'rose_arch','buy',s.rewards.date);
+   assert.equal(b.coins,0);
+   assert.ok(b.ownedDecors.includes('rose_arch'));
+   assert.equal(b.rewards.rose,false);
+   assert.equal(reward(b,'rose_arch','buy',b.rewards.date),b);
+ });
+ it('keeps all hybrid seeds profitable and preserves low tier prices',()=>{
+   for(const c of HYBRID_CROPS){
+     const s=createNewGameState();
+     const price=getSeedPrice(c,s.season);
+     assert.equal(price,c.seedPrice+Math.round(Math.max(0,c.sellPrice-220)*.65));
+     assert.ok(price<getSellPrice(c,'normal',s));
+     assert.equal(getSeedPrice(c,'WINTER'),price);
+   }
+   assert.equal(getSeedPrice(CROP_MAP.moon_pumpkin,'SPRING'),232);
+   assert.deepEqual(LAND_ZONES.map(x=>x.price),[220,420,540]);
+ });
+ it('restores known visits once and preserves old saves and the day goal',()=>{
+   const s=createNewGameState();
+   assert.match(nextGardenGoal(s),/1 แปลง/);
+   s.plots[6].cropId=null;
+   assert.match(nextGardenGoal(s),/100 เหรียญ/);
+   const restored=migrateSave({...s,locationId:'shop',visited:['home','home','nope','plaza']});
+   assert.deepEqual([...restored.visited].sort(),['garden','home','shop']);
+   assert.deepEqual(migrateSave({...s,visited:undefined}).visited,['garden']);
  });
 });

@@ -1,12 +1,24 @@
-/**
- * Phase D-6: Balance Simulation Script for Luna Garden
- * Run via: npx tsx scripts/balance-sim.ts
- *
- * Simulates a casual-greedy player over 60 days using src/game/engine.ts directly
- * across multiple deterministic RNG seeds, then compares progression milestones
- * against Phase D-2 target windows.
- */
+// Phase N. Default: original 20 x 60 reference. --study: paired economic scenarios.
+import {commitLayout,anchors,position} from '../src/game/layout';
+import {trade,visiting} from '../src/game/market';
+import {originalIds, DECORATIONS as catalog} from '../src/game/data';
+import {petSkill, restoreRewards, refresh, gifts, recordRewards, reward, PetId} from '../src/game/rewards';
+import {jobAction, jobIds, progress, current, reserved} from '../src/game/lessons';
+import {socialize, favorites, credit, ids, hearts, schedule, route, center} from '../src/game/village';
+type Style='legacy'|'guide'|'sales'|'album'|'social';
+type Options={style:Style,days:number,interval:number,skills:boolean,skip?:PetId,market?:boolean,questOnly?:boolean,prices?:number[]};
+const legacy:Options={style:'legacy',days:60,interval:0,skills:false,prices:[220,520,850]};
 
+function circuit(){
+ let p=center,length=0;
+ for(const q of [...ids.map(id=>schedule(id,'MORNING').end),center]){
+   const path=route(p,q);
+   if(!path.length)throw Error('Unreachable stop '+JSON.stringify(q));
+   length+=path.length/2;
+   p=q;
+ }
+ return length;
+}
 import {
   ALMANAC_MILESTONES,
   BASE_CROPS,
@@ -50,7 +62,12 @@ function makeSeededRandom(seed: number): () => number {
   };
 }
 
+const classicHybrids=HYBRID_CROPS.filter(h=>originalIds.has(h.id));
 interface SimMetrics {
+  classicDay:number|null; recipesDay:number|null; albumDay:number|null;
+  marketSpent:number; giftCoins:number; giftSeeds:number; giftFert:number; stamps:number; cosmetics:number;
+  mochi:number; pangpond:number; marmalade:number; purchases:number; dry:number; gross:number;
+  hearts:Record<string,number[]>; jobs:Record<string,number>; jobCoins:number;
   firstLandDay: number | null;
   allLandDay: number | null;
   allToolsLv2Day: number | null;
@@ -83,16 +100,28 @@ function getAllShopBought(state: GameState): boolean {
   return landDone && toolsDone && petsDone && decorsDone;
 }
 
-function simulateRun(seed: number): SimMetrics {
+function simulateRun(seed: number, opt:Options=legacy): SimMetrics {
   const origRandom = Math.random;
+  const origNow=Date.now;
+  let tick=21000*86400000;
+  Date.now=()=>tick++;
+  // Legacy hybrid seeds cost the catalogue base price in all seasons.
+  const unit=(crop:typeof CROPS[number],season:GameState['season'])=>
+    opt.prices&&crop.isHybrid?crop.seedPrice:getSeedPrice(crop,season);
   Math.random = makeSeededRandom(seed);
 
   try {
+    const {style,interval,days,skills}=opt;
+    const guided=style==='guide'||style==='social',social=style==='social',old=style==='legacy';
+    const zones=LAND_ZONES.map((z,i)=>({...z,price:opt.prices?.[i]??z.price}));
     let state = createNewGameState();
     state.screen = 'PLAYING';
     state.lesson.status = 'skipped';
 
+    state.rewards=restoreRewards(undefined,21000+seed%14);
     const metrics: SimMetrics = {
+      marketSpent:0,classicDay:null,recipesDay:null,albumDay:null,giftCoins:0,giftSeeds:0,giftFert:0,stamps:0,cosmetics:0,
+      mochi:0,pangpond:0,marmalade:0,purchases:0,dry:0,gross:0,hearts:{},jobs:{},jobCoins:0,
       firstLandDay: null,
       allLandDay: null,
       allToolsLv2Day: null,
@@ -109,13 +138,43 @@ function simulateRun(seed: number): SimMetrics {
     // Track realistic riddle solving: casual player tries breeding once every 1-2 days
     let breedCooldown = 0;
 
-    for (let dayLoop = 1; dayLoop <= MAX_DAYS; dayLoop++) {
-      // 1. Pet all owned pets once per day
+    for (let dayLoop = 1; dayLoop <= days; dayLoop++) {
+      const day=state.day;
+      if(interval)state=refresh(state,21000+seed%14+Math.floor((day-1)/interval));
+      function claim(){
+        if(!interval)return;
+        for(const entry of gifts(state)){
+          if(!entry.ready||state.rewards.claimed.includes(entry.id))continue;
+          const next=reward(state,entry.id,'claim',state.rewards.date);
+          metrics.giftCoins+=next.coins-state.coins;
+          metrics.giftFert+=next.fertilizerCount-state.fertilizerCount;
+          metrics.stamps+=next.rewards.stamps-state.rewards.stamps;
+          metrics.giftSeeds+=next.seeds!==state.seeds?2:0;
+          state=next;
+        }
+      }
+      claim();
+      if(social&&metrics.firstHybridDay){
+        state.locationId='plaza';
+        for(const id of jobIds)state=jobAction(state,id,'accept',day);
+        state=jobAction(state,'basket','find',current(state,'basket')?.start??0);
+      }
+      function snapshot(){
+        return {...state,plots:[...state.plots],todayStats:{...state.todayStats},
+          pets:{mochi:{...state.pets.mochi},pangpond:{...state.pets.pangpond},marmalade:{...state.pets.marmalade}}};
+      }
+      let prev=snapshot();
+      function pet(petId:PetId){
       const lanternBonus = state.placedDecors.includes('garden_lantern')
         ? GAME_ECONOMY.lanternPetEnergyBonus
         : 0;
-      (['mochi', 'pangpond', 'marmalade'] as const).forEach((petId) => {
+
         if (!state.pets[petId].owned || state.pets[petId].pettedToday) return;
+        if(skills&&opt.skip!==petId){
+          const assist=petSkill(state,petId);
+          metrics[petId]+=assist.n;
+          state.plots=assist.plots;
+        }
         let eGain = lanternBonus;
         if (petId === 'mochi') eGain += GAME_ECONOMY.mochiPetEnergy;
         if (petId === 'pangpond') {
@@ -128,8 +187,9 @@ function simulateRun(seed: number): SimMetrics {
         state.energy = Math.min(state.maxEnergy, state.energy + eGain);
         state.pets[petId].pettedToday = true;
         state.pets[petId].affection += 1;
-      });
+      }
 
+      if(old){pet('mochi');pet('pangpond');pet('marmalade')}
       // 2. Harvest all mature plots (respecting basket AoE, harvesting costs 0 energy)
       for (const plot of getUnlockedPlots(state)) {
         if (!plot.cropId) continue;
@@ -162,10 +222,29 @@ function simulateRun(seed: number): SimMetrics {
         }
       }
 
+      if(social&&metrics.firstHybridDay){
+        state=progress(prev,state);
+        for(const id of ids){
+          state=recordRewards(state,socialize(state,id));
+          const crop=favorites[id];
+          if(state.harvested[crop]?.normal>reserved(state,crop)+1)
+            state=recordRewards(state,socialize(state,id,{crop,quality:'normal'}));
+        }
+        for(const id of jobIds){
+          const next=jobAction(state,id,'deliver',current(state,id)?.start??0);
+          if(next.coins>state.coins){
+            metrics.jobs[id]=(metrics.jobs[id]??0)+1;
+            metrics.jobCoins+=next.coins-state.coins;
+          }
+          state=next;
+        }
+        state.locationId='garden';
+      }
       // 3. Deliver fulfillable customer orders
       const hasFence = state.placedDecors.includes('white_fence');
       for (let i = 0; i < state.orders.length; i++) {
         const ord = state.orders[i];
+        if(guided&&!metrics.firstHybridDay&&ord.items.some(i=>['carrot','strawberry','radish'].includes(i.cropId)))continue;
         const canDeliver = ord.items.every(
           (it) => getTotalHarvestedOfCrop(state.harvested, it.cropId) >= it.count
         );
@@ -192,6 +271,7 @@ function simulateRun(seed: number): SimMetrics {
           state.seeds[ord.rewardSeedId] =
             (state.seeds[ord.rewardSeedId] ?? 0) + ord.rewardSeedCount;
         }
+        state.bonds=credit(state.bonds,ord);
         state.ordersCompletedTotal += 1;
         state.todayStats.ordersCompleted += 1;
         const discIds = Object.entries(state.almanac)
@@ -204,9 +284,9 @@ function simulateRun(seed: number): SimMetrics {
         );
       }
 
-      // 4. Hybrid breeding (normal player: discovers greenhouse around Day 4–5 and experiments regularly)
+      // Strategy frequency is a player assumption, never an engine cooldown.
       if (breedCooldown > 0) breedCooldown--;
-      if (state.day >= 4 && breedCooldown === 0) {
+      if ((guided || state.day >= 4) && breedCooldown === 0) {
         const undiscoveredHybrids = HYBRID_CROPS.filter(
           (h) => !state.almanac[h.id]?.discovered
         );
@@ -223,7 +303,7 @@ function simulateRun(seed: number): SimMetrics {
               barnBaseIds.includes(h.parents[1])
           );
 
-          // Casual player solves a riddle ~55% of the time on a given attempt, or after 2 fails uses silhouette
+          // Casual player solves a riddle ~55% of the time on a given attempt, or remembers a valid pair after two misses
           const solveRoll =
             readyTarget && (state.breedFailCount >= 2 || Math.random() < 0.55);
 
@@ -246,6 +326,7 @@ function simulateRun(seed: number): SimMetrics {
             }
           }
 
+          if(guided&&!metrics.firstHybridDay)pairToTry=['carrot','strawberry'];
           if (pairToTry) {
             const [cA, cB] = pairToTry;
             const afterA = consumeHarvestedCrop(state.harvested, cA, 1);
@@ -262,6 +343,7 @@ function simulateRun(seed: number): SimMetrics {
                   ...state.almanac[match.id],
                   discovered: true,
                 };
+                state.hybridDiscoveryBanner={cropId:match.id,isNew,bonusSeed,fertilizerBonus:false,totalSeeds:seedQty};
                 if (isNew) state.breedFailCount = 0;
               } else {
                 state.fertilizerCount += 1;
@@ -271,8 +353,8 @@ function simulateRun(seed: number): SimMetrics {
                   state.triedPairs.push(key);
                 }
               }
-              // Casual pacing: 1 day cooldown after discovering a hybrid, retry next day on fail
-              breedCooldown = match ? 1 : 0;
+              // Decrement at start of each subsequent day.
+              breedCooldown = old ? (match?1:0) : style==='sales'?3:style==='album'?1:2;
             }
           }
         }
@@ -313,15 +395,16 @@ function simulateRun(seed: number): SimMetrics {
         }
       }
       const sellPlan = computeSellAllPlan(state, {
-        keepOneForBreeding: true,
-        keepForOrders: true,
+        keepOneForBreeding: !(guided&&day<=2),
+        trainingPair:guided&&day<=2,
+        keepForOrders: style!=='sales'&&!(guided&&day<=2),
       });
-      if (sellPlan.totalEarned > 0) {
+      if ((!guided||day>1)&&sellPlan.totalEarned > 0) {
         // Re-check if player wants to hold 2 of heavily-needed base parents
         let adjustedEarned = sellPlan.totalEarned;
         const nextHarv = { ...sellPlan.nextHarvested };
         for (const [cid, needCnt] of Object.entries(hybridNeedCounts)) {
-          if (needCnt >= 2) {
+          if (needCnt >= 2 && style!=='sales') {
             const origNorm = state.harvested[cid]?.normal ?? 0;
             const afterNorm = nextHarv[cid]?.normal ?? 0;
             if (origNorm >= 2 && afterNorm < 2) {
@@ -340,6 +423,9 @@ function simulateRun(seed: number): SimMetrics {
         }
       }
 
+      if(interval)state=recordRewards(prev,state);
+      prev=snapshot();
+
       // 7. Buy upgrades / land / pets / decorations in natural casual-greedy order
       const plotCount = getUnlockedPlots(state).length;
       const seedBuffer = Math.min(220, plotCount * 14);
@@ -347,7 +433,7 @@ function simulateRun(seed: number): SimMetrics {
       const tryBuyNextUpgrade = (): boolean => {
         // Priority 1: Zone 2 (first land expansion)
         if (state.unlockedZones === 1) {
-          const z2 = LAND_ZONES.find((z) => z.zone === 2)!;
+          const z2 = zones.find((z) => z.zone === 2)!;
           if (state.coins >= z2.price + seedBuffer) {
             state.coins -= z2.price;
             state.unlockedZones = 2;
@@ -382,7 +468,7 @@ function simulateRun(seed: number): SimMetrics {
           },
           () => {
             if (state.unlockedZones === 2) {
-              const z3 = LAND_ZONES.find((z) => z.zone === 3)!;
+              const z3 = zones.find((z) => z.zone === 3)!;
               if (state.coins >= z3.price + seedBuffer) {
                 state.coins -= z3.price;
                 state.unlockedZones = 3;
@@ -416,7 +502,7 @@ function simulateRun(seed: number): SimMetrics {
           },
           () => {
             if (state.unlockedZones === 3) {
-              const z4 = LAND_ZONES.find((z) => z.zone === 4)!;
+              const z4 = zones.find((z) => z.zone === 4)!;
               if (state.coins >= z4.price + seedBuffer) {
                 state.coins -= z4.price;
                 state.unlockedZones = 4;
@@ -454,12 +540,21 @@ function simulateRun(seed: number): SimMetrics {
             for (const dec of DECORATIONS) {
               if (!state.ownedDecors.includes(dec.id)) {
                 if (state.coins >= dec.price + seedBuffer) {
-                  state.coins -= dec.price;
-                  state.ownedDecors.push(dec.id);
-                  state.placedDecors.push(dec.id);
-                  if (dec.id === 'flower_bed') {
-                    state.maxEnergy += GAME_ECONOMY.flowerBedMaxEnergy;
-                    state.energy += GAME_ECONOMY.flowerBedMaxEnergy;
+                  if(old){
+                    state.coins-=dec.price;
+                    state.ownedDecors.push(dec.id);
+                    state.placedDecors.push(dec.id);
+                    if(dec.id==='flower_bed'){
+                      state.maxEnergy+=GAME_ECONOMY.flowerBedMaxEnergy;
+                      state.energy+=GAME_ECONOMY.flowerBedMaxEnergy;
+                    }
+                  }else{
+                    if(opt.questOnly&&dec.id==='rose_arch'&&!state.rewards.rose)continue;
+                    const bought=reward(state,dec.id,'buy',state.rewards.date);
+                    if(bought===state)continue;
+                    const [x,z]=anchors[DECORATIONS.indexOf(dec)];
+                    state=commitLayout(bought,[...bought.placements,position(dec.id,x,z)]);
+                    if(!state.placedDecors.includes(dec.id))throw Error('Invalid placement '+dec.id);
                   }
                   return true;
                 }
@@ -476,8 +571,9 @@ function simulateRun(seed: number): SimMetrics {
       };
 
       // Allow at most 2 shop milestone purchases per day
-      if (tryBuyNextUpgrade()) tryBuyNextUpgrade();
+      for(let attempt=0;attempt<2&&tryBuyNextUpgrade();attempt++)metrics.purchases++;
 
+      if(!old)pet('pangpond');
       // 8. Till untilled unlocked plots (using Hoe AoE & energy cost)
       const hoeCost = state.tools.hoe === 3 ? 2 : 1;
       for (const plot of getUnlockedPlots(state)) {
@@ -528,20 +624,28 @@ function simulateRun(seed: number): SimMetrics {
         ...HYBRID_CROPS.filter((c) => state.almanac[c.id]?.discovered),
       ].sort((a, b) => {
         const profitA =
-          (getSellPrice(a, 'normal', state) - getSeedPrice(a, state.season, 1)) /
+          (getSellPrice(a, 'normal', state) - unit(a, state.season)) /
           a.growDays;
         const profitB =
-          (getSellPrice(b, 'normal', state) - getSeedPrice(b, state.season, 1)) /
+          (getSellPrice(b, 'normal', state) - unit(b, state.season)) /
           b.growDays;
         return profitB - profitA;
       });
 
+      if(opt.market&&visiting(day)&&emptyTilled.length>=3){
+        const next=trade(state,'travel',day);
+        if(next.coins>=seedBuffer){
+          metrics.marketSpent+=state.coins-next.coins;
+          state=next;
+        }
+      }
       const plantedNeededThisDay = new Set<string>();
       for (const plot of emptyTilled) {
         // First use owned hybrid seeds or seasonal seeds in bag
         let chosenId: string | null = null;
         const ownedHybrid = HYBRID_CROPS.find((h) => (state.seeds[h.id] ?? 0) > 0);
-        if (ownedHybrid) {
+        if(guided&&day===1&&plot===emptyTilled[0])chosenId='strawberry';
+        else if (ownedHybrid) {
           chosenId = ownedHybrid.id;
         } else {
           const ownedSeasonal = BASE_CROPS.find(
@@ -553,6 +657,7 @@ function simulateRun(seed: number): SimMetrics {
           }
         }
 
+        if(!old&&!chosenId)chosenId=BASE_CROPS.find(c=>state.seeds[c.id]>0)?.id??null;
         // If no seed in bag, buy a smart seed:
         if (!chosenId) {
           // Plant needed base crops for almanac & undiscovered hybrids (in-season first; off-season after Day 12)
@@ -569,7 +674,7 @@ function simulateRun(seed: number): SimMetrics {
                 neededBaseIds.has(b.id) &&
                 !plantedNeededThisDay.has(b.id) &&
                 state.plots.filter((p) => p.cropId === b.id).length < 2 &&
-                state.coins >= getSeedPrice(b, state.season, 1) + 90
+                state.coins >= unit(b, state.season) + 90
             );
           }
 
@@ -580,16 +685,16 @@ function simulateRun(seed: number): SimMetrics {
               seasonalCandidates.find(
                 (c) =>
                   c.growDays <= Math.max(daysLeftInSeason, 3) &&
-                  state.coins >= getSeedPrice(c, state.season, 1)
+                  state.coins >= unit(c, state.season)
               ) ??
               seasonalCandidates.find(
-                (c) => state.coins >= getSeedPrice(c, state.season, 1)
+                (c) => state.coins >= unit(c, state.season)
               ) ??
               null;
           }
 
           if (buyCrop) {
-            const unitCost = getSeedPrice(buyCrop, state.season, 1);
+            const unitCost = unit(buyCrop, state.season);
             if (state.coins >= unitCost) {
               state.coins -= unitCost;
               state.seeds[buyCrop.id] = (state.seeds[buyCrop.id] ?? 0) + 1;
@@ -614,6 +719,11 @@ function simulateRun(seed: number): SimMetrics {
         };
       }
 
+      if(!old){
+        pet('mochi');pet('marmalade');
+        if(interval)state=recordRewards(prev,state);
+        prev=snapshot();
+      }
       // 10. Apply free/owned fertilizer to highest-value growing crops
       if (state.fertilizerCount > 0) {
         const unfert = getUnlockedPlots(state)
@@ -658,6 +768,25 @@ function simulateRun(seed: number): SimMetrics {
         }
       }
 
+      if(interval){
+        state=recordRewards(prev,state);
+        claim();
+        for(const d of catalog){
+          if(!d.collection||!d.price||state.ownedDecors.includes(d.id))continue;
+          const next=reward(state,d.id,'stamp',state.rewards.date);
+          if(next!==state){metrics.cosmetics++;state=next;break}
+        }
+      }
+      for(const id of ids){
+        const track=metrics.hearts[id]??=[];
+        while(track.length<hearts(state.bonds[id].score))track.push(day);
+      }
+      metrics.gross+=state.todayStats.coinsEarned;
+      if(!state.todayStats.coinsEarned&&!state.plots.some(p=>p.cropId)&&!Object.values(state.seeds).some(Boolean)
+        &&!CROPS.some(c=>getTotalHarvestedOfCrop(state.harvested,c.id)>0||(!c.isHybrid&&getSeedPrice(c,state.season)<=state.coins)))metrics.dry++;
+      if(classicHybrids.every(c=>state.almanac[c.id].discovered))metrics.recipesDay??=day;
+      if([...originalIds].every(id=>state.almanac[id].discovered)&&getAllShopBought(state))metrics.classicDay??=day;
+      if(getDiscoveredCount(state.almanac)===CROPS.length)metrics.albumDay??=day;
       // Record milestone days
       const discoveredHybrids = HYBRID_CROPS.filter(
         (h) => state.almanac[h.id]?.discovered
@@ -696,11 +825,15 @@ function simulateRun(seed: number): SimMetrics {
       }
 
       // 12. Sleep -> advance to next day via real engine
+      if(!old&&day===days)break;
+      const cash=state.coins;
       state = advanceToNextDay(state);
+      metrics.gross+=state.coins-cash;
       state.screen = 'PLAYING';
       state.lastDaySummary = null;
     }
 
+    metrics.gross+=metrics.giftCoins;
     metrics.finalCoins = state.coins;
     metrics.finalDiscovered = getDiscoveredCount(state.almanac);
     metrics.finalHybrids = HYBRID_CROPS.filter(
@@ -709,6 +842,7 @@ function simulateRun(seed: number): SimMetrics {
     metrics.ordersDone = state.ordersCompletedTotal;
     return metrics;
   } finally {
+    Date.now=origNow;
     Math.random = origRandom;
   }
 }
@@ -746,11 +880,12 @@ function printReport() {
 
   console.log('\n--- 2. Hybrid Crop Economics ---');
   for (const h of HYBRID_CROPS) {
-    const pDay = (h.sellPrice - h.seedPrice) / h.growDays;
+    const price=getSeedPrice(h,'SPRING');
+    const pDay = (h.sellPrice - price) / h.growDays;
     console.log(
       h.id.padEnd(18),
       `days=${h.growDays}`,
-      `seed=${String(h.seedPrice).padStart(3)}`,
+      `seed=${String(price).padStart(3)}`,
       `sell=${String(h.sellPrice).padStart(3)}`,
       `profit/day=${pDay.toFixed(1)}`
     );
@@ -787,15 +922,17 @@ function printReport() {
     runs.push(simulateRun(1000 + s * 37));
   }
 
-  console.log('--- 4. Progression Milestones vs Phase D-2 Targets ---');
+  console.log('--- 4. Legacy strategy and prices (20 × 60), catalogue above at current prices ---');
   const rows: { label: string; target: string; values: (number | null)[] }[] = [
     { label: 'ซื้อโซนที่ดินแรก (Zone 2)', target: 'วัน 3–5', values: runs.map((r) => r.firstLandDay) },
     { label: 'ที่ดินครบ 24 แปลง (Zone 4)', target: 'วัน 12–16', values: runs.map((r) => r.allLandDay) },
     { label: 'อัปเกรดเครื่องมือ Lv.2 ครบ 3 ชิ้น', target: 'วัน 12–18', values: runs.map((r) => r.allToolsLv2Day) },
     { label: 'ค้นพบลูกผสมแรก', target: 'วัน 5–9', values: runs.map((r) => r.firstHybridDay) },
-    { label: `ลูกผสมครบ ${HYBRID_CROPS.length} ชนิด`, target: 'วัน 28–38', values: runs.map((r) => r.allHybridsDay) },
-    { label: '(เสริม) ซื้อของในร้านครบทุกชิ้น', target: 'อ้างอิง', values: runs.map((r) => r.allShopBoughtDay) },
-    { label: 'ซื้อทุกอย่าง + สมุดภาพครบ 100%', target: 'วัน 35–45', values: runs.map((r) => r.fullCompletionDay) },
+    { label: 'ลูกผสมเดิม 12 ชนิด', target: 'วัน 28–38', values: runs.map((r) => r.recipesDay) },
+    { label: 'จบชุดเดิม', target: 'วัน 35–45', values: runs.map((r) => r.classicDay) },
+    { label: 'สมุดภาพครบ 40', target: 'วัน 50–70', values: runs.map((r) => r.albumDay) },
+    { label: '(เสริม) ซื้อของชุดเดิมครบทุกชิ้น', target: 'อ้างอิง', values: runs.map((r) => r.allShopBoughtDay) },
+    { label: 'ซื้อชุดเดิม + สมุดภาพครบ 100%', target: 'อ้างอิง', values: runs.map((r) => r.fullCompletionDay) },
   ];
 
   for (const row of rows) {
@@ -812,4 +949,33 @@ function printReport() {
   );
 }
 
-printReport();
+const fields=['firstLandDay','allLandDay','allToolsLv2Day','firstHybridDay','recipesDay','classicDay','albumDay','finalCoins','finalDiscovered','finalHybrids','ordersDone','purchases','dry','gross','giftCoins','giftSeeds','giftFert','stamps','cosmetics','mochi','pangpond','marmalade','jobCoins','marketSpent'] as const;
+function stats(a:(number|null)[]){
+ const v=a.filter((x):x is number=>x!=null).sort((a,b)=>a-b),n=v.length;
+ return n?[(v[Math.floor((n-1)/2)]+v[Math.floor(n/2)])/2,v[Math.ceil(n*.9)-1],n]:['–','–',0];
+}
+function study(){
+ const n=Number(process.argv[3]||100);
+ console.log('scenario',...fields);
+ const base:Options={style:'guide',days:90,interval:3,skills:true};
+ const before=[220,520,850];
+ const cases:Record<string,Options>={legacy,zone3:{...base,prices:[220,420,850]},land:{...base,prices:LAND_ZONES.map(z=>z.price)},none:{...base,interval:0,skills:false},pets:{...base,interval:0},daily:{...base,interval:1}};
+ cases.arch={...base,prices:before};
+ cases.travel={...base,market:true};
+ for(const skip of ['mochi','pangpond','marmalade'] as const)cases['without-'+skip]={...base,skip};
+ for(const style of ['guide','sales','album','social'] as const){
+   cases[style+'-M']={...base,style,prices:before,questOnly:true};
+   cases[style]={...base,style};
+ }
+ console.log('morning circuit',circuit());
+ for(const [name,o] of Object.entries(cases)){
+   const runs=Array.from({length:name==='legacy'?20:n},(_,i)=>simulateRun(1000+(i+1)*37,o));
+   const ranges=[[3,5],[12,16],[12,18],[5,9],[28,38],[35,45],[50,70]];
+   console.log('maxDry',name,Math.max(...runs.map(r=>r.dry)));
+   console.log('within',name,...ranges.map(([lo,hi],i)=>runs.filter(r=>{const d=r[fields[i]];return d!==null&&d>=lo&&d<=hi}).length));
+   console.log(name,fields.map(k=>stats(runs.map(r=>r[k])).join('/')).join(' '));
+   if(name==='social'||name==='guide')for(const id of ids)console.log(id,...Array.from({length:5},(_,i)=>stats(runs.map(r=>r.hearts[id][i]??null)).join('/')));
+   if(name==='social')console.log(jobIds.map(id=>id+' '+stats(runs.map(r=>r.jobs[id]??0)).join('/')).join(' '));
+ }
+}
+if(process.argv[2]==='--study')study();else printReport();

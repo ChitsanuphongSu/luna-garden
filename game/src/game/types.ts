@@ -165,6 +165,7 @@ export interface GameState {
   market:import('./market').Market;
   avatar: import('./avatar').Avatar | null;
   locationId: import('./village').Location;
+  visited: import('./village').Door[];
   spawnId: string;
   bonds: import('./village').Bonds;
   saveVersion: number;

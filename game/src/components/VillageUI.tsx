@@ -37,7 +37,7 @@ const remarks:Record<Villager,[string,string,string,string]>={
 type Props={
   job:JobHandler;
   state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
-  locate:(id:Villager)=>void;visit:(d?:Door|'market')=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
+  locate:(id:Villager)=>void;visit:(d?:Door|'market',quick?:boolean)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
 export function VillageUI({job,state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
@@ -82,6 +82,12 @@ export function VillageUI({job,state,night,light,panel,show,locate,visit,give,re
         {panel==='map' && <>
           <img src={night?nightMap:dayMap} alt="ภาพต้นแบบหมู่บ้านลูน่า"/>
           <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
+          {state.visited.some(d=>d!==where)&&<>
+            <p>ทางลัดฟรี · สถานที่ที่เคยเข้าแล้ว</p>
+            <div className="directions">{state.visited.filter(d=>d!==where).map(d=>
+              <button key={d} onClick={()=>visit(d,true)}>ไปทันที · {places[d][0]}</button>)}</div>
+            <p>เดินสำรวจ</p>
+          </>}
           <div className="directions">
             <button onClick={()=>visit()}>ลานน้ำพุ{current(state,'basket')?.progress===0?' · 📌 ตะกร้าริมสะพาน':''}</button>
             <button onClick={()=>visit('market')}>ตลาดชุมชน</button>
