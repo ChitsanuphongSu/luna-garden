@@ -1,3 +1,4 @@
+import {blankJournal,restoreJournal} from './stories';
 import {residents} from './residents';
 import {getSellPrice} from './pricing';
 export {getSellPrice} from './pricing';
@@ -280,7 +281,7 @@ export function createNewGameState(): GameState {
   };
 
   return {
-    saveVersion: CURRENT_SAVE_VERSION,
+    journal:blankJournal(),saveVersion: CURRENT_SAVE_VERSION,
     avatar: null,
     bonds:bonds(),
     visited:['garden'],
@@ -609,7 +610,7 @@ export function migrateSave(raw: unknown): GameState {
   }
 
   const business=restoreBusiness(raw.business,dayVal,mergePlots);
-  return {
+  const restored:GameState={
     ...defaults,
     saveVersion: CURRENT_SAVE_VERSION,
     visited:visitedDoors(raw.visited,raw.locationId),
@@ -673,6 +674,7 @@ export function migrateSave(raw: unknown): GameState {
     lastDaySummary: restoredSummary,
     hybridDiscoveryBanner: null,
   };
+  return restoreJournal(restored,raw.journal);
 }
 
 function validSlot(id: string) {

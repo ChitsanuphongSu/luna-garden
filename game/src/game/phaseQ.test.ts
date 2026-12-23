@@ -1,0 +1,96 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {advance,unlock,stories,today,lookup,restoreJournal} from './stories';
+import {createNewGameState,migrateSave} from './engine';
+import {jobAction} from './lessons';
+import {ids} from './village';
+import {serialize,parseSave} from './storage';
+import {saleCredit} from './gardenClub';
+import {HYBRID_CROPS} from './data';
+import type {GameState} from './types';
+
+function reload(s:GameState){
+  const loaded=parseSave(serialize(s));
+  assert.equal(loaded.status,'ok');
+  return loaded.state;
+}
+test('each story has a stable stamp and three to six lines',()=>{
+  assert.equal(new Set(stories.map(c=>c.storyId)).size,stories.length);
+  assert.equal(new Set(stories.map(c=>c.rewardId)).size,stories.length);
+  assert.ok(stories.every(c=>c.lines.length>=3&&c.lines.length<=6));
+});
+test('arrival resumes at saved line, and migration archives previous accomplishments without a queue',()=>{
+  const s=unlock(createNewGameState());
+  s.journal=advance(s.journal,'next');
+  assert.deepEqual(reload(s).journal,s.journal);
+  const {journal,business,...old}=s;
+  old.rewards=saleCredit(s,1);
+  old.almanac[HYBRID_CROPS[0].id].discovered=true;
+  const migrated=migrateSave(old);
+  assert.deepEqual(migrated.journal.skipped,['letter','basket','moon']);
+  assert.deepEqual(migrated.journal.pending,[]);
+  const bad=restoreJournal(s,{...journal,pending:['bad','letter','letter'],cursor:999});
+  assert.deepEqual(bad.journal.pending,['letter']);
+  assert.equal(bad.journal.cursor,0);
+});
+test('read, skip, disable and replay preserve equal outcomes for sale and hybrid in one day without creek',()=>{
+  const base=unlock(createNewGameState());
+  const paths=['read','skip','off'].map(mode=>{
+    let s={...base,journal:advance(base.journal,mode==='off'?'off':'skip')};
+    s=unlock({...s,rewards:saleCredit(s,1),hybridDiscoveryBanner:{cropId:HYBRID_CROPS[0].id,isNew:true,totalSeeds:1,bonusSeed:false,fertilizerBonus:false}});
+    if(mode!=='off')assert.deepEqual(s.journal.pending,['basket','moon']);
+    while(s.journal.pending.length){
+      s.journal=advance(s.journal,'next');
+      if(mode==='skip')s.journal=advance(s.journal,'skip');
+    }
+    const {journal,...rest}=unlock(s);
+    assert.equal(journal.claimed.length,3);
+    assert.deepEqual(advance(journal,{read:'moon'}).claimed,journal.claimed);
+    return {...rest,claimed:journal.claimed};
+  });
+  assert.deepEqual(paths[0],paths[1]);assert.deepEqual(paths[1],paths[2]);
+});
+test('all careers and birthdays, all seasonal events, night and stall unlock independently',()=>{
+  let s=createNewGameState();
+  for(const id of ids)s.bonds[id].score=10;
+  s=unlock(s);
+  assert.equal(s.journal.claimed.filter(id=>id.startsWith('stamp-heart')).length,8);
+  for(const season of ['SPRING','SUMMER','AUTUMN','WINTER'] as const){
+    for(const dayOfSeason of [3,6,7])s=unlock({...s,season,dayOfSeason});
+  }
+  assert.equal(s.journal.claimed.length,21);
+  s=unlock({...s,weather:'STARFALL',timePhase:'NIGHT'});
+  assert.ok(s.journal.claimed.includes('stamp-stars'));
+  s=unlock({...s,business:{...s.business,history:['first sale']}});
+  assert.ok(s.journal.claimed.includes('stamp-table'));
+});
+test('festival postcard and job delivery are independent and idempotent even with stories off',()=>{
+  let s=createNewGameState();
+  s.journal=advance(s.journal,'off');
+  s=unlock({...s,day:7,dayOfSeason:7});
+  const event=today(s)!;
+  assert.equal(event.trigger,'festival');
+  assert.ok(s.journal.skipped.includes(event.storyId));
+  s.journal=advance(s.journal,'join',event);
+  assert.deepEqual(advance(reload(s).journal,'join',event).cards,[event.storyId]);
+  s.harvested.strawberry={normal:2,golden:0};
+  s=jobAction(s,'bouquet','accept',7);
+  const done=jobAction(s,'bouquet','deliver',7);
+  assert.equal(done.coins,s.coins+60);
+  assert.equal(jobAction(done,'bouquet','deliver',7),done);
+  assert.ok(lookup(event.storyId));
+});
+
+test('first stall sale waits through summary, disabled stories stay unlocked after reopening',()=>{
+  const s=unlock(createNewGameState());
+  s.journal=advance(s.journal,'skip');
+  s.screen='DAY_SUMMARY';
+  s.business.history=['sold'];
+  const after=unlock(s);
+  assert.deepEqual(after.journal.pending,['table']);
+  const off=advance(after.journal,'off');
+  const later=unlock({...after,journal:off,rewards:saleCredit(after,3)});
+  assert.ok(later.journal.claimed.includes('stamp-basket'));
+  assert.deepEqual(advance(later.journal,'on').pending,[]);
+  assert.equal(later.lesson.status,'active');
+});

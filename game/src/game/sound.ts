@@ -126,6 +126,11 @@ class CozySoundEngine {
     };
   }
 
+  storyNote(note:number){
+    this.playTone(note,.13,'sine',.055,0,note*1.12);
+    this.playTone(note*1.5,.18,'triangle',.023,.08);
+  }
+
   playClick() {
     this.playTone(520, 0.07, 'triangle', 0.06, 0, 620);
   }

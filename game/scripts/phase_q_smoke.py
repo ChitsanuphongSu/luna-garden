@@ -1,0 +1,157 @@
+"""Run against the local production build with synthetic storage only."""
+import json
+import subprocess
+import sys
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+server = ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='dist'))
+Thread(target=server.serve_forever,daemon=True).start()
+fixture=json.loads(subprocess.check_output(['node','--import','tsx','scripts/phase-o-fixture.ts'],encoding='utf8'))
+fixture.pop('business',None)
+fixture['harvested']={key:dict(normal=6,golden=2) for key in ('pumpkin','carrot','strawberry','sweet_potato','garlic','corn')}
+fixture['seeds']['carrot']=4
+key='luna-garden-save-v3'
+
+def run(browser,w,h,world):
+    ctx=browser.new_context(viewport=dict(width=w,height=h),has_touch=w<1100,reduced_motion='reduce' if w==390 else 'no-preference')
+    page=ctx.new_page()
+    page.set_default_timeout(10000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def click(name):
+        page.get_by_text(name,exact=True).first.click()
+    def btn(name):
+        page.get_by_role('button',name=name,exact=True).click()
+    def shot(label):
+        page.wait_for_timeout(550)
+        assert page.evaluate("()=>[...document.querySelectorAll('.memory-page')].every(el=>el.scrollWidth<=el.clientWidth+1)")
+        page.screenshot(path=f'../docs/Phase Reports/Q-{w}-{label}.jpg',quality=87)
+    def save():
+        return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',key)
+    def seed(data):
+        page.evaluate('([k,s])=>localStorage.setItem(k,JSON.stringify(s))',[key,data])
+        page.reload()
+        click('เข้าสวนต่อจากเดิม')
+    page.goto(f"http://127.0.0.1:{server.server_port}/"+('?world=3d' if world else ''))
+    click('เริ่มปลูกผักเลย')
+    page.locator('#farmer-name').fill('มะลิ')
+    click('เข้าสวน')
+    page.get_by_text('จดหมายใต้ประตู',exact=True).wait_for()
+    page.wait_for_timeout(1600 if world else 200)
+    shot('letter')
+    page.keyboard.press('Enter')
+    click('ถัดไป')
+    page.get_by_text('3 / 5',exact=True).wait_for()
+    page.reload()
+    click('เข้าสวนต่อจากเดิม')
+    page.get_by_text('3 / 5',exact=True).wait_for()
+    shot('luna')
+    click('ข้ามฉาก')
+    page.locator('.coach').wait_for()
+    assert save()['lesson']['status']=='active'
+    btn('สมุดชาวบ้าน')
+    click('สมุดความทรงจำ · 1 ตรา')
+    page.locator('.memory-list button').first.click()
+    for i in range(4):click('ถัดไป')
+    click('จบตอน')
+    click('ปิดเรื่องทั้งหมด')
+    btn('ปิดสมุดความทรงจำ')
+    btn('ปิดหน้าต่างหมู่บ้าน')
+    assert save()['journal']['off'] and save()['journal']['seen']==['letter']
+    print('PASS arrival and replay',w)
+    data=json.loads(json.dumps(fixture))
+    data.pop('journal',None)
+    data.update(day=7,dayOfSeason=7,locationId='plaza',weather='SUNNY')
+    data['bonds']['rose']['score']=10
+    seed(data)
+    if world:
+        page.locator('[data-stop=festival]').click()
+        page.wait_for_function("()=>document.querySelector('.garden-use')?.innerText.includes('งานที่น้ำพุ')")
+        page.keyboard.press('e')
+    else:
+        btn('สมุดชาวบ้าน')
+        click('สมุดความทรงจำ · 3 ตรา')
+    page.locator('.memory-post button').click()
+    shot('festival')
+    assert save()['journal']['cards']==['festival-SPRING']
+    page.locator('.memory-list button').first.click()
+    shot('rose')
+    page.keyboard.press('Escape')
+    btn('ปิดสมุดความทรงจำ')
+    print('PASS festival',w)
+    if w==1366:
+        data.update(day=1,dayOfSeason=1,locationId='garden',harvested={'carrot':dict(normal=5,golden=0),'strawberry':dict(normal=4,golden=0)})
+        seed(data)
+        click('ร้านค้า')
+        page.get_by_text('ยุ้งฉางขายผัก',exact=False).first.click()
+        page.get_by_text('ขาย 1 (+',exact=False).first.click()
+        assert not page.locator('.memory-line').count()
+        btn('ปิดร้านค้า')
+        page.get_by_text('ตะกร้าใบแรก',exact=True).wait_for()
+        shot('basket')
+        click('ข้ามฉาก')
+        click('ผสมพันธุ์')
+        for crop in ['แครอท','สตรอว์เบอร์รี']:
+            page.locator('[role=dialog] button').filter(has_text=crop).first.click()
+        click('เริ่มผสมพันธุ์')
+        page.wait_for_function("k=>JSON.parse(localStorage.getItem(k)).journal.pending.includes('moon')",arg=key)
+        assert not page.locator('.memory-line').count()
+        btn('ปิดเรือนกระจก')
+        page.get_by_text('ดอกไม้ใต้แสงจันทร์',exact=True).wait_for()
+        shot('moon')
+        click('ปิดเรื่องทั้งหมด')
+        assert save()['journal']['off']
+        print('PASS sale and hybrid')
+    if w in (1366,1024):
+        data.update(day=3,dayOfSeason=3,locationId='garden',timePhase='NIGHT',energy=2,weather='STARFALL')
+        data['plots'][0]['cropId']='rainbow_carrot'
+        seed(data)
+        page.locator('.star-crop').first.wait_for()
+        page.wait_for_timeout(1200)
+        shot('stars')
+        btn('สมุดชาวบ้าน')
+        page.get_by_text('งานที่น้ำพุ · วันเกิดของเมย์',exact=True).click()
+        page.locator('.memory-list button').first.click()
+        click('ถัดไป')
+        shot('may')
+        click('กลับสมุด')
+        page.locator('.memory-post button').click()
+        assert save()['journal']['cards']==['birthday-may']
+        assert 'stamp-stars' in save()['journal']['claimed']
+        print('PASS birthday and stars',w)
+    if w==1366:
+        # Start from a separate pre-Q save with one product listed overnight.
+        data.update(day=2,dayOfSeason=2,timePhase='MORNING',energy=40,weather='SUNNY')
+        plots=json.loads(subprocess.check_output(['node','--import','tsx','-e',
+            "console.log(JSON.stringify(require('./src/game/data.ts').createInitialPlots('creek')))"]))
+        lot=dict(jobId='1-0',recipeId='soup',startedDay=1,readyDay=2,status='listed',rate=100,parents=[],fee=16,
+                 inputs=[dict(crop=crop,quality='normal',value=70) for crop in ('pumpkin','carrot')])
+        data['business']=dict(plots=plots,lots=[lot],history=[])
+        seed(data)
+        click('เข้านอนข้ามวัน')
+        click('เข้านอนเลย')
+        wake=page.get_by_text('ตื่นรับเช้าวันใหม่',exact=False)
+        wake.wait_for()
+        assert not page.locator('.memory-line').count()
+        assert save()['journal']['pending']==['table']
+        wake.click()
+        page.get_by_text('ที่นั่งริมหน้าต่าง',exact=True).wait_for()
+        shot('table')
+        click('ข้ามฉาก')
+        assert not save()['business']['lots'] and len(save()['business']['history'])==1
+        print('PASS post-summary story')
+    assert not errors,errors
+    ctx.close()
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome')
+    for w,h,world in [(1366,768,False),(390,844,False),(1024,768,True),(844,390,True)]:
+        if len(sys.argv)==1 or str(w) in sys.argv[1:]:
+            run(browser,w,h,world)
+    browser.close()

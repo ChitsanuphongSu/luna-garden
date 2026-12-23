@@ -165,6 +165,7 @@ export interface DaySummaryReport {
 }
 
 export interface GameState {
+  journal:import('./stories').Journal;
   business:import('./business').Business;
   market:import('./market').Market;
   avatar: import('./avatar').Avatar | null;

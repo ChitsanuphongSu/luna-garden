@@ -1,3 +1,4 @@
+import {today} from '../game/stories';
 import {tastes,recipes} from '../game/business';
 import {JobBoard} from './JobBoard';
 import {current,jobIds,jobs,type JobHandler} from '../game/lessons';
@@ -36,12 +37,13 @@ const remarks:Record<Villager,[string,string,string,string]>={
   shopkeeper:['กำลังเรียงผลไม้ตามสีอยู่เลยจ้ะ','แสงเย็นทำให้แอปเปิลดูแดงขึ้นนะว่าไหม','กำลังนับถุงเมล็ดสำหรับพรุ่งนี้จ้ะ','ฉันรอฟังเรื่องจากสวนของเธออยู่พอดีเลย']
 };
 type Props={
+  memories:()=>void;
   business:(tab:'CREEK'|'STALL'|'COMMUNITY')=>void;
   job:JobHandler;
   state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
   locate:(id:Villager)=>void;visit:(d?:Door|'market',quick?:boolean)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
-export function VillageUI({business,job,state,night,light,panel,show,locate,visit,give,reset}:Props){
+export function VillageUI({memories,business,job,state,night,light,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
   const [previous,remember]=useState(state.bonds);
   // Retain the pre-conversation rank until the dialog closes.
@@ -72,7 +74,7 @@ export function VillageUI({business,job,state,night,light,panel,show,locate,visi
   return <>
     <nav className={'town-nav '+(where==='garden'?'at-garden':'')}>
       <button onClick={()=>show('map')} aria-label="แผนที่หมู่บ้าน"><Map size={19}/><span>{where==='garden'?'หมู่บ้าน':label}</span></button>
-      <button onClick={()=>show('book')} aria-label="สมุดชาวบ้าน"><BookHeart size={20}/></button>
+      <button onClick={()=>show('book')} aria-label="สมุดชาวบ้าน"><BookHeart size={20}/>{(today(state)||state.journal.claimed.length>state.journal.seen.length+state.journal.skipped.length)&&<span aria-hidden>✦</span>}</button>
       {where!=='garden' && <>
         <button onClick={light} aria-label={night?'ดูแสงกลางวัน':'ดูแสงกลางคืน'}>{night?<Sun size={19}/>:<Moon size={19}/>}</button>
         <button onClick={reset} aria-label="กลับลานน้ำพุ"><Home size={19}/></button>
@@ -83,6 +85,7 @@ export function VillageUI({business,job,state,night,light,panel,show,locate,visi
         <header><strong>{id?residents[id][0]:panel==='book'?'สมุดชาวบ้าน':panel==='map'?'แผนที่หมู่บ้านลูน่า':'สมุดเจ้าบ้าน'}</strong>
         <button onClick={close} aria-label="ปิดหน้าต่างหมู่บ้าน"><X/></button></header>
         {panel==='map' && <>
+          {today(state)&&<button className="memory-entry" onClick={memories}>งานที่น้ำพุ · {today(state)?.title}</button>}
           <img src={night?nightMap:dayMap} alt="ภาพต้นแบบหมู่บ้านลูน่า"/>
           <p>อยู่ที่ {label} · เลือกจุดหมายเพื่อเดินไป แล้วกดเข้าเมื่อถึงประตู</p>
           {state.visited.some(d=>d!==where)&&<>
@@ -100,7 +103,9 @@ export function VillageUI({business,job,state,night,light,panel,show,locate,visi
               <i style={{background:d.color}}/>{d.name}</button>)}
           </div>
         </>}
-        {panel==='book' && <><p>ทัก +1 · ให้ของ +2 หรือของโปรด +4 วันละครั้งต่อคน · ส่งงาน +5 ต่อใบ</p>{ids.map(profile)}</>}
+        {panel==='book' && <><button className="memory-entry" onClick={memories}>สมุดความทรงจำ · {state.journal.claimed.length} ตรา</button>
+        {today(state)&&<button className="memory-entry" onClick={memories}>งานที่น้ำพุ · {today(state)?.title}</button>}
+        <p>ทัก +1 · ให้ของ +2 หรือของโปรด +4 วันละครั้งต่อคน · ส่งงาน +5 ต่อใบ</p>{ids.map(profile)}</>}
         {panel==='note' && Object.hasOwn(residents,where) && <>{profile(where as Villager)}<JobBoard state={state} job={job} owner={where as Villager}/><p>{lines[where as Villager]}</p></>}
         {['win','muang','ruang','saithan'].includes(id??(panel==='note'?where:''))&&
           <div className="directions"><button onClick={()=>{close();business('COMMUNITY')}}>งานชุมชน · สวนริมห้วย</button></div>}

@@ -306,6 +306,7 @@ export const PlotBoard: React.FC<PlotBoardProps> = ({
                       className="pointer-events-none absolute bottom-0.5 h-2.5 w-8 rounded-full"
                       style={{ backgroundColor: 'rgba(54, 38, 28, 0.24)' }}
                     />
+                    {state.weather==='STARFALL'&&state.timePhase==='NIGHT'&&crop.isHybrid&&<i aria-hidden className="star-crop">✦</i>}
                     <GrowthStageArt
                       cropId={crop.id}
                       growthDays={plot.growthDays}

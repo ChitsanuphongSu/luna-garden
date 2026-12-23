@@ -1,3 +1,4 @@
+import {advance,unlock,today,type Choice} from './stories';
 import {operate,type BusinessAction} from './business';
 import {saleCredit} from './gardenClub';
 import {reward,petSkill,skills,recordRewards,refresh,type Claim} from './rewards';
@@ -171,11 +172,11 @@ export function useGameActions() {
   );
 
   const applyTransition = useCallback(
-    (compute: (prev: GameState) => TransitionOutcome) => {
-      const prev=refresh(stateRef.current);
+    (compute: (prev: GameState) => TransitionOutcome,reading=false) => {
+      const prev=reading?stateRef.current:refresh(stateRef.current);
       const outcome = compute(prev);
       if (outcome.next !== stateRef.current) {
-        outcome.next=recordRewards(prev,progress(prev,outcome.next));
+        if(!reading)outcome.next=unlock(recordRewards(prev,progress(prev,outcome.next)));
         stateRef.current = outcome.next;
         setState(() => outcome.next);
       }
@@ -280,7 +281,7 @@ export function useGameActions() {
     fresh.screen = 'PLAYING';
     fresh.soundEnabled = stateRef.current.soundEnabled;
     fresh.avatar=avatar;
-    return replaceGarden(fresh);
+    return replaceGarden(unlock(fresh));
   }, [replaceGarden]);
 
   const handleOpenModal = useCallback(
@@ -944,6 +945,7 @@ export function useGameActions() {
     mochiWateringBurst,
     sleepConfirmInfo,
     actions: {
+      story:(choice:Choice)=>applyTransition(prev=>({next:{...prev,journal:advance(prev.journal,choice,today(prev))}}),true),
       handleToggleSound,
       handleStartContinue,
       handleStartNew,

@@ -1,3 +1,4 @@
+import {today} from '../game/stories';
 import {KitchenLife} from './KitchenLife';
 import {stations as kitchenStations,workplace} from './kitchen';
 import {CROP_MAP} from '../game/data';
@@ -22,7 +23,7 @@ import {residents} from '../game/residents';
 import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
-export type Stop=Point & {dish?:Recipe;tile?:number;name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'enterKitchen'|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
+export type Stop=Point & {dish?:Recipe;tile?:number;name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'festival'|'enterKitchen'|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
 type Props={effects:PlotActionEffect[];message?:string;tool:(t:ToolId)=>void;seed:(id:string)=>void;fail:()=>void;revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
@@ -44,6 +45,7 @@ export function stations(state:GameState){
     return {list,paths};
   }
   if(where==='plaza'){
+    if(today(state))add('festival','งานที่น้ำพุ',0,2.2,'ร่วมงาน');
     for(const d of doors)list.push({x:d.x,z:d.z,verb:'เข้า',door:d.id,name:d.name});
   }else{
     add('exit','หน้าประตู',0,3.5,'ออก');
@@ -90,7 +92,7 @@ export default function Town(props:Props){
   const {quality}=usePreferences();
   const low=quality==='low'||(quality==='auto'&&innerWidth<900);
   const orders=customers(state.business,state.day).map(b=>b.npc+b.lot.jobId).join(',');
-  const site=useMemo(()=>stations(state),[props.revision,state.locationId,creek?'':state.timePhase,state.board.basket,orders]);
+  const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.day,creek?'':state.timePhase,state.board.basket,orders]);
   const buttons=useMemo(()=>({current:[] as (HTMLButtonElement|null)[]}),[site]);
   const sign=useRef<HTMLOutputElement>(null);
   const aim=useMemo(()=>({current:undefined as number|undefined}),[site]);

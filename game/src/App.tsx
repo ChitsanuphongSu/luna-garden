@@ -1,3 +1,5 @@
+import {Memories,StoryScene} from './components/Stories';
+import {lookup} from './game/stories';
 import {Creek} from './components/Creek';
 import {GardenLights} from './components/GardenClub';
 import {nextGardenGoal} from './game/goals';
@@ -92,7 +94,10 @@ export default function App() {
   const [version,reset]=useState(0);
   const night=light??state.timePhase==='NIGHT';
   const garden=state.locationId==='garden';
-  const paused=menu || !!panel || state.activeModal!=='NONE' || !!sleepConfirmInfo || state.screen!=='PLAYING';
+  const [book,memories]=useState(false);
+  const blocked=menu || !!panel || state.activeModal!=='NONE' || !!sleepConfirmInfo || state.screen!=='PLAYING';
+  const chapter=!blocked&&!book&&!editor&&!destination&&state.avatar?lookup(state.journal.pending[0]):undefined;
+  const paused=blocked||book||!!chapter;
   function travel(to:Location,entry='entrance'){
     setHoveredPlotIndex(null);onMenu(false);show(undefined);guide(undefined);
     actions.travel(to,entry);
@@ -105,6 +110,7 @@ export default function App() {
     else actions.handleOpenModal(tab);
   }
   function useStop(s:Stop){
+    if(s.task==='festival'){memories(true);return}
     if(s.task==='enterKitchen'){travel('kitchen');return}
     if(s.dish){setDish(s.dish);actions.handleOpenModal('CREEK');return}
     if(s.tile!==undefined){actions.creekTile(s.tile);return}
@@ -210,7 +216,7 @@ export default function App() {
         onBackToTitle={()=>{show(undefined);onMenu(false);setLight(undefined);actions.handleBackToTitle()}}
       />
 
-      {state.screen==='PLAYING' && <VillageUI business={open} state={state} night={night} light={()=>setLight(!night)}
+      {state.screen==='PLAYING' && <VillageUI memories={()=>memories(true)} business={open} state={state} night={night} light={()=>setLight(!night)}
         show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
         locate={npc=>{
           const {location,target}=findResident(npc,state.timePhase,state.locationId);
@@ -248,6 +254,8 @@ export default function App() {
       {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
         <Creek initial={state.locationId==='kitchen'?initialDish:undefined} watch={world?()=>travel('plaza','stall'):undefined} kitchen={creek||state.locationId==='kitchen'} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,world)} tile={actions.creekTile}
           tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
+      {book&&<Memories state={state} act={actions.story} close={()=>memories(false)}/>}
+      {chapter&&<StoryScene chapter={chapter} state={state} act={actions.story}/>}
       {/* Active Feature Modals */}
       {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
       {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}

@@ -97,7 +97,9 @@ export const WeatherParticles: React.FC<WeatherParticlesProps> = ({
             animationDuration: p.duration,
           }}
         >
-          {weather === 'STARFALL' ? (
+          {weather==='STARFALL'&&p.scale<.9?
+            <span aria-hidden style={{display:'block',width:5,height:5,borderRadius:'50%',background:'#ffffbd',boxShadow:'0 0 9px 4px #d6ff7499'}}/>:
+          weather === 'STARFALL' ? (
             <svg
               width={14 * p.scale}
               height={14 * p.scale}

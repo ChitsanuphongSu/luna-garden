@@ -405,6 +405,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         :rain?'linear-gradient(#48658030,#5588ac20)'
         :'radial-gradient(ellipse at 19% 5%, #ffdf8d36, transparent 52%), radial-gradient(ellipse, transparent 57%, #99642323)'
     }}/>
+    {night&&!rain&&state.weather==='STARFALL'&&<WeatherParticles season={state.season} weather="STARFALL"/>}
     {rain && <WeatherParticles season={state.season} weather="RAINY"/>}
     <div ref={layer} className="absolute inset-0 pointer-events-none">
     {actors.slice().reverse().map(actor=><button key={actor.id} disabled={paused} data-actor={actor.id}
@@ -439,6 +440,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         onPointerEnter={()=>{pointAt(p.index);onHoverPlot(p.index)}} onPointerLeave={()=>{pointAt(undefined);onHoverPlot(null)}}
         className="absolute pointer-events-auto cursor-pointer rounded-xl transition-shadow hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
         style={{boxShadow:selected?'inset 0 0 0 3px #fff6ab,0 0 13px #ffd749':affected.includes(p.index)?'inset 0 0 0 3px #ffe99a':undefined,left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
+        {night&&state.weather==='STARFALL'&&p.cropId&&CROP_MAP[p.cropId].isHybrid&&<i aria-hidden className="star-crop">✦</i>}
         {(selected || mature || thirsty) && <i aria-hidden className="absolute pointer-events-none right-0 top-0 p-1 rounded-full shadow bg-[#fff9e4]">
           {selected?<b className="text-amber-700">▼</b>:mature?<Star size={14} fill="#ffcb47" color="#c17a2c"/>:<Droplet size={14} color="#377ca5" fill="#81dafa"/>}
         </i>}
