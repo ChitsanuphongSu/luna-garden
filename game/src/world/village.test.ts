@@ -86,7 +86,7 @@ it('checks 9/15/20/24 fixed beds, every tool footprint, 160 growth models and al
 });
 
 import {townHouse} from './townArchitecture';
-import {InstancedMesh,Vector3} from 'three';
+import {Group,InstancedMesh,Matrix4,Vector3} from 'three';
 
 it('keeps each angled facade on the same doorstep under both lighting presets',()=>{
   const shapes=new Set<string>();
@@ -118,7 +118,7 @@ it('keeps both floppy ears on Mochi when the scene creates a new companion',()=>
   }
 });
 
-import {room,village} from './townModels';
+import {batchFacades,room,village} from './townModels';
 import {sightline} from './sightline';
 it('builds distinct interiors and finite scenery in both light modes',()=>{
   for(const night of [false,true]){
@@ -201,7 +201,7 @@ it('leaves space for the player at the fountain and a return route from the stal
   }
 });
 
-import {frameBudget} from './frameBudget';
+import {frameBudget,villageScale} from './frameBudget';
 import {compactTown} from './models';
 import {localLights} from './sightline';
 
@@ -260,5 +260,80 @@ it('keeps every instance when splitting village terrain for camera culling',()=>
 it('defers canvas resizing until the player stops walking',()=>{
   const step=frameBudget(.9);
   for(let i=0;i<100;i++)assert.equal(step(.05,true),undefined);
-  assert.equal(step(.05,false),.85);
+  for(let i=0;i<9;i++)assert.equal(step(.05,false),undefined);
+  assert.equal(step(.075,false),.9*.85);
+});
+
+import {crowd} from './crowd';
+
+it('preserves actor colours and poses across shared draws, culling and emotes',()=>{
+  const actors=Object.values(residents).map((data,i)=>{
+    const rig=dressedFarmer(data[3],true);
+    compactTown(rig.base);
+    rig.base.position.set(i,0,i*.5);
+    rig.base.rotation.y=i*.14;
+    rig.base.scale.setScalar(.62);
+    rig.base.updateMatrixWorld(true);
+    return rig;
+  });
+  const roots=actors.map(r=>r.base);
+  const local=new Matrix4(),world=new Matrix4();
+  function snapshot(groups:Group[],original:boolean){
+    const pieces:string[]=[];
+    let calls=0;
+    for(const root of groups)root.traverseVisible(m=>{
+      if(!(m instanceof InstancedMesh)||(!original&&!m.layers.mask))return;
+      calls++;
+      for(let i=0;i<m.count;i++){
+        m.getMatrixAt(i,local);
+        const pose=world.multiplyMatrices(m.matrixWorld,local).elements.map(Math.fround);
+        const rgb=m.instanceColor!.array.slice(3*i,3*i+3);
+        pieces.push(pose.join(',')+':'+rgb.join(','));
+      }
+    });
+    return {pieces:pieces.sort(),calls};
+  }
+  const before=snapshot(roots,true);
+  const batch=crowd(roots);
+  batch.group.updateMatrixWorld(true);
+  const after=snapshot([batch.group],false);
+  assert.deepEqual(after.pieces,before.pieces);
+  assert.ok(after.calls<before.calls/3);
+  roots[0].visible=false;
+  actors[1].update(1.24);
+  actors[1].emote(0,1);
+  actors[1].followHands(.6);
+  batch.group.updateMatrixWorld(true);
+  assert.deepEqual(snapshot([batch.group],false).pieces,snapshot(roots,true).pieces);
+  batch.dispose();
+  roots.forEach(release);
+});
+
+it('keeps tablet resolution stable after rotation and ignores brief dips',()=>{
+  assert.equal(villageScale(1024,768,true),.9);
+  assert.equal(villageScale(768,1024,true),.9);
+  assert.equal(villageScale(1366,768,false),1);
+  assert.equal(villageScale(390,844,true),1);
+  const step=frameBudget(.9);
+  for(let i=0;i<39;i++)assert.equal(step(.05),undefined);
+  for(let i=0;i<420;i++)assert.equal(step(1/60),undefined);
+});
+
+it('bakes static facades while keeping both rotating groups independent',()=>{
+  const scene=compactTown(village(true,'SPRING',undefined,undefined,false,true));
+  function count(){
+    let draws=0,parts=0;
+    scene.traverseVisible(m=>{
+      if(m instanceof InstancedMesh){draws++;parts+=m.count}
+    });
+    return {draws,parts};
+  }
+  const before=count();
+  batchFacades(scene);
+  const after=count();
+  assert.equal(before.parts,after.parts);
+  assert.ok(before.draws-after.draws>90);
+  for(const id of ['sails','wheel'])assert.ok(scene.getObjectByName(id)?.children.length);
+  sightline(scene)(new Vector3(),new Vector3());
+  release(scene);
 });

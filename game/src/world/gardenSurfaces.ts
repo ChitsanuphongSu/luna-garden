@@ -55,6 +55,7 @@ const patterns={
 };
 export function finish(name:keyof typeof patterns){
   const mat=new T.MeshStandardMaterial({roughness:.95,vertexColors:name==='loam'});
+  mat.userData.localGrain=true;
   mat.customProgramCacheKey=()=>name;
   mat.onBeforeCompile=shader=>{
     shader.uniforms.surfaceNoise={value:noise};
@@ -62,7 +63,12 @@ export function finish(name:keyof typeof patterns){
     shader.vertexShader=vars+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       localPoint=position;
-      p=(instanceMatrix*vec4(position,1.)).xyz;`);
+      #ifdef CROWD_GRAIN
+        p=(grainBasis*vec4(position,1.)).xyz;
+      #else
+        p=(instanceMatrix*vec4(position,1.)).xyz;
+      #endif
+      `);
     shader.fragmentShader=vars+`
       uniform sampler2D surfaceNoise;
       float grain(vec2 coord){return texture2D(surfaceNoise,coord).r-.5;}

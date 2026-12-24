@@ -29,6 +29,8 @@ def run(browser,w,h,label,server):
     page.reload()
     page.get_by_text('เข้าสวนต่อจากเดิม',exact=True).click()
     page.locator('[data-sky=NIGHT][data-weather=RAINY] [data-town=plaza] canvas').wait_for()
+    if 'stress' in sys.argv:
+        ctx.new_cdp_session(page).send('Emulation.setCPUThrottlingRate',{'rate':4})
     page.wait_for_timeout(3600)
     def sample(phase):
         result=page.evaluate('''async()=>{let a=[],t=performance.now(),start=t
@@ -38,24 +40,39 @@ def run(browser,w,h,label,server):
           }
           a.sort((x,y)=>x-y)
           const c=document.querySelector('[data-town] canvas')
-          return [Math.round(1000*a.length/(t-start)), Math.round(a[Math.floor(.95*a.length)]), Math.round(a.at(-1)), c.width,c.height]
+          return [Math.round(1000*a.length/(t-start)), Math.round(a[Math.floor(.95*a.length)]), Math.round(a.at(-1)), c.width,c.height,a.filter(ms=>ms>50).length]
         }''')
         print(label,w,phase,result)
     sample('square')
-    page.screenshot(path=f'performance/Perf-{label}-{w}.jpg',quality=91)
-    page.keyboard.down('d')
+    page.screenshot(path=f'coverage/Village-{label}-{w}.jpg',quality=91)
+    touch=w<1100 and 'stick' in sys.argv
+    if touch:
+        stick=page.locator('[data-stick]')
+        box=stick.bounding_box()
+        assert box, 'analog stick missing'
+        x=box['x']+box['width']/2
+        y=box['y']+box['height']/2
+        session=ctx.new_cdp_session(page)
+        session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[dict(x=x,y=y)]))
+        session.send('Input.dispatchTouchEvent',dict(type='touchMove',touchPoints=[dict(x=x+59,y=y)]))
+        assert stick.locator('span').last.evaluate('el=>el.style.transform.includes("translate")')
+    else:
+        page.keyboard.down('d')
     sample('walk')
-    page.keyboard.up('d')
+    if touch:
+        session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+    else:
+        page.keyboard.up('d')
+    sample('stop')
     page.get_by_text('มองทั้งหมู่บ้าน',exact=True).click()
-    page.wait_for_timeout(1000)
     sample('wide')
     assert not errors,errors
     ctx.close()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome')
-    builds={'after':serve('dist')}
-    if 'compare' in sys.argv:
-        builds['before']=serve('coverage/baseline/dist')
+    builds={} if 'baseline' in sys.argv else {'after':serve('dist')}
+    if 'compare' in sys.argv or 'baseline' in sys.argv:
+        builds['before']=serve('coverage/perf-v2')
     for w,h in [(1366,768),(390,844),(1024,768)]:
         if not any(arg.isdigit() for arg in sys.argv) or str(w) in sys.argv:
             for i in range(3 if 'repeat' in sys.argv else 1):

@@ -77,6 +77,9 @@ export function characterRig(base:T.Group,body:T.Group,head:T.Group,eyes:T.Group
         #include <opaque_fragment>
       `);
     };
+    // The idle shader is identical for pieces cloned from this source.
+    // Keep ownership local, but allow the plaza renderer to group them.
+    material.userData.idleSource=source.id;
     o.material=material;
     o.userData.ownedMaterial=true;
   });

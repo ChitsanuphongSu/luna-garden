@@ -1,4 +1,5 @@
-import {frameBudget} from './frameBudget';
+import {crowd} from './crowd';
+import {frameBudget,villageScale} from './frameBudget';
 import {gathering} from '../game/village';
 import {today} from '../game/stories';
 import {KitchenLife} from './KitchenLife';
@@ -12,12 +13,12 @@ import type {ToolId,PlotActionEffect} from '../game/types';
 import {usePreferences} from '../game/preferences';
 import {current} from '../game/lessons';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {Direction,GardenStick} from './GardenStick';
 import {occupation} from './residentLife';
 import {sightline} from './sightline';
-import {village,room} from './townModels';
+import {batchFacades,village,room} from './townModels';
 import {compactTown,dressedFarmer,release,bunny} from './models';
 import {dist,doors,ids,route,schedule,spawn,walkable,type Destination,type Villager,type Door,type Point} from '../game/village';
 import type {GameState,ModalTab} from '../game/types';
@@ -92,9 +93,14 @@ export default function Town(props:Props){
   const input=useMemo(()=>new Direction(),[]);
   useEffect(()=>{input.stop();zoom(false)},[props.revision,input]);
   const {quality}=usePreferences();
-  const initialScale=innerWidth>=900 && innerWidth<=1100 && navigator.maxTouchPoints>0 ? .9 : 1;
+  const [initialScale,setLimit]=useState(()=>villageScale(innerWidth,innerHeight,navigator.maxTouchPoints>0));
+  useEffect(()=>{
+    const resize=()=>setLimit(villageScale(innerWidth,innerHeight,navigator.maxTouchPoints>0));
+    window.addEventListener('resize',resize);
+    return ()=>window.removeEventListener('resize',resize);
+  },[]);
   const [scale,setScale]=useState(initialScale);
-  const low=quality==='low'||(quality==='auto'&&innerWidth<900);
+  const low=quality==='low'||(quality==='auto'&&innerWidth<900&&initialScale===1);
   const orders=customers(state.business,state.day).map(b=>b.npc+b.lot.jobId).join(',');
   const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.day,state.weather,creek?'':state.timePhase,state.board.basket,orders]);
   const buttons=useMemo(()=>({current:[] as (HTMLButtonElement|null)[]}),[site]);
@@ -173,14 +179,15 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
   const plaza=useMemo(()=>{
     if(creek||insideKitchen)return new T.Group();
     const scene=village(night,state.season,breeze,event,joined,compact);
-    return compact?compactTown(scene):scene;
+    return compact?batchFacades(compactTown(scene)):scene;
   },[compact,event,joined,creek,insideKitchen,night,state.season,breeze]);
   const interior=useMemo(()=>location==='plaza'?null:location==='creek'?riverside(night,state.season,breeze):room(location,night),[location,night,state.season,breeze]);
   const landscape=interior??plaza;
-  // The sun and building footprints are fixed. Refresh moving silhouettes at a
-  // lower cadence, but always repopulate the depth texture on a scene change.
+  // The fixed plaza sun sees static buildings. People use contact shadows
+  // and the wind shader affects the colour pass only. Keep animated wheel
+  // shadows on manual medium/high, cache the silhouettes on auto/low.
   const shadowAt=useRef(-Infinity);
-  useEffect(()=>{shadowAt.current=-Infinity},[landscape,shadow,night,paused]);
+  useLayoutEffect(()=>{shadowAt.current=-Infinity},[landscape,quality,night]);
   const scenery=creek?landscape:plaza;
   const view=useMemo(()=>sightline(scenery),[scenery]);
   const guests=useMemo(()=>Array.from(site.paths.keys(),s=>{
@@ -195,6 +202,11 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
     }
     return {s,order,gift,shopping:0,near:false,wave:0,rig,act:occupation(s.npc!,rig)};
   }),[site,compact,outside]);
+  const residentsBatch=useMemo(()=>compact&&outside?crowd(guests.map(({rig})=>{
+    rig.base.scale.setScalar(.62);
+    return rig.base;
+  })):null,[guests,compact,outside]);
+  useEffect(()=>()=>residentsBatch?.dispose(),[residentsBatch]);
   const wheel=useMemo(()=>plaza.getObjectByName('wheel'),[plaza]);
   const mill=useMemo(()=>plaza.getObjectByName('sails'),[plaza]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
@@ -222,14 +234,10 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
   const bead=useMemo(()=>new T.Object3D(),[]);
   const point=useMemo(()=>new T.Vector3(),[]);
   useFrame(({clock},elapsed)=>{
-    if(quality==='auto'&&outside&&!paused&&!document.hidden){
-      const next=budget(elapsed,!!(input.x||input.z||memory.path.length||aim.current!==undefined));
-      if(next!==undefined)setScale(next);
-    }
     const dt=Math.min(.06,elapsed),t=reduced?0:clock.elapsedTime;
     if(sun.current&&quality!=='high'&&outside&&clock.elapsedTime>=shadowAt.current){
       sun.current.shadow.needsUpdate=true;
-      shadowAt.current=clock.elapsedTime+(quality==='low'?.5:.35);
+      shadowAt.current=quality==='medium'?clock.elapsedTime+.35:Infinity;
     }
     if(creek)breeze.value=t;
     if(outside && drops.current){
@@ -375,7 +383,8 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
       const serving=guests.find(g=>g.shopping>0&&g.shopping<4.5&&dist(pos,g.s)<8);
       const info=cooking.remaining&&cooking.recipe?'กำลังทำ'+recipes[cooking.recipe].name:
         serving?.order?serving.s.name+(serving.shopping<1.6?' กำลังเลือก':' จอง')+recipes[serving.order.lot.recipeId].name+(serving.order.favorite?' ♥':''):'';
-      sign.current.hidden=!goal&&!info;
+      const hide=!goal&&!info;
+      if(sign.current.hidden!==hide)sign.current.hidden=hide;
       if(!goal&&sign.current.textContent!==info)sign.current.textContent=info;
       if(goal){
         const direction=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(goal.z-pos.z,goal.x-pos.x)*4/Math.PI)+8)%8];
@@ -419,6 +428,12 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
       m.z=damp(m.z,zoom?-1.32:0);
     }
     m.angle=damp(m.angle,insideKitchen&&cooking.remaining?21:0);
+    if(quality==='auto'&&outside&&!paused&&!document.hidden){
+      const panning=Math.abs(camera.position.x-m.x)>.001||Math.abs(camera.position.z-m.z-29)>.001;
+      const zooming=Math.abs(camera.zoom-scale*(wide?1:m.zoom))>.001;
+      const next=budget(elapsed,moving||m.path.length>0||panning||zooming);
+      if(next!==undefined)setScale(next);
+    }
     camera.position.set(m.x+m.angle,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
     camera.zoom=scale*(wide?1:m.zoom);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     if(outside||creek)view(farmer.base.position,mochi.base.position);
@@ -494,6 +509,6 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
     <primitive key={landscape.uuid} object={landscape}/>
     <primitive object={farmer.base} scale={.69} onUpdate={()=>{farmer.tools.can.visible=false}}/>
     <primitive object={mochi.base} scale={.69}/>
-    {guests.map(({s,rig})=><primitive object={rig.base} key={s.name} scale={.62}/>)}
+    {residentsBatch?<primitive object={residentsBatch.group}/>:guests.map(({s,rig})=><primitive object={rig.base} key={s.name} scale={.62}/>)}
   </>
 }

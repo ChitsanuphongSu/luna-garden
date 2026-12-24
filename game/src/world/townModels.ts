@@ -42,6 +42,47 @@ function notice(b:Batch,x:number,z:number){
     for(let k=0;k<3;k++)b.add('block','#bb8f67',x+j*.7,1.3-k*.16,z+.24,.33,.034,.025);
   }
 }
+// Bake fixed facade details into two neighbourhoods before sightline()
+// creates scene-local materials. Keep textured, translucent and moving
+// parts on their original transforms (notably the mill and water wheel).
+export function batchFacades(plaza:T.Group){
+  const sets=new Map<string,T.InstancedMesh[]>();
+  plaza.updateMatrixWorld(true);
+  for(const house of plaza.children){
+    if(!house.name||house.name==='wheel')continue;
+    for(const piece of house.children){
+      if(!(piece instanceof T.InstancedMesh)||!piece.instanceColor||piece.userData.ownedMaterial)continue;
+      const mat=piece.material;
+      if(Array.isArray(mat)||mat.transparent||mat.userData.localGrain)continue;
+      const id=[house.position.x<0,piece.geometry.id,mat.id,piece.castShadow,piece.receiveShadow,piece.layers.mask].join('/');
+      if(!sets.has(id))sets.set(id,[]);
+      sets.get(id)!.push(piece);
+    }
+  }
+  const part=new T.Matrix4(),world=new T.Matrix4(),color=new T.Color();
+  for(const pieces of sets.values()){
+    if(pieces.length<2)continue;
+    const first=pieces[0];
+    const draw=new T.InstancedMesh(first.geometry,first.material,pieces.reduce((n,p)=>n+p.count,0));
+    draw.castShadow=first.castShadow;
+    draw.receiveShadow=first.receiveShadow;
+    draw.layers.mask=first.layers.mask;
+    let slot=0;
+    for(const piece of pieces){
+      for(let i=0;i<piece.count;i++){
+        piece.getMatrixAt(i,part);
+        piece.getColorAt(i,color);
+        draw.setMatrixAt(slot,world.multiplyMatrices(piece.matrixWorld,part));
+        draw.setColorAt(slot++,color);
+      }
+      piece.removeFromParent();
+      piece.dispose();
+    }
+    plaza.add(draw);
+  }
+  return plaza;
+}
+
 export function village(night:boolean,season:Season,clock={value:0},event?:string,joined=false,compact=false){
   let seed=907;
   const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
