@@ -725,3 +725,19 @@ describe('Phase N.2 • optional garden club',()=>{
    assert.equal(assist().packet,undefined);
  });
 });
+
+import {skyFor} from './sky';
+describe('shared sky preview',()=>{
+  it('keeps the simulation independent from travel, lighting and watering',()=>{
+    const state=createNewGameState();
+    state.weather='RAINY';
+    state.timePhase='AFTERNOON';
+    const preview={time:'NIGHT',weather:'CLOUDY'} as const;
+    for(const location of ['garden','plaza','shop','creek','kitchen'] as const){
+      state.locationId=location;
+      assert.deepEqual(skyFor(state,preview),{phase:'NIGHT',night:true,weather:'CLOUDY',simulated:true});
+    }
+    assert.deepEqual(skyFor(state,{}),{phase:'AFTERNOON',night:false,weather:'RAINY',simulated:false});
+    assert.equal(skyFor(state,{time:'NIGHT'}).weather,'RAINY');
+  });
+});

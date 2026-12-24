@@ -14,7 +14,7 @@ import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CloudRain, Moon, Sun } from 'lucide-react';
+
 import { InstancedMesh, Object3D } from 'three';
 import { PCFShadowMap } from 'three';
 import { WeatherParticles } from '../components/scene/WeatherParticles';
@@ -23,6 +23,7 @@ import { CROP_MAP } from '../game/data';
 import { gardenDecor,beds, building, bunny, center, companion, dressedFarmer, landscape, release } from './models';
 
 interface Props {
+  sky:import('../game/sky').Sky;
   state:GameState;
   actionEffects:PlotActionEffect[];
   feedbacks:FloatingFeedback[];
@@ -269,6 +270,8 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
       drifting.current.instanceMatrix.needsUpdate=true;
     }
     const s=stats.current;
+    // Frames spent in a modal or a hidden tab are not slow gameplay.
+    if(paused||document.hidden||delta>.5){s.start=0;s.frames=0;return}
     if(!s.start)s.start=t;
     if(t-s.start>=2){
       measure(`${(s.frames/(t-s.start)).toFixed(1)} FPS · ${gl.info.render.calls} calls`);
@@ -315,7 +318,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
   </>;
 }
 
-export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,fail,paused:blocked,onVillage,onPet,expand}:Props){
+export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,fail,paused:blocked,onVillage,onPet,expand}:Props){
   const coach=state.lesson.status==='active'?tip(state).index:undefined;
   const paused=blocked;
   const layer=useRef<HTMLDivElement>(null);
@@ -335,7 +338,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
     const id=setTimeout(()=>notify(''),1800);
     return ()=>clearTimeout(id);
   },[hint]);
-  const [preview,setPreview]=useState<'day'|'night'|'rain'|null>(null);
+
   const [destination,target]=useState<number|null>(null);
   const {quality:setting}=usePreferences();
   const [adaptive,setAdaptive]=useState(()=>innerWidth<800?1:2);
@@ -374,8 +377,8 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
     else if(id==='gate'){input.stop();onVillage()}
     else stroke(id);
   }
-  const night=preview?preview==='night':state.timePhase==='NIGHT';
-  const rain=preview?preview==='rain':state.weather==='RAINY';
+  const night=sky.night;
+  const rain=sky.weather==='RAINY';
   useEffect(()=>{
     let stop:(()=>void)|undefined;
     function sync(){
@@ -405,7 +408,8 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         :rain?'linear-gradient(#48658030,#5588ac20)'
         :'radial-gradient(ellipse at 19% 5%, #ffdf8d36, transparent 52%), radial-gradient(ellipse, transparent 57%, #99642323)'
     }}/>
-    {night&&!rain&&state.weather==='STARFALL'&&<WeatherParticles season={state.season} weather="STARFALL"/>}
+    {night&&!rain&&sky.weather==='STARFALL'&&<WeatherParticles season={state.season} weather="STARFALL"/>}
+    {sky.weather==='CLOUDY'&&<div className="pointer-events-none absolute inset-0 bg-slate-500/20"/>}
     {rain && <WeatherParticles season={state.season} weather="RAINY"/>}
     <div ref={layer} className="absolute inset-0 pointer-events-none">
     {actors.slice().reverse().map(actor=><button key={actor.id} disabled={paused} data-actor={actor.id}
@@ -440,7 +444,7 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
         onPointerEnter={()=>{pointAt(p.index);onHoverPlot(p.index)}} onPointerLeave={()=>{pointAt(undefined);onHoverPlot(null)}}
         className="absolute pointer-events-auto cursor-pointer rounded-xl transition-shadow hover:bg-white/10 hover:ring-2 hover:ring-amber-100 focus-visible:ring-4 focus-visible:ring-yellow-300"
         style={{boxShadow:selected?'inset 0 0 0 3px #fff6ab,0 0 13px #ffd749':affected.includes(p.index)?'inset 0 0 0 3px #ffe99a':undefined,left:w/2+x*zoom,top:h/2+y*zoom,width:d*.96,height:d*Math.sin(angle)*.99,transform:'translate(-50%,-50%)'}}>
-        {night&&state.weather==='STARFALL'&&p.cropId&&CROP_MAP[p.cropId].isHybrid&&<i aria-hidden className="star-crop">✦</i>}
+        {night&&sky.weather==='STARFALL'&&p.cropId&&CROP_MAP[p.cropId].isHybrid&&<i aria-hidden className="star-crop">✦</i>}
         {(selected || mature || thirsty) && <i aria-hidden className="absolute pointer-events-none right-0 top-0 p-1 rounded-full shadow bg-[#fff9e4]">
           {selected?<b className="text-amber-700">▼</b>:mature?<Star size={14} fill="#ffcb47" color="#c17a2c"/>:<Droplet size={14} color="#377ca5" fill="#81dafa"/>}
         </i>}
@@ -452,16 +456,9 @@ export default function Garden3D({state,actionEffects,feedbacks,onClickPlot,onHo
       {state.unlockedZones<4 && <button onClick={expand}>ขยายสวน · {state.plots.filter(p=>p.zone<=state.unlockedZones).length}/24</button>}
     </div>
     {hint && <span role="status" className="absolute top-[29%] left-1/2 -translate-x-1/2 rounded-full px-4 py-2 bg-amber-50 text-amber-950 pointer-events-none whitespace-nowrap">{hint}</span>}
-    <div className="garden-weather absolute top-[128px] right-2 md:top-[78px] z-[29] flex items-center gap-1 text-sm text-[#523925]">
-      <div className="storybook-panel rounded-2xl flex md:flex-col p-1 shadow-md">
-        {([['day','เช้า',Sun],['night','ค่ำ',Moon],['rain','ฝน',CloudRain]] as const).map(([key,label,Icon])=>
-          <button key={key} title={'จำลอง'+label} aria-label={'จำลอง'+label} aria-pressed={preview===key}
-            className="p-2.5 rounded-xl aria-pressed:bg-[#f4c778] cursor-pointer" onClick={()=>setPreview(preview===key?null:key)}><Icon size={20}/></button>)}
-      </div>
-    </div>
     {!paused && <GardenStick input={input} focus={focus} tray={state.activeTool==='SEED'||state.activeTool==='DECOR'}/>}
     <output data-stats={stats} className="pointer-events-none absolute left-2 top-[136px] md:top-[78px] rounded-full bg-[#342717c9] px-3 py-1 text-xs text-white">
-      {preview?'จำลอง · '+({day:'เช้า',night:'ค่ำ',rain:'ฝน'})[preview]:'สวน 3D'} · เก็บแล้ว {state.todayStats.harvestedCount}<span className="hidden lg:inline [@media(any-pointer:coarse)]:hidden"> · WASD / ↑↓←→ เดิน · E ทำงาน</span>
+      สวนผักลูน่า · เก็บแล้ว {state.todayStats.harvestedCount}<span className="hidden lg:inline [@media(any-pointer:coarse)]:hidden"> · WASD / ↑↓←→ เดิน · E ทำงาน</span>
     </output>
     {last && <div role="status" className="absolute top-[38%] left-1/2 -translate-x-1/2 rounded-xl px-4 py-2 bg-[#fff6e4] text-[#503620] shadow pointer-events-none text-sm">{last.text}</div>}
   </div>

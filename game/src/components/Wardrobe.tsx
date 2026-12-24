@@ -46,8 +46,8 @@ export function AvatarPortrait({avatar,close=false}:{avatar:Avatar;close?:boolea
   return <ModelView kind="portrait" avatar={avatar} close={close} size={180} className="w-full h-full"/>;
 }
 
-type Props={mode:'new'|'legacy'|'edit';initial:Avatar;confirm:(a:Avatar)=>void;back:()=>void};
-export function Wardrobe({mode,initial,confirm,back}:Props){
+type Props={night:boolean;season:import('../game/types').Season;mode:'new'|'legacy'|'edit';initial:Avatar;confirm:(a:Avatar)=>void;back:()=>void};
+export function Wardrobe({night,season,mode,initial,confirm,back}:Props){
   const [a,set]=useState(initial),[part,tab]=useState<Part|'skin'|'face'|'extras'>('skin');
   const [angle,turn]=useState(-.13),[close,zoom]=useState(false),[flat,light]=useState(needsIllustration);
   const [draftName,rename]=useState(initial.name??'');
@@ -98,7 +98,7 @@ export function Wardrobe({mode,initial,confirm,back}:Props){
     return ()=>window.removeEventListener('keydown',key);
   },[back,mode,flat]);
   return <main data-wardrobe="" className="dressing" inert={finishing} aria-busy={finishing}>
-    <div className="vista"><ModelView kind="map" night={false} season="SPRING" size={960} className="w-full h-full"/></div>
+    <div className="vista"><ModelView kind="map" night={night} season={season} size={960} className="w-full h-full"/></div>
     <div aria-hidden="true" className="branches">{[0,1,2,3,4,5,6,7].map(i=><i key={i}/>)}</div>
     <div className="mirror" data-close={close} onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
       onPointerMove={e=>{if(!flat&&drag.current!==null){rotate((e.clientX-drag.current)*.018);drag.current=e.clientX}}}

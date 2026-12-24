@@ -1,3 +1,7 @@
+import {Discovery} from './components/Discovery';
+import {CROP_MAP} from './game/data';
+import {skyFor,type Preview} from './game/sky';
+import {SkyControls} from './components/SkyControls';
 import {gathering} from './game/village';
 import {Memories,StoryScene} from './components/Stories';
 import {lookup} from './game/stories';
@@ -49,7 +53,7 @@ export default function App() {
     feedbacks,
     actionEffects,
     mochiWateringBurst,
-    sleepConfirmInfo,
+    sleepConfirmInfo,discoveries,finishDiscovery,
     actions,
   } = useGameActions();
 
@@ -60,12 +64,16 @@ export default function App() {
   const [editor,setEditor]=useState<'new'|'edit'|null>(null);
   const [panel,show]=useState<Panel>();
   const [destination,guide]=useState<Destination>();
-  const [light,setLight]=useState<boolean>();
+  const [preview,setPreview]=useState<Preview>({});
+  const [skyOpen,setSkyOpen]=useState(false);
   const [version,reset]=useState(0);
-  const night=light??state.timePhase==='NIGHT';
+  const sky=skyFor(state,preview);
+  const {night}=sky;
   const garden=state.locationId==='garden';
   const [book,memories]=useState(false);
-  const blocked=menu || !!panel || state.activeModal!=='NONE' || !!sleepConfirmInfo || state.screen!=='PLAYING';
+  const discovery=discoveries[0];
+  const revealing=discovery&&CROP_MAP[discovery].isHybrid;
+  const blocked=!!revealing||menu || !!panel || state.activeModal!=='NONE' || !!sleepConfirmInfo || state.screen!=='PLAYING';
   const chapter=!blocked&&!book&&!editor&&!destination&&state.avatar?lookup(state.journal.pending[0]):undefined;
   const paused=blocked||book||!!chapter;
   function travel(to:Location,entry='entrance'){
@@ -94,7 +102,8 @@ export default function App() {
     else if(s.task==='note')show('note');
     else if(s.task)open(s.task);
   }
-  useEffect(()=>{setLight(undefined)},[state.day,state.timePhase]);
+  useEffect(()=>{setPreview({})},[state.day,state.screen==='TITLE_MENU']);
+  useEffect(()=>{setSkyOpen(false)},[state.locationId,paused]);
   if(failed)return <main className="grid h-dvh place-content-center gap-4 bg-amber-50 px-6 text-center text-amber-950">
     <h1 className="font-bold">เปิดสวน 3D ไม่สำเร็จ</h1>
     <p>ตรวจสอบการเชื่อมต่อและการรองรับ WebGL 2 ของเบราว์เซอร์ แล้วลองอีกครั้ง</p>
@@ -102,7 +111,7 @@ export default function App() {
     <button onClick={()=>downloadSave(serialize(state.screen==='TITLE_MENU'&&savedSnapshot?savedSnapshot:state))}>สำรองข้อมูลสวน</button>
   </main>;
   const legacy=!editor && state.screen==='PLAYING' && !state.avatar;
-  if(editor || legacy) return <Wardrobe mode={editor??'legacy'}
+  if(editor || legacy) return <Wardrobe night={night} season={state.season} mode={editor??'legacy'}
     initial={editor==='new'?starter:state.avatar??starter}
     back={()=>setEditor(null)}
     confirm={(avatar:Avatar)=>{
@@ -141,15 +150,15 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
+    <div data-sky={sky.phase} data-weather={sky.weather} className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
       <div className="absolute inset-0">
         {!garden ? <SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเดินทาง…</div>}>
-            <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} fail={fallback} revision={version} state={state} night={night} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
+            <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} fail={fallback} revision={version} state={state} night={night} weather={sky.weather} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
           </Suspense>
         </SceneBoundary> : <SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
-            <Garden3D actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
+            <Garden3D sky={sky} actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
               onHoverPlot={setHoveredPlotIndex} exit={fallback} fail={fallback}
               onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
               expand={actions.handleClickExpandSign}
@@ -158,7 +167,15 @@ export default function App() {
         </SceneBoundary>}
       </div>
 
+      {!paused&&garden&&!skyOpen&&<div className="garden-weather absolute top-[128px] right-2 md:top-[78px] z-[29]">
+        <SkyControls compact value={preview} change={setPreview}/>
+      </div>}
+      {!paused&&skyOpen&&<div className="absolute right-2 top-[128px] md:top-[76px] [@media(max-height:520px)]:top-[58px] z-[36] max-w-[96vw]">
+        <SkyControls value={preview} change={setPreview}/>
+        <button onClick={()=>setSkyOpen(false)} className="block ml-auto mt-1 rounded-xl bg-[#392f48ed] px-3 py-2 text-white text-xs">จำลองเฉพาะภาพและเสียง · ปิดแถบ ×</button>
+      </div>}
       {garden&&!paused&&<GardenLights id={state.rewards.club.active}/>}
+      {discovery&&<Discovery key={discovery} id={discovery} finish={finishDiscovery}/>}
       {saveError && (
         <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
           ยังไม่ได้บันทึก • {saveError}
@@ -167,16 +184,16 @@ export default function App() {
         </div>
       )}
       {/* Translucent Floating Top HUD */}
-      <TopHud openGifts={()=>actions.handleOpenModal('REWARDS')}
+      <TopHud sky={sky} toggleSky={()=>setSkyOpen(v=>!v)} skyOpen={skyOpen} openGifts={()=>actions.handleOpenModal('REWARDS')}
         state={state}
         highlightSleep={tutorialHighlightSleep}
         onRequestSleep={actions.requestSleep}
         onToggleSound={actions.handleToggleSound}
         onOpenSettings={() => actions.handleOpenModal('SETTINGS')}
-        onBackToTitle={()=>{show(undefined);onMenu(false);setLight(undefined);actions.handleBackToTitle()}}
+        onBackToTitle={()=>{show(undefined);onMenu(false);actions.handleBackToTitle()}}
       />
 
-      {state.screen==='PLAYING' && <VillageUI memories={()=>memories(true)} business={open} state={state} night={night} light={()=>setLight(!night)}
+      {state.screen==='PLAYING' && <VillageUI memories={()=>memories(true)} business={open} state={state} night={night} toggleSky={()=>setSkyOpen(v=>!v)}
         show={show} panel={panel} give={actions.greet} reset={()=>travel('plaza')}
         locate={npc=>{
           const {location,target}=findResident(npc,state.timePhase,state.locationId,!!gathering(state));
@@ -210,14 +227,14 @@ export default function App() {
       {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
         <Creek initial={state.locationId==='kitchen'?initialDish:undefined} watch={()=>travel('plaza','stall')} kitchen={creek||state.locationId==='kitchen'} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,true)} tile={actions.creekTile}
           tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
-      {book&&<Memories world state={state} act={actions.story} close={()=>memories(false)}/>}
-      {chapter&&<StoryScene key={chapter.storyId} world chapter={chapter} state={state} act={actions.story}/>}
+      {book&&<Memories night={night} world state={state} act={actions.story} close={()=>memories(false)}/>}
+      {chapter&&<StoryScene night={night} key={chapter.storyId} world chapter={chapter} state={state} act={actions.story}/>}
       {/* Active Feature Modals */}
       {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
       {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}
       {state.layoutNotice&&!paused&&<button className="absolute top-1/3 left-3 z-30 coach-inline" onClick={()=>actions.handleOpenModal('LAYOUT')}>{state.layoutNotice} · ตรวจผัง</button>}
       {state.activeModal === 'SHOP' && (
-        <ShopModal stall={()=>actions.handleOpenModal('STALL')} claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
+        <ShopModal night={night} stall={()=>actions.handleOpenModal('STALL')} claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
           state={state}
           trade={actions.trade} initialTab={shopInitialTab}
           onClose={actions.handleCloseModal}

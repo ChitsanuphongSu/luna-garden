@@ -113,6 +113,8 @@ export const HybridModal: React.FC<HybridModalProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const durationMs = prefersReduced ? 250 : 1200;
 
+    // Fetch the viewer during the existing mixing animation.
+    if(matchedRecipe&&!knownRecipe)void import('../world/CropStudy').catch(()=>{});
     setIsBreeding(true);
     setBreedingPair([cropA, cropB]);
 
@@ -146,7 +148,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
       <div className="relative overflow-hidden border-b border-[#e5d5be] bg-[#f8f0e0]">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
           <div className="flex items-center gap-4">
-            <ModelView kind="greenhouse" label="ภายในเรือนกระจกผสมพันธุ์สวนลูน่า" className="h-16 w-24 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0 hidden sm:block"/>
+            <ModelView kind="greenhouse" label="ภายในเรือนกระจกผสมพันธุ์สวนผักลูน่า" className="h-16 w-24 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0 hidden sm:block"/>
             <div>
               <h2
                 id="hybrid-modal-title"

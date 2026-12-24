@@ -27,7 +27,7 @@ export function ModelGallery(){
   return <main className="min-h-dvh bg-[#f8f2e4] text-[#553a29]">
     <div className="max-w-7xl mx-auto p-5">
       <header className="flex justify-between items-center mb-5">
-        <h1 className="text-2xl font-bold">Luna Garden · ห้องชมโมเดล</h1>
+        <h1 className="text-2xl font-bold">สวนผักลูน่า · ห้องชมโมเดล</h1>
         <a className="rounded-full bg-[#527950] px-4 py-2 text-white" href="./">กลับเข้าเกม</a>
       </header>
       <p className="mb-4">แตะโมเดลเพื่อหมุนดูทีละ 45°</p>

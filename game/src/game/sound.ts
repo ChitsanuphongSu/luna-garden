@@ -2,6 +2,7 @@ import {preferences,subscribe} from './preferences';
 class CozySoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private windNoise?:AudioBuffer;
   private buses=new Map<'music'|'ambient'|'effects',GainNode>();
   constructor(){subscribe(()=>this.mix())}
   private mix(){
@@ -83,11 +84,13 @@ class CozySoundEngine {
   garden(night:boolean,rain:boolean){
     const ctx=this.getContext();
     if(!ctx)return;
-    const noise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
-    const data=noise.getChannelData(0);
-    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    if(!this.windNoise){
+      this.windNoise=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+      const data=this.windNoise.getChannelData(0);
+      for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    }
     const source=ctx.createBufferSource();
-    source.buffer=noise;
+    source.buffer=this.windNoise;
     source.loop=true;
     // Water hiss and slow, filtered gusts share a noise source.
     const wind=ctx.createBiquadFilter(),water=ctx.createBiquadFilter();

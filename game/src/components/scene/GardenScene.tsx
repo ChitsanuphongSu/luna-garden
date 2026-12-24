@@ -635,7 +635,7 @@ export const GardenScene: React.FC<GardenSceneProps> = ({
           role="button"
           tabIndex={0}
           aria-haspopup="dialog"
-          aria-label="แผงร้านค้าสวนลูน่า คลิกเพื่อเปิดร้านค้าและยุ้งฉาง"
+          aria-label="แผงร้านค้าสวนผักลูน่า คลิกเพื่อเปิดร้านค้าและยุ้งฉาง"
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') onOpenModal('SHOP');
           }}

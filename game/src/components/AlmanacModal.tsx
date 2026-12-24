@@ -107,13 +107,13 @@ export const AlmanacModal: React.FC<AlmanacModalProps> = ({
       {/* Header with Storybook Botanical Crest */}
       <div className="flex items-center justify-between gap-4 border-b border-[#e5d5be] bg-[#f8f0e0] px-5 py-4">
         <div className="flex items-center gap-3.5">
-          <ModelView kind="crest" label="ตราสมุดภาพพันธุ์ผักสวนลูน่า" className="h-14 w-14 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0"/>
+          <ModelView kind="crest" label="ตราสมุดภาพพันธุ์พืชแห่งสวนผักลูน่า" className="h-14 w-14 rounded-2xl border-2 border-[#d7c1a3] object-cover shrink-0"/>
           <div>
             <h2
               id="almanac-modal-title"
               className="font-story text-xl font-bold text-[#46362c]"
             >
-              สมุดภาพพันธุ์ผักสวนลูน่า {ALMANAC_MILESTONES.filter(m=>m.targetCount>originalIds.size&&state.claimedMilestones.includes(m.id)).map(m=>
+              สมุดภาพพันธุ์พืชแห่งสวนผักลูน่า {ALMANAC_MILESTONES.filter(m=>m.targetCount>originalIds.size&&state.claimedMilestones.includes(m.id)).map(m=>
                 <span key={m.id} title={m.titleTh}>{m.rewardLabelTh.split(' ').pop()}</span>)}
             </h2>
             <p className="text-xs sm:text-sm text-[#665345] tabular-nums">

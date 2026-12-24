@@ -90,6 +90,8 @@ export function useGameActions() {
 
   const [shopInitialTab, setShopInitialTab] = useState<ShopTab>('SEEDS');
   const [hoveredPlotIndex, setHoveredPlotIndex] = useState<number | null>(null);
+  const [discoveries,queue]=useState<string[]>([]);
+  const finishDiscovery=useCallback(()=>queue(list=>list.slice(1)),[]);
   const [feedbacks, setFeedbacks] = useState<FloatingFeedback[]>([]);
   const [actionEffects, setActionEffects] = useState<PlotActionEffect[]>([]);
   const [mochiWateringBurst, setMochiWateringBurst] = useState<number[]>([]);
@@ -178,6 +180,12 @@ export function useGameActions() {
       const outcome = compute(prev);
       if (outcome.next !== stateRef.current) {
         if(!reading)outcome.next=unlock(recordRewards(prev,progress(prev,outcome.next)));
+        const next=outcome.next;
+        if(next.screen!=='PLAYING')queue([]);
+        else if(prev.screen==='PLAYING'&&prev.almanac!==next.almanac){
+          const fresh=CROPS.filter(c=>next.almanac[c.id]?.discovered&&!prev.almanac[c.id]?.discovered);
+          if(fresh.length)queue(list=>[...list,...fresh.map(c=>c.id)]);
+        }
         stateRef.current = outcome.next;
         setState(() => outcome.next);
       }
@@ -263,6 +271,7 @@ export function useGameActions() {
     const error = saveGame(next, replace);
     if (error) return error;
     clearTimers();
+    queue([]);
     setFeedbacks([]);
     setActionEffects([]);
     setMochiWateringBurst([]);
@@ -331,6 +340,7 @@ export function useGameActions() {
     if (!persist(stateRef.current)) return;
     setLibrary(readSaves());
     clearTimers();
+    queue([]);
     setFeedbacks([]);
     setActionEffects([]);
     setMochiWateringBurst([]);
@@ -944,7 +954,7 @@ export function useGameActions() {
     feedbacks,
     actionEffects,
     mochiWateringBurst,
-    sleepConfirmInfo,
+    sleepConfirmInfo,discoveries,finishDiscovery,
     actions: {
       story:(choice:Choice)=>{
         if(choice==='skip'){
@@ -1069,7 +1079,7 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
     const nextPlots = [...prev.plots];
     const nextHarvested = { ...prev.harvested };
     const nextAlmanac = { ...prev.almanac };
-    let newlyDiscoveredName: string | null = null;
+
     const fbList: NonNullable<ActionSideEffects['feedbacks']> = [];
     const fxList: NonNullable<ActionSideEffects['plotFx']> = [];
 
@@ -1091,7 +1101,7 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
         bestQuality: null,
       };
       if (!prevAlm.discovered) {
-        newlyDiscoveredName = c.nameTh;
+
         foundSpecial = true;
       }
       if (p.quality === 'golden' || c.isHybrid) {
@@ -1124,13 +1134,6 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
         quality: 'normal',
       };
     });
-
-    if (newlyDiscoveredName) {
-      fbList.push({
-        text: `บันทึกลงสมุดภาพแล้ว: ${newlyDiscoveredName}!`,
-        tone: 'magic',
-      });
-    }
 
     return {
       next: {

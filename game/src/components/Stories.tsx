@@ -42,8 +42,8 @@ const voices:Record<Speaker,[string,number]>={
   mochi:['#994c28',698],may:['#885289',523],ruang:['#865815',330],rose:['#ad4661',587],
   muang:['#974834',392],ton:['#3f744b',440],saithan:['#237476',494],win:['#525990',349],shopkeeper:['#624788',659]
 };
-type Props={world:boolean;state:GameState;act:(choice:Choice)=>void};
-export function StoryScene({world,state,act,chapter,replay}:{chapter:Chapter;replay?:()=>void}&Props){
+type Props={night?:boolean;world:boolean;state:GameState;act:(choice:Choice)=>void};
+export function StoryScene({world,night,state,act,chapter,replay}:{chapter:Chapter;replay?:()=>void}&Props){
   const [page,turn]=useState(0);
   const i=replay?page:state.journal.cursor;
   const [who,original]=chapter.lines[i];
@@ -62,7 +62,7 @@ export function StoryScene({world,state,act,chapter,replay}:{chapter:Chapter;rep
     chapter.trigger==='heart'||chapter.storyId==='stitch'?partner:'garden';
   const shot:Shot={avatar:state.avatar,venue:venue??'garden',speaker:who,partner:partner&&partner!=='mochi'?partner:'shopkeeper',
     mood:answer?.[2]??moodFor(chapter,i),beat:chapter.storyId+i+(answer?.[0]??''),
-    night:finale||chapter.trigger==='stars'||chapter.storyId==='moon'||chapter.storyId==='doorstep'||state.timePhase==='NIGHT'};
+    night:finale||chapter.trigger==='stars'||chapter.storyId==='moon'||chapter.storyId==='doorstep'||(night??state.timePhase==='NIGHT')};
   function reply(index:number){
     choose(index);
     act({answer:chapter.storyId,index});
@@ -108,7 +108,7 @@ export function StoryScene({world,state,act,chapter,replay}:{chapter:Chapter;rep
     </div>
   </ModalShell>;
 }
-export function Memories({world,state,act,close}:Props&{close:()=>void}){
+export function Memories({world,night,state,act,close}:Props&{close:()=>void}){
   const [read,open]=useState<Chapter>();
   const j=state.journal;
   const event=today(state);
@@ -126,7 +126,7 @@ export function Memories({world,state,act,close}:Props&{close:()=>void}){
         <Album state={state} act={act} open={open}/>
       </section>
     </ModalShell>
-    {read&&<StoryScene world={world} state={state} act={act} chapter={read} replay={()=>open(undefined)}/>}
+    {read&&<StoryScene night={night} world={world} state={state} act={act} chapter={read} replay={()=>open(undefined)}/>}
   </>;
 }
 

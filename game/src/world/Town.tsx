@@ -25,7 +25,7 @@ import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
 export type Stop=Point & {dish?:Recipe;tile?:number;name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'festival'|'enterKitchen'|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
-type Props={effects:PlotActionEffect[];message?:string;tool:(t:ToolId)=>void;seed:(id:string)=>void;fail:()=>void;revision:number;state:GameState;paused:boolean;night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
+type Props={effects:PlotActionEffect[];message?:string;tool:(t:ToolId)=>void;seed:(id:string)=>void;fail:()=>void;revision:number;state:GameState;paused:boolean;weather:GameState['weather'];night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
   const list:Stop[]=[];
@@ -111,14 +111,15 @@ export default function Town(props:Props){
   },[props.destination,outside,site]);
   useEffect(()=>{
     if(!state.soundEnabled||(!outside&&!creek))return;
-    return soundFX.garden(night,state.weather==='RAINY');
-  },[night,outside,creek,state.soundEnabled,state.weather]);
+    return soundFX.garden(night,props.weather==='RAINY');
+  },[night,outside,creek,state.soundEnabled,props.weather]);
   return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
     <div key={props.revision} className="town-fade"/>
-    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={low?.8:[.8,1.25]} gl={{antialias:true}} shadows={{type:T.PCFShadowMap}}>
+    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={low?.8:quality==='auto'&&outside?[.8,1]:[.8,1.25]} gl={{antialias:!low}} shadows={{type:T.PCFShadowMap}}>
       <Scene {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
     </Canvas>
-    {(outside||creek) && state.weather==='RAINY' && <WeatherParticles season={state.season} weather="RAINY"/>}
+    {(outside||creek)&&(props.weather==='RAINY'||night&&props.weather==='STARFALL')&&
+      <WeatherParticles season={state.season} weather={props.weather}/>}
     <output ref={sign} className="town-route" hidden/>
     {site.list.map((s,i)=><button key={s.name} ref={b=>{buttons.current[i]=b}} disabled={paused}
       data-stop={s.door??s.npc??s.dish??s.task??s.tile} data-tile={s.tile} data-focus={i===active} className={'town-stop'+(s.npc?' villager':'')}
@@ -137,7 +138,7 @@ function animate(rig:Rig,p:Point,yaw:number,t:number,walk:boolean,outside:boolea
   rig.legs.forEach((leg,i)=>leg.rotation.x=walk?.58*Math.sin(t*13+i*Math.PI):0);
   rig.torso.position.y=.5+(walk?.045*Math.abs(Math.sin(t*13)):0);
 }
-function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
+function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
   sign:React.RefObject<HTMLOutputElement|null>;site:ReturnType<typeof stations>;buttons:React.RefObject<(HTMLButtonElement|null)[]>;input:Direction;
   wide:boolean;set:(i?:number)=>void;aim:React.MutableRefObject<number|undefined>;
 }){
@@ -145,7 +146,8 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const insideKitchen=location==='kitchen';
   const creek=location==='creek',terrain=creek?'creek':!outside;
   const {quality}=usePreferences();
-  const shadow=quality==='low'?512:quality==='medium'||(quality==='auto'&&size.width<900)?1024:2048;
+  const shadow=quality==='low'?512:quality==='high'?2048:1024;
+  const sun=useRef<T.DirectionalLight>(null);
   useEffect(()=>{
     const canvas=gl.domElement;
     canvas.addEventListener('webglcontextlost',fail);
@@ -163,6 +165,10 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze,event,joined),[event,joined,creek,insideKitchen,night,state.season,breeze]);
   const interior=useMemo(()=>location==='plaza'?null:location==='creek'?riverside(night,state.season,breeze):room(location,night),[location,night,state.season,breeze]);
   const landscape=interior??plaza;
+  // The sun and building footprints are fixed. Refresh moving silhouettes at a
+  // lower cadence, but always repopulate the depth texture on a scene change.
+  const shadowAt=useRef(-Infinity);
+  useEffect(()=>{shadowAt.current=-Infinity},[landscape,shadow,night,paused]);
   const scenery=creek?landscape:plaza;
   const view=useMemo(()=>sightline(scenery),[scenery]);
   const guests=useMemo(()=>Array.from(site.paths.keys(),s=>{
@@ -204,6 +210,10 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
   const point=useMemo(()=>new T.Vector3(),[]);
   useFrame(({clock},elapsed)=>{
     const dt=Math.min(.06,elapsed),t=reduced?0:clock.elapsedTime;
+    if(sun.current&&quality!=='high'&&outside&&clock.elapsedTime>=shadowAt.current){
+      sun.current.shadow.needsUpdate=true;
+      shadowAt.current=clock.elapsedTime+(quality==='low'?.4:.2);
+    }
     if(creek)breeze.value=t;
     if(outside && drops.current){
       breeze.value=t;
@@ -395,6 +405,13 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
     camera.position.set(m.x+m.angle,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
     camera.zoom=scale*(wide?1:m.zoom);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     if(outside||creek)view(farmer.base.position,mochi.base.position);
+    // Cull whole rigs beyond the camera instead of testing every outfit part.
+    for(const guest of guests){
+      point.copy(guest.rig.base.position);
+      point.y+=1;
+      point.project(camera);
+      guest.rig.base.visible=Math.abs(point.x)<1+3*camera.zoom/w&&Math.abs(point.y)<1+4*camera.zoom/h;
+    }
     const placed:{x:number;y:number;width:number}[]=[];
     list.forEach((s,i)=>{
       const el=buttons.current[i];if(!el)return;
@@ -443,7 +460,7 @@ function Scene({fail,effects,revision,state,site,sign,buttons,input,wide,paused,
     {creek&&night&&<pointLight position={[-1,2,-1]} intensity={11} distance={6} color="#ffa758"/>}
     <color attach="background" args={[night?'#232145':outside?'#86b075':'#705156']}/>
     <hemisphereLight intensity={night?.92:1.86} color={night?'#b4bcff':'#fff9ef'} groundColor={night?'#8463b8':'#ffd59d'}/>
-    <directionalLight position={[-7,14,6]} intensity={night?.79:2.04} color={night?'#a7acff':'#fff0d4'} castShadow
+    <directionalLight ref={sun} shadow-autoUpdate={!outside||quality==='high'} position={[-7,14,6]} intensity={night?.79:weather==='RAINY'?1.06:weather==='CLOUDY'?1.42:2.04} color={night?'#a7acff':weather==='RAINY'?'#c4deff':'#fff0d4'} castShadow
       key={shadow} shadow-mapSize={[shadow,shadow]} shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={21} shadow-camera-bottom={-21} shadow-normalBias={.035} shadow-bias={-.00012}/>
     {night && outside && <pointLight position={[11.3,2.8,-10.6]} intensity={11} distance={5.8} color="#69eaff"/>}
     {night && outside && [[-8,-4],[5,-3],[6,7],[-6,7],[11,0],[-2,-5]].map(([x,z])=>

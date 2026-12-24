@@ -46,6 +46,7 @@ import { CropIllustration, PetSprite } from './StorybookArt';
 type ShopSubTab = 'MARKET' | 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
 
 interface ShopModalProps {
+  night:boolean;
   state: GameState;
   stall:()=>void;
   trade:Trade;
@@ -64,7 +65,7 @@ interface ShopModalProps {
 
 export const ShopModal: React.FC<ShopModalProps> = ({
   state,
-  stall,trade,initialTab = 'SEEDS',
+  night,stall,trade,initialTab = 'SEEDS',
   onClose,
   onBuySeed,
   onBuyFertilizer,
@@ -220,7 +221,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             <button className="w-full rounded-2xl bg-[#557c48] text-white font-bold py-3 mb-2 cursor-pointer" onClick={stall}>
               แผงขายทิศใต้ · {state.business.plots.length?'จัดสินค้าจากครัว':'ขยายสวนริมห้วย'}
             </button>
-            <Market state={state} trade={trade}/>
+            <Market night={night} state={state} trade={trade}/>
           </>}
           {/* TAB 1: SEEDS & FERTILIZER */}
           {tab === 'SEEDS' && (
@@ -571,7 +572,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           {tab === 'PETS' && (
             <div className="space-y-4">
               <div className="flex items-center gap-4 rounded-2xl border border-[#e3d2ba] bg-[#fbf5e6] p-4">
-                <ModelView kind="pet" id="mochi" label="น้องกระต่ายโมจิในสวนลูน่า" className="h-18 w-18 rounded-2xl border border-[#d7c1a3] object-cover shrink-0"/>
+                <ModelView kind="pet" id="mochi" label="น้องกระต่ายโมจิในสวนผักลูน่า" className="h-18 w-18 rounded-2xl border border-[#d7c1a3] object-cover shrink-0"/>
                 <div>
                   <h3 className="font-story text-base font-bold text-[#46362c]">
                     เพื่อนรักสี่ขาแห่งสวนผักลูน่า

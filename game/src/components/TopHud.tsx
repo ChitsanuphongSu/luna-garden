@@ -8,6 +8,9 @@ import { GameState, TimePhase } from '../game/types';
 import { WeatherIcon } from './StorybookArt';
 
 interface TopHudProps {
+  sky:import('../game/sky').Sky;
+  toggleSky:()=>void;
+  skyOpen:boolean;
   state: GameState;
   highlightSleep?: boolean;
   onRequestSleep: () => void;
@@ -31,7 +34,7 @@ const DAY_ARC_POS: Record<TimePhase, { x: number; y: number; isMoon: boolean }> 
  * - Responsive 2-row layout on 390px mobile, all touch targets >= 44px, all text >= 12px
  */
 export const TopHud: React.FC<TopHudProps> = ({
-  state,
+  state,sky,toggleSky,skyOpen,
   highlightSleep = false,
   onRequestSleep,
   openGifts,onToggleSound,
@@ -39,13 +42,13 @@ export const TopHud: React.FC<TopHudProps> = ({
   onBackToTitle,
 }) => {
   const season = SEASON_INFO[state.season];
-  const timeInfo = TIME_PHASE_INFO[state.timePhase];
-  const weather = WEATHER_INFO[state.weather];
+  const timeInfo = TIME_PHASE_INFO[sky.phase];
+  const weather = WEATHER_INFO[sky.weather];
   const tomorrow = WEATHER_INFO[state.tomorrowWeather];
   const energyPct = Math.round((state.energy / Math.max(1, state.maxEnergy)) * 100);
   const lowEnergy = energyPct <= 20;
-  const isNight = state.timePhase === 'NIGHT';
-  const arc = DAY_ARC_POS[state.timePhase];
+  const isNight = sky.phase === 'NIGHT';
+  const arc = DAY_ARC_POS[sky.phase];
 
   const textTone = isNight
     ? 'text-[#fdfbf4] hud-text-night'
@@ -102,16 +105,16 @@ export const TopHud: React.FC<TopHudProps> = ({
           <span aria-hidden="true" className="opacity-50">·</span>
 
           {/* Current Weather + Tomorrow Forecast */}
-          <span
-            className="inline-flex items-center gap-1 font-medium whitespace-nowrap"
-            title={`${weather.effectTh} | พยากรณ์พรุ่งนี้: ${tomorrow.nameTh}`}
+          <button aria-label="ปรับแสงและอากาศ" aria-expanded={skyOpen} onClick={toggleSky}
+            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap rounded-xl bg-white/20 px-1.5 min-h-8"
+            title={`${sky.simulated?'อากาศจริง '+WEATHER_INFO[state.weather].nameTh:weather.effectTh} | พยากรณ์พรุ่งนี้: ${tomorrow.nameTh}`}
           >
-            <WeatherIcon weather={state.weather} size={18} />
-            <span>{weather.nameTh}</span>
+            <WeatherIcon weather={sky.weather} size={18} />
+            <span>{sky.simulated?'จำลอง · ':''}{weather.nameTh} ▾</span>
             <span className={`hidden lg:inline text-xs ${subTone}`}>
               (พรุ่งนี้: {tomorrow.nameTh})
             </span>
-          </span>
+          </button>
         </div>
 
         {/* Row 2 (Right on Desktop): Energy · Coins · Audio · Settings · Sleep */}
@@ -220,7 +223,7 @@ export const TopHud: React.FC<TopHudProps> = ({
       </div>
 
       {/* C-3: Gentle non-blocking night sleep hint */}
-      {isNight && (
+      {state.timePhase==='NIGHT' && !sky.simulated && (
         <div className="mx-auto mt-1.5 hidden md:flex w-full max-w-[1440px] justify-end">
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#f5d57e]/50 bg-[#1f264c]/85 px-3 py-1 text-xs font-medium text-[#fdf6e2] shadow-sm">
             <Moon className="h-3.5 w-3.5 text-[#fce488] shrink-0" />

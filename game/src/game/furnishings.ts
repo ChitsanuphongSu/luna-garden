@@ -1,6 +1,6 @@
 import type {DecorDef} from './types';
 
-export const collections=['สวนลูน่า','คาเฟ่กระต่าย','คืนพระจันทร์','แคมป์สน','โรงช่าง','ของขวัญชาวบ้าน'];
+export const collections=['สวนผักลูน่า','คาเฟ่กระต่าย','คืนพระจันทร์','แคมป์สน','โรงช่าง','ของขวัญชาวบ้าน'];
 type Entry=[string,string,number,number,string,number?];
 const catalog:Entry[]=[
  ['tea','โต๊ะชาน้ำผึ้ง',260,1,'🫖'],['bunny_seat','เก้าอี้หูกระต่าย',140,1,'🐰'],

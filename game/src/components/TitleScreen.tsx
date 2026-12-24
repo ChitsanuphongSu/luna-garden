@@ -57,7 +57,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
 
           <p className="text-xs font-medium text-[#8a6d56] tracking-wide">
-            Luna Garden · นิทานสวนผัก 4 ฤดูกาล
+            Luna Garden · สวนสี่ฤดู
           </p>
           <h1
             className="font-story mt-1.5 text-4xl sm:text-5xl font-bold text-[#46362c]"
@@ -90,7 +90,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             >
               <Play className="h-4 w-4 fill-current" />
               <span><span>{hasSave ? 'เข้าสวนต่อจากเดิม' : 'เริ่มปลูกผักเลย'}</span>
-                {hasSave&&savedState&&<small className="block leading-relaxed">วันที่ {savedState.day} · <bdi>{savedState.avatar?.name||'ชาวสวนลูน่า'}</bdi></small>}
+                {hasSave&&savedState&&<small className="block leading-relaxed">วันที่ {savedState.day} · <bdi>{savedState.avatar?.name||'ชาวสวน'}</bdi></small>}
               </span>
             </button>
 

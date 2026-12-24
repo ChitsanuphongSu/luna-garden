@@ -88,7 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <strong>บัวรดน้ำ (3)</strong> ให้ชุ่มชื้นทุกวัน (ผักนอกฤดูปลูกได้ แต่เมล็ดราคา ×{GAME_ECONOMY.offSeasonSeedMultiplier} และโตช้าลง +1 วัน)
           </p>
           <p>
-            2. เมื่อทำสวนเสร็จหรือค่ำแล้ว กด <strong>เข้านอนข้ามวัน</strong> (หรือคลิกกระท่อมลูน่า) ผักที่รดน้ำไว้จะโตขึ้นในเช้าวันใหม่ วันฝนตกดินจะชุ่มน้ำอัตโนมัติ!
+            2. แตะสภาพอากาศบนแถบด้านบนเพื่อจำลองแสงและเสียงทุกพื้นที่จนขึ้นวันใหม่ การจำลองไม่มีผลต่อการรดน้ำหรือกิจวัตรชาวบ้าน<br/>เมื่อทำสวนเสร็จหรือค่ำแล้ว กด <strong>เข้านอนข้ามวัน</strong> (หรือคลิกกระท่อมลูน่า) ผักที่รดน้ำไว้จะโตขึ้นในเช้าวันใหม่ วันฝนตกดินจะชุ่มน้ำอัตโนมัติ!
           </p>
           <p>
             3. ส่งผักตาม <strong>ออเดอร์ชาวบ้าน</strong> เพื่อรับโบนัส หรือนำผักพื้นฐาน 2 ชนิดเข้า{' '}
@@ -155,7 +155,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </button>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ecc9be] bg-[#fdf5f2] px-4 py-3">
           <div>
-            <div className="font-semibold text-[#8c4028]">เริ่มสวนลูน่าใหม่ทั้งหมด</div>
+            <div className="font-semibold text-[#8c4028]">เริ่มสวนผักลูน่าใหม่ทั้งหมด</div>
             <div className="text-xs text-[#804838]">
               สำรองสวนนี้ไว้ก่อนเริ่มวันที่ 1 กู้คืนได้จากหน้าปก
             </div>

@@ -345,7 +345,7 @@ const originals:Omit<CropDef,'modelId'|'rarity'|'unlockRule'>[] = [
     growDays: 6,
     seedPrice: 131,
     sellPrice: 375,
-    description: 'เปลือกสีครีมมุกเรืองแสงนวลๆ ยามค่ำคืน เป็นสัญลักษณ์ของสวนลูน่า',
+    description: 'เปลือกสีครีมมุกเรืองแสงนวลๆ ยามค่ำคืน เป็นสัญลักษณ์ของสวนผักลูน่า',
     riddle: 'ผักส้มกลมแห่งฤดูใบไม้ร่วงจับคู่ฝักทองแห่งฤดูร้อน สุกงามใต้แสงจันทร์เต็มดวง',
     parents: ['pumpkin', 'corn'],
     palette: { primary: '#f6e4ad', secondary: '#fff8de', leaf: '#75a68e', accent: '#e0b354' },
@@ -443,7 +443,7 @@ const originals:Omit<CropDef,'modelId'|'rarity'|'unlockRule'>[] = [
     growDays: 6,
     seedPrice: 102,
     sellPrice: 290,
-    description: 'พันธุ์ผักในตำนานแห่งสวนลูน่า ผลิบานเป็นสีม่วงครามและทองจันทร์เสี้ยว',
+    description: 'พันธุ์ผักในตำนานแห่งสวนผักลูน่า ผลิบานเป็นสีม่วงครามและทองจันทร์เสี้ยว',
     riddle: 'หัวม่วงของฤดูใบไม้ร่วงพบเบอร์รีของคืนฤดูหนาว ดอกไม้หนึ่งเดียวที่บานเฉพาะแสงจันทร์',
     parents: ['sweet_potato', 'winter_berry'],
     palette: { primary: '#9f8fd6', secondary: '#e4dcf8', leaf: '#6da89a', accent: '#f7d56c' },
@@ -486,7 +486,7 @@ export const TOOL_UPGRADES = {
     },
     {
       level: 3 as const,
-      nameTh: 'ตะกร้าทองสวนลูน่า',
+      nameTh: 'ตะกร้าทองสวนผักลูน่า',
       descTh: `เก็บ 3×3 แปลง + ขายแพงขึ้น ${Math.round(GAME_ECONOMY.basketLv3SellBonus * 100)}% + โอกาสเกรดดาว +${Math.round(GAME_ECONOMY.basketLv3GoldenBonus * 100)}%`,
       price: 1350,
     },
@@ -637,7 +637,7 @@ export const ALMANAC_MILESTONES: AlmanacMilestone[] = [
   {
     id: 'm_22',
     targetCount: 22,
-    titleTh: 'ตำนานสวนลูน่า · ชุดดั้งเดิม',
+    titleTh: 'ตำนานสวนผักลูน่า · ชุดดั้งเดิม',
     rewardLabelTh: '+2,250 เหรียญ · เมล็ดบุปผาผักลูน่า ×4',
     rewardCoins: 2250,
     rewardSeedId: 'luna_blossom',
@@ -656,7 +656,7 @@ export const CUSTOMERS = [
     avatarKey: 'grandma' as const,
     greetings: [
       'วันนี้ยายอยากอบพายผักสดๆ ให้เด็กๆ จ้ะ',
-      'ผักจากสวนลูน่าหวานกรอบถูกใจยายที่สุดเลย',
+      'ผักจากสวนผักลูน่าหวานกรอบถูกใจยายที่สุดเลย',
     ],
   },
   {
@@ -674,7 +674,7 @@ export const CUSTOMERS = [
     avatarKey: 'duck' as const,
     greetings: [
       'อยากได้ผักสีน่ารักๆ ไปจัดจานสลัดวันนี้จังเลยก้าบ!',
-      'เมนูสลัดประจำฤดูกาลขาดผักจากสวนลูน่าไม่ได้เลย',
+      'เมนูสลัดประจำฤดูกาลขาดผักจากสวนผักลูน่าไม่ได้เลย',
     ],
   },
   {

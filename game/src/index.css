@@ -566,3 +566,12 @@
   .luna-cover h1 {font-size:30px}
   .luna-cover main :is(.mt-6,.mt-5) {margin-top:10px}
 }
+
+@media (prefers-reduced-motion:no-preference){
+  .new-specimen {animation:unfold-crop .48s ease-out both}
+  @keyframes unfold-crop {
+    from {transform:scale(.35) rotate(-12deg);opacity:0}
+    70% {transform:scale(1.08) rotate(4deg)}
+    to {transform:scale(1)}
+  }
+}

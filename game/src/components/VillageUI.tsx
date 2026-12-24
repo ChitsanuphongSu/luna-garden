@@ -7,7 +7,7 @@ import {JobBoard} from './JobBoard';
 import {current,jobIds,jobs,type JobHandler} from '../game/lessons';
 import {AvatarPortrait} from './Wardrobe';
 import {useEffect,useState} from 'react';
-import {Map,BookHeart,Sun,Moon,Home,X} from 'lucide-react';
+import {Map,BookHeart,CloudSun,Home,X} from 'lucide-react';
 import {ModalShell} from './ModalShell';
 import {CROPS,CROP_MAP} from '../game/data';
 import {residents} from '../game/residents';
@@ -41,10 +41,10 @@ type Props={
   memories:()=>void;
   business:(tab:'CREEK'|'STALL'|'COMMUNITY')=>void;
   job:JobHandler;
-  state:GameState;night:boolean;light:()=>void;panel?:Panel;show:(p?:Panel)=>void;
+  state:GameState;night:boolean;toggleSky:()=>void;panel?:Panel;show:(p?:Panel)=>void;
   locate:(id:Villager)=>void;visit:(d?:Door|'market',quick?:boolean)=>void;give:(id:Villager,g:Gift)=>void;reset:()=>void;
 }
-export function VillageUI({memories,business,job,state,night,light,panel,show,locate,visit,give,reset}:Props){
+export function VillageUI({memories,business,job,state,night,toggleSky,panel,show,locate,visit,give,reset}:Props){
   const [gift,pick]=useState<Gift>();
   const [previous,remember]=useState(state.bonds);
   // Retain the pre-conversation rank until the dialog closes.
@@ -77,7 +77,7 @@ export function VillageUI({memories,business,job,state,night,light,panel,show,lo
       <button onClick={()=>show('map')} aria-label="แผนที่หมู่บ้าน"><Map size={19}/><span>{where==='garden'?'หมู่บ้าน':label}</span></button>
       <button onClick={()=>show('book')} aria-label="สมุดชาวบ้าน"><BookHeart size={20}/>{(today(state)||state.journal.claimed.length>state.journal.seen.length+state.journal.skipped.length)&&<span aria-hidden>✦</span>}</button>
       {where!=='garden' && <>
-        <button onClick={light} aria-label={night?'ดูแสงกลางวัน':'ดูแสงกลางคืน'}>{night?<Sun size={19}/>:<Moon size={19}/>}</button>
+        <button onClick={toggleSky} aria-label="จำลองบรรยากาศ"><CloudSun size={19}/></button>
         <button onClick={reset} aria-label="กลับลานน้ำพุ"><Home size={19}/></button>
       </>}
     </nav>

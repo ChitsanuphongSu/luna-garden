@@ -11,7 +11,7 @@ function dailyHint(state:GameState){
   const hidden=HYBRID_CROPS.filter(c=>!state.almanac[c.id]?.discovered);
   return hidden.length?hidden[(state.day-1)%hidden.length].riddle:'ค้นพบพันธุ์ผสมครบแล้ว';
 }
-export function Market({state,trade}:{state:GameState;trade:Trade}){
+export function Market({state,trade,night}:{state:GameState;trade:Trade;night:boolean}){
  const [receipt,setReceipt]=useState('');
  const [section,show]=useState('all');
  const local:Record<string,string>={win:'bread',rose:'flowers',ton:'ton',muang:'muang'};
@@ -20,7 +20,7 @@ export function Market({state,trade}:{state:GameState;trade:Trade}){
     <p>{dailyHint(state)}</p></div></aside>;
  const all=offers(state).sort((a,b)=>Number(b.key===featured)-Number(a.key===featured));
 
- const night=state.timePhase==='NIGHT';
+
  return <section className="bazaar" data-night={night}>
    <header><Store size={32}/><div><h3>ตลาดชุมชน · วันที่ {state.day}</h3>
     <p>{visiting(state.day)?'พ่อค้ามาถึงแล้ว · ':''}พ่อค้าแวะวันที่ 3 และ 6 ของฤดู · กลับมาวันที่ {nextVisit(state.day)}</p></div></header>
