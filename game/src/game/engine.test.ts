@@ -11,6 +11,7 @@ import {
 import {
   CURRENT_SAVE_VERSION,
   advanceToNextDay,
+  refreshOrder,
   computeSellAllPlan,
   consumeHarvestedCrop,
   createNewGameState,
@@ -146,7 +147,7 @@ describe('advanceToNextDay', () => {
       quality: 'normal',
     };
 
-    const next = withFixedRandom(0.99, () => advanceToNextDay(state));
+    const next = withFixedRandom(0.99, () => advanceToNextDay({ ...state, screen: 'PLAYING' }));
     assert.equal(next.day, 2);
     assert.equal(next.dayOfSeason, 2);
     assert.equal(next.screen, 'DAY_SUMMARY');
@@ -165,7 +166,7 @@ describe('advanceToNextDay', () => {
     state.tomorrowWeather = 'RAINY';
     state.plots[0] = { ...state.plots[0], tilled: true, watered: false };
 
-    const next = withFixedRandom(0.5, () => advanceToNextDay(state));
+    const next = withFixedRandom(0.5, () => advanceToNextDay({ ...state, screen: 'PLAYING' }));
     assert.equal(next.season, 'SUMMER');
     assert.equal(next.dayOfSeason, 1);
     assert.equal(next.weather, 'RAINY');
@@ -183,7 +184,7 @@ describe('advanceToNextDay', () => {
     // Empty tilled plot should NOT be watered by Mochi when an immature planted plot exists
     state.plots[0] = { ...state.plots[0], tilled: true, watered: false, cropId: null };
     // Starter plot 7 has immature carrot (1/3)
-    const next = withFixedRandom(0.9, () => advanceToNextDay(state));
+    const next = withFixedRandom(0.9, () => advanceToNextDay({ ...state, screen: 'PLAYING' }));
 
     assert.equal(next.coins, startCoins + GAME_ECONOMY.pangpondMorningCoins);
     assert.ok(next.lastDaySummary?.mochiWateredPlots.includes(7));
@@ -333,12 +334,12 @@ describe('Mochi lessons and noticeboard',()=>{
     assert.equal(tip(s).step,'water');
     for(const p of s.plots)p.watered=true;
     s.tomorrowWeather='RAINY';
-    assert.equal(tip(advanceToNextDay(s)).step,'sleep');
+    assert.equal(tip(advanceToNextDay({ ...s, screen: 'PLAYING' })).step,'sleep');
     s.tomorrowWeather='SUNNY';
-    const next=advanceToNextDay(s);
+    const next=advanceToNextDay({ ...s, screen: 'PLAYING' });
     assert.equal(tip(next).step,'sleep');
     s.plots[7].fertilized=true;
-    assert.equal(tip(advanceToNextDay(s)).index,7);
+    assert.equal(tip(advanceToNextDay({ ...s, screen: 'PLAYING' })).index,7);
   });
   it('counts only new harvests, persists the seven-day deadline through a season and ignores old rounds',()=>{
     const s=start();s.day=7;
@@ -445,7 +446,7 @@ describe('Phase L collection and village market',()=>{
     const reloaded=migrateSave(s);
     assert.deepEqual(offers(reloaded),offers(s));
     assert.equal(trade(reloaded,'flowers',1),reloaded);
-    const tomorrow=advanceToNextDay(reloaded);
+    const tomorrow=advanceToNextDay({ ...reloaded, screen: 'PLAYING' });
     assert.equal(trade(tomorrow,'flowers',1),tomorrow);
     assert.equal(offers(tomorrow).find(o=>o.key==='flowers')!.left,3);
     assert.equal(trade({...s,coins:0},'bread',1).coins,0);
@@ -468,7 +469,7 @@ describe('Phase L collection and village market',()=>{
     assert.equal(delivered.harvested.carrot.golden,0);
     assert.equal(delivered.harvested.cabbage.normal,0);
     assert.equal(trade(delivered,'deliver',1),delivered);
-    assert.ok(migrateSave(advanceToNextDay(delivered)).market.kitchen);
+    assert.ok(migrateSave(advanceToNextDay({ ...delivered, screen: 'PLAYING' })).market.kitchen);
   });
 });
 
@@ -487,7 +488,7 @@ describe('Phase M gifts, companions and garden plans',()=>{
      assert.equal(gifts(day)[0].name,'ของขวัญวันที่ '+(i+1)+' จาก 7');
      s=reward(day,'visit','claim',date);
      assert.equal(reward(s,'visit','claim',date),s);
-     s=migrateSave(advanceToNextDay(s));
+     s=migrateSave(advanceToNextDay({ ...s, screen: 'PLAYING' }));
      assert.equal(s.rewards.visits,i+1);
      assert.equal(reward(s,'visit','claim',date),s);
      assert.equal(refresh(s,date-1),s);
@@ -521,7 +522,7 @@ describe('Phase M gifts, companions and garden plans',()=>{
    assert.equal(t.rewards.bonus,2);
    const got=reward(t,'bonus','claim',date);
    assert.equal(got.fertilizerCount,s.fertilizerCount+1);
-   const saved=migrateSave(advanceToNextDay(got));
+   const saved=migrateSave(advanceToNextDay({ ...got, screen: 'PLAYING' }));
    assert.equal(reward(saved,'bonus','claim',date),saved);
  });
  it('applies species skills to eligible beds only and boosts at heart ten',()=>{
@@ -654,7 +655,7 @@ describe('Phase N.2 • optional garden club',()=>{
    const other=nurseryChoice(saved)!.id;
    assert.notEqual(other,id);
    assert.equal(redeem(saved,other),saved);
-   const b=advanceToNextDay(saved);
+   const b=advanceToNextDay({ ...saved, screen: 'PLAYING' });
    assert.equal(redeem(b,id),b);
    b.seeds[id]=0;
    b.plots[0].cropId=id;
@@ -740,4 +741,43 @@ describe('shared sky preview',()=>{
     assert.deepEqual(skyFor(state,{}),{phase:'AFTERNOON',night:false,weather:'RAINY',simulated:false});
     assert.equal(skyFor(state,{time:'NIGHT'}).weather,'RAINY');
   });
+});
+
+it('ignores sleep at the title and repeated sleep during the summary', () => {
+  const title = createNewGameState();
+  assert.equal(advanceToNextDay(title), title);
+  const summary = advanceToNextDay({ ...title, screen: 'PLAYING' });
+  assert.equal(summary.day, title.day + 1);
+  assert.equal(summary.screen, 'DAY_SUMMARY');
+  assert.equal(advanceToNextDay(summary), summary);
+});
+
+it('keeps order IDs unique at a fixed clock and skips a loaded collision', t => {
+  t.mock.method(Date, 'now', () => 42);
+  const state = withFixedRandom(0, createNewGameState);
+  assert.equal(new Set(state.orders.map(o => o.id)).size, 3);
+  const sequence = Number(state.orders[2].id.split('_').at(-1));
+  state.orders[0].id = 'ord_42_' + (sequence + 1);
+  const next = generateCustomerOrder(state.season, [], 1, state.orders);
+  assert.ok(!state.orders.some(o => o.id === next.id));
+});
+
+it('repairs duplicate IDs on import and preserves them on the next load', () => {
+  const state = createNewGameState();
+  state.orders[1].id = state.orders[0].id;
+  const restored = migrateSave(state);
+  assert.equal(new Set(restored.orders.map(o => o.id)).size, 3);
+  assert.deepEqual(migrateSave(restored).orders, restored.orders);
+});
+
+it('refresh charges once, excludes current customers and ignores stale IDs', () => {
+  const state = createNewGameState();
+  const id = state.orders[0].id;
+  const next = withFixedRandom(0, () => refreshOrder(state, id));
+  assert.equal(next.coins, state.coins - GAME_ECONOMY.orderRefreshCost);
+  assert.ok(!state.orders.some(o => o.avatarKey === next.orders[0].avatarKey));
+  assert.deepEqual(next.orders.slice(1), state.orders.slice(1));
+  assert.equal(refreshOrder(next, id), next);
+  const poor = { ...state, coins: 0 };
+  assert.equal(refreshOrder(poor, id), poor);
 });

@@ -69,7 +69,7 @@ test('fertilized watered plots grow twice and roll gold under starfall, locked b
   const rng=Math.random;
   try{
     Math.random=()=>.01;
-    const next=advanceToNextDay(s);
+    const next=advanceToNextDay({ ...s, screen: 'PLAYING' });
     assert.equal(next.plots[7].growthDays,3);
     assert.equal(next.plots[7].quality,'golden');
     assert.deepEqual(next.plots[23],s.plots[23]);

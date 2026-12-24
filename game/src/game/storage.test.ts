@@ -2,7 +2,7 @@ import {nameInfo,normalizeAvatar,starter,randomAvatar,starterFor,wardrobe,keys} 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { advanceToNextDay, createNewGameState, placeDecor, SAVE_STORAGE_KEY as main, LEGACY_SAVE_STORAGE_KEY as legacy } from './engine';
-import { parseSave, readSaves, saveGame, serialize } from './storage';
+import { SaveSession, parseSave, readSaves, saveGame, serialize } from './storage';
 import { summarizeDays } from '../../scripts/progress';
 
 class Memory {
@@ -28,7 +28,7 @@ function fixture(version: number, sleep = false) {
   game.ownedDecors = ['rose_arch'];
   game.placedDecors = ['rose_arch'];
   game.decorSlots = { slot_4: 'rose_arch' };
-  return JSON.stringify({ ...(sleep ? advanceToNextDay(game) : game),
+  return JSON.stringify({ ...(sleep ? advanceToNextDay({ ...game, screen: 'PLAYING' }) : game),
     avatar: undefined, locationId: undefined, spawnId: undefined,
     saveVersion: version, decorSlots: version === 1 ? undefined : game.decorSlots });
 }
@@ -199,7 +199,7 @@ it('keeps a Thai name and layered accessories through saving, sleeping and reloa
   game.avatar={...starterFor('girl'),name:'  น้ำ  ฟ้า  ',accessories:{
     glasses:{style:1,color:0},clip:{style:2,color:3},scarf:{style:1,color:4},bag:{style:2,color:9}
   }};
-  const copy=parseSave(serialize(advanceToNextDay(game)));
+  const copy=parseSave(serialize(advanceToNextDay({ ...game, screen: 'PLAYING' })));
   assert.ok(copy.status==='ok');
   assert.deepEqual(copy.state.avatar,{...game.avatar,name:'น้ำ ฟ้า'});
   assert.equal(nameInfo('กิ้'.repeat(17)).name,'กิ้'.repeat(16));
@@ -217,4 +217,114 @@ it('ignores bad accessory IDs and unknown slots while preserving valid items and
   }}));
   assert.deepEqual(normalizeAvatar(input),{...old,accessories:{bag:{style:1,color:6},glasses:{style:2,color:0}}});
   assert.deepEqual(normalizeAvatar({...old,accessories:{}}),old);
+});
+
+it('drops obsolete stock keys in v1 through v3 while retaining known crops', () => {
+  for (const version of [1, 2, 3]) {
+    const data = JSON.parse(fixture(version));
+    for (const field of ['seeds', 'harvested', 'almanac']) data[field].obsolete = 9;
+    const loaded = parseSave(JSON.stringify(data));
+    assert.equal(loaded.status, 'ok');
+    for (const stock of [loaded.state.seeds, loaded.state.harvested, loaded.state.almanac]) {
+      assert.equal(Object.hasOwn(stock, 'obsolete'), false);
+    }
+    assert.equal(loaded.state.harvested.carrot.normal, 3);
+    assert.equal(loaded.state.almanac.carrot.discovered, true);
+    assert.equal(parseSave(JSON.stringify({ ...data, seeds: [] })).status, 'invalid');
+  }
+});
+
+it('keeps a playable, exportable session when reading or writing is denied', () => {
+  for (const denied of ['getItem', 'setItem'] as const) {
+    const db = new Memory();
+    db[denied] = () => { throw new DOMException('denied', 'SecurityError'); };
+    const session = new SaveSession(db);
+    const state = createNewGameState();
+    assert.equal(session.save(state, true), null);
+    assert.ok(session.temporary);
+    assert.equal(session.save({ ...state, coins: 777 }), null);
+    assert.equal(session.reloadLibrary().state?.coins, 777);
+    assert.equal(JSON.parse(session.exportRaw()!).coins, 777);
+    assert.equal(db.data.size, 0);
+  }
+});
+
+it('exports pending changes and resets to title without reloading a failing garden', () => {
+  const db = new Memory();
+  const old = fixture(3);
+  db.setItem(main, old);
+  const session = new SaveSession(db);
+  assert.equal(session.exportRaw(), old);
+  session.schedule({ ...session.library.state!, coins: 876 }, () => assert.fail());
+  assert.equal(JSON.parse(session.exportRaw()!).coins, 876);
+  session.reset();
+  assert.equal(session.library.state, undefined);
+  assert.equal(db.getItem(main), old);
+  assert.equal(session.save(createNewGameState(), true), null);
+  assert.equal(db.getItem(main + '-backup'), old);
+});
+
+it('debounces writes and flushes once on hidden or pagehide', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+  const db = new Memory();
+  const session = new SaveSession(db);
+  let next = createNewGameState();
+  const flush = t.mock.fn(() => session.save(next));
+  const dispose = session.listen(flush, page, doc);
+  session.schedule(next, flush);
+  t.mock.timers.tick(200);
+  next = { ...next, coins: 901 };
+  session.schedule(next, flush);
+  t.mock.timers.tick(200);
+  assert.equal(db.data.size, 0);
+  t.mock.timers.tick(100);
+  assert.equal(JSON.parse(db.getItem(main)!).coins, 901);
+  next = { ...next, coins: 902 };
+  session.schedule(next, flush);
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(flush.mock.callCount(), 1);
+  doc.visibilityState = 'hidden';
+  doc.dispatchEvent(new Event('visibilitychange'));
+  page.dispatchEvent(new Event('pagehide'));
+  assert.equal(JSON.parse(db.getItem(main)!).coins, 902);
+  next = { ...next, coins: 903 };
+  session.schedule(next, flush);
+  page.dispatchEvent(new Event('pagehide'));
+  t.mock.timers.tick(500);
+  assert.equal(JSON.parse(db.getItem(main)!).coins, 903);
+  assert.equal(flush.mock.callCount(), 3);
+  dispose();
+});
+
+it('skips unchanged raw saves without migrating and detects external future saves', t => {
+  const db = new Memory();
+  const state = createNewGameState();
+  db.setItem(main, serialize(state));
+  const session = new SaveSession(db);
+  const writes = t.mock.method(db, 'setItem');
+  const random = t.mock.method(Math, 'random');
+  assert.equal(session.save({ ...state, activeModal: 'SHOP' }), null);
+  assert.equal(writes.mock.callCount(), 0);
+  assert.equal(session.save({ ...state, coins: 901 }), null);
+  assert.equal(random.mock.callCount(), 0);
+  db.setItem(main, '{"saveVersion":9}');
+  assert.ok(session.save(state));
+  assert.equal(db.getItem(main), '{"saveVersion":9}');
+});
+
+it('allows retry after a failed write to an existing garden', () => {
+  const db = new Memory();
+  const old = fixture(3);
+  db.setItem(main, old);
+  const session = new SaveSession(db);
+  const next = { ...session.library.state!, coins: 938 };
+  db.fail = main;
+  assert.match(session.save(next)!, /เต็ม/);
+  assert.equal(session.temporary, false);
+  assert.equal(db.getItem(main), old);
+  db.fail = '';
+  assert.equal(session.save(next), null);
+  assert.equal(readSaves(db).state?.coins, 938);
 });

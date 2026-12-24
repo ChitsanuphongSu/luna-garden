@@ -1,3 +1,4 @@
+import { restoreBusiness } from './business';
 import { CURRENT_SAVE_VERSION, LEGACY_SAVE_STORAGE_KEY, SAVE_STORAGE_KEY, migrateSave } from './engine';
 import { CROP_MAP, DECORATIONS, areas } from './data';
 import type { GameState } from './types';
@@ -22,44 +23,51 @@ const crop = (id: unknown) => typeof id === 'string' && Object.hasOwn(CROP_MAP, 
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const record = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+function validateSave(s: any) {
+  if ((s.saveVersion !== undefined && ![1,2,3].includes(s.saveVersion)) ||
+      !count(s.day) || !s.day || !count(s.coins) ||
+      !Array.isArray(s.plots) || s.plots.length !== areas.garden.width*areas.garden.height ||
+      (s.screen === 'DAY_SUMMARY' && !record(s.lastDaySummary))) throw Error();
+  for (const [index, p] of s.plots.entries()) {
+    if (!record(p) || p.index !== index || (p.cropId != null && !crop(p.cropId))) throw Error();
+  }
+  for (const stock of [s.seeds, s.harvested, s.almanac]) {
+    if (stock === undefined) continue;
+    if (!record(stock)) throw Error();
+    for (const id of Object.keys(stock)) if (!crop(id)) delete stock[id];
+  }
+  if (s.unlockedZones !== undefined && ![1,2,3,4].includes(s.unlockedZones)) throw Error();
+  if (s.orders !== undefined && !Array.isArray(s.orders)) throw Error();
+  if (s.ownedDecors !== undefined) {
+    if (!Array.isArray(s.ownedDecors)) throw Error();
+    for (const id of s.ownedDecors) if (!DECORATIONS.some(d => d.id === id)) throw Error();
+  }
+  for (const order of s.orders ?? []) {
+    if (!Array.isArray(order.items) || !order.items.length || !count(order.rewardCoins) ||
+        !count(order.rewardFertilizer) || typeof order.id !== 'string' ||
+        [order.customerName,order.customerRole,order.requestText].some(v => typeof v !== 'string') ||
+        (order.rewardSeedId != null && (!crop(order.rewardSeedId) || !count(order.rewardSeedCount)))) throw Error();
+    for (const item of order.items) if (!crop(item.cropId) || !count(item.count) || !item.count) throw Error();
+  }
+  // Never silently overwrite a malformed workshop with an empty one.
+  if(s.business!==undefined){
+    const b=s.business;
+    const business = restoreBusiness(b, s.day, plots => plots);
+    if(!record(b)||!Array.isArray(b.plots)||!Array.isArray(b.lots)||
+      business.plots.length!==b.plots.length||business.lots.length!==b.lots.length||
+      (b.plots.length&&s.unlockedZones!==4))throw Error();
+    for(const [i,p] of b.plots.entries()){
+      if(!record(p)||p.areaId!=='creek'||p.tileId!==i||p.index!==i||(p.cropId!=null&&!crop(p.cropId)))throw Error();
+    }
+  }
+}
+
 export function parseSave(raw: string): Parsed {
   try {
     const s = JSON.parse(raw);
     if (s.saveVersion > CURRENT_SAVE_VERSION) return { status: 'future' };
-    if ((s.saveVersion !== undefined && ![1,2,3].includes(s.saveVersion)) ||
-        !count(s.day) || !s.day || !count(s.coins) ||
-        !Array.isArray(s.plots) || s.plots.length !== areas.garden.width*areas.garden.height ||
-        (s.screen === 'DAY_SUMMARY' && !record(s.lastDaySummary))) throw Error();
-    for (const [index, p] of s.plots.entries()) {
-      if (!record(p) || p.index !== index || (p.cropId != null && !crop(p.cropId))) throw Error();
-    }
-    for (const stock of [s.seeds, s.harvested, s.almanac]) {
-      if (stock !== undefined && (!record(stock) || !Object.keys(stock).every(crop))) throw Error();
-    }
-    if (s.unlockedZones !== undefined && ![1,2,3,4].includes(s.unlockedZones)) throw Error();
-    if (s.orders !== undefined && !Array.isArray(s.orders)) throw Error();
-    if (s.ownedDecors !== undefined) {
-      if (!Array.isArray(s.ownedDecors)) throw Error();
-      for (const id of s.ownedDecors) if (!DECORATIONS.some(d => d.id === id)) throw Error();
-    }
-    for (const order of s.orders ?? []) {
-      if (!Array.isArray(order.items) || !order.items.length || !count(order.rewardCoins) ||
-          !count(order.rewardFertilizer) || typeof order.id !== 'string' ||
-          [order.customerName,order.customerRole,order.requestText].some(v => typeof v !== 'string') ||
-          (order.rewardSeedId != null && (!crop(order.rewardSeedId) || !count(order.rewardSeedCount)))) throw Error();
-      for (const item of order.items) if (!crop(item.cropId) || !count(item.count) || !item.count) throw Error();
-    }
-    const state=migrateSave(s);
-    // Never silently overwrite a malformed workshop with an empty one.
-    if(s.business!==undefined){
-      const b=s.business;
-      if(!record(b)||!Array.isArray(b.plots)||!Array.isArray(b.lots)||
-        state.business.plots.length!==b.plots.length||state.business.lots.length!==b.lots.length||
-        (b.plots.length&&s.unlockedZones!==4))throw Error();
-      for(const [i,p] of b.plots.entries()){
-        if(!record(p)||p.areaId!=='creek'||p.tileId!==i||p.index!==i||(p.cropId!=null&&!crop(p.cropId)))throw Error();
-      }
-    }
+    validateSave(s);
+    const state = migrateSave(s);
     return {status:'ok',state};
   } catch {
     return { status: 'invalid' };
@@ -74,6 +82,7 @@ export function readSaves(store?: Store, includeCopies = true): Saves {
       const raw = db.getItem(key);
       if (raw === null) continue;
       const data = parseSave(raw);
+      if (key === main && data.status === 'ok') verified.set(db, raw);
       if (result.status === 'empty' && keys.includes(key)) {
         result.status = data.status;
         result.raw = raw;
@@ -97,33 +106,46 @@ export function serialize(state: GameState) {
     activeModal: 'NONE', hybridDiscoveryBanner: null });
 }
 
+// A different main slot must pass recovery/version checks before we overwrite it.
+const verified = new WeakMap<Store, string>();
+const blockedMessage = 'เข้าถึงพื้นที่จัดเก็บไม่ได้';
+const writeMessage = 'เขียนข้อมูลในเบราว์เซอร์ไม่ได้';
+const quotaMessage = 'พื้นที่จัดเก็บเต็ม';
+
 export function saveGame(state: GameState, replace = false, store?: Store): string | null {
   try {
     const db = store ?? window.localStorage;
-    const current = readSaves(db, false);
-    if (current.status === 'future') return 'พบเซฟรุ่นใหม่กว่า';
-    if (current.status === 'blocked') return 'เข้าถึงพื้นที่จัดเก็บไม่ได้';
-    if (current.status === 'invalid' && !replace) return 'โปรดกู้เซฟก่อน';
     const raw = serialize(state);
-    if (current.raw === raw) return null;
+    const disk = db.getItem(main);
+    const current = disk !== null && verified.get(db) === disk
+      ? { status: 'ok', raw: disk } : readSaves(db, false);
+    if (current.status === 'future') return 'พบเซฟรุ่นใหม่กว่า';
+    if (current.status === 'blocked') return blockedMessage;
+    if (current.status === 'invalid' && !replace) return 'โปรดกู้เซฟก่อน';
+    if (current.raw === raw && disk === raw) {
+      verified.set(db, raw);
+      return null;
+    }
     const checkedWrite = (key: string, value: string) => {
       db.setItem(key, value);
       if (db.getItem(key) !== value) throw Error();
     };
     try {
       checkedWrite(staging, raw);
-      if (parseSave(raw).status !== 'ok') return 'ข้อมูลสวนไม่สมบูรณ์';
+      try { validateSave(JSON.parse(raw)); } catch { return 'ข้อมูลสวนไม่สมบูรณ์'; }
       if (current.raw !== undefined) {
         checkedWrite(current.status === 'invalid' ? damaged : replace ? backup : previous, current.raw);
       }
-      db.setItem(main, raw);
+      checkedWrite(main, raw);
+      verified.set(db, raw);
       return null;
     } finally {
       try { db.removeItem(staging); } catch { /* The main slot is authoritative. */ }
     }
   } catch (error) {
+    if (error instanceof Error && ['SecurityError', 'NotAllowedError'].includes(error.name)) return blockedMessage;
     return error instanceof Error && error.name === 'QuotaExceededError'
-      ? 'พื้นที่จัดเก็บเต็ม' : 'เขียนข้อมูลในเบราว์เซอร์ไม่ได้';
+      ? quotaMessage : writeMessage;
   }
 }
 
@@ -133,4 +155,81 @@ export function downloadSave(raw: string, name = 'luna-garden') {
   link.download = name + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+export class SaveSession {
+  library: Saves;
+  latest?: GameState;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  constructor(private store?: Store) {
+    this.library = readSaves(store);
+  }
+
+  get temporary() {
+    return this.library.status === 'blocked';
+  }
+
+  exportRaw() {
+    return this.latest ? serialize(this.latest) : this.library.raw;
+  }
+
+  reset() {
+    this.cancel();
+    this.latest = undefined;
+    // Start at the title without loading the failing state. Replacement still backs it up.
+    if (this.library.status === 'ok' || this.temporary) {
+      this.library = { status: this.temporary ? 'blocked' : 'empty', copies: [] };
+    }
+  }
+
+  save(next: GameState, replace = false) {
+    const error = this.temporary ? null : saveGame(next, replace, this.store);
+    const unavailable = this.library.status === 'empty' && (error === quotaMessage || error === writeMessage);
+    if (this.temporary || error === blockedMessage || unavailable) {
+      this.library = { status: 'blocked', state: next, raw: serialize(next), copies: [] };
+    } else if (error) {
+      if (next === this.latest) this.cancel();
+      return error;
+    }
+    this.cancel();
+    this.latest = next;
+    return null;
+  }
+
+  reloadLibrary() {
+    if (!this.temporary) this.library = readSaves(this.store);
+    return this.library;
+  }
+
+  private cancel() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  schedule(next: GameState, flush: () => void) {
+    this.cancel();
+    this.latest = next;
+    this.timer = setTimeout(flush, 300);
+  }
+
+  listen(
+    flush: () => void,
+    page: EventTarget = window,
+    doc: EventTarget & Pick<Document, 'visibilityState'> = document,
+  ) {
+    const pending = () => {
+      if (this.timer !== undefined) flush();
+    };
+    const visibility = () => {
+      if (doc.visibilityState === 'hidden') pending();
+    };
+    page.addEventListener('pagehide', pending);
+    doc.addEventListener('visibilitychange', visibility);
+    return () => {
+      page.removeEventListener('pagehide', pending);
+      doc.removeEventListener('visibilitychange', visibility);
+      this.cancel();
+    };
+  }
 }

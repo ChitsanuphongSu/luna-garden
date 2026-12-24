@@ -15,7 +15,8 @@ for(const id of ['soup','jam','cake'] as const){
       assert.equal(reason,'');
       s=operate(s,{cook:id,gold:false,jobId:lot.jobId});
     }
-    s=advanceToNextDay(s);
+    s=advanceToNextDay({...s,screen:'PLAYING'});
+    s.screen='PLAYING';
     for(const l of s.business.lots)s=operate(s,{claim:l.jobId});
     const first=stock(s.business,id)[0];
     s=operate(s,{list:id,qty:3,rate,first:first.jobId});

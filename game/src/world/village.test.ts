@@ -54,7 +54,7 @@ it('guards daily talk, favourite and ordinary gifts, and unique orders through r
   s.bonds=credit(s.bonds,order);
   s=migrateSave(JSON.parse(serialize(s)));
   assert.equal(credit(s.bonds,order)[npc].score,before+5);
-  for(let i=0;i<8;i++)s=advanceToNextDay(s);
+  for(let i=0;i<8;i++)s=advanceToNextDay({ ...s, screen: 'PLAYING' });
   assert.notEqual(s.season,old.season);
   assert.equal(s.bonds[npc].score,before+5);
   assert.equal(socialize(s,'may',{crop,quality:'normal'}).bonds.may.score,s.bonds.may.score+2);

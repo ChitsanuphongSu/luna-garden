@@ -1,4 +1,5 @@
 import {CROPS,HYBRID_CROPS} from '../game/data';
+import { SceneBoundary } from './SceneBoundary';
 import { SavePanel } from './SavePanel';
 import type { Saves } from '../game/storage';
 import React, { useState } from 'react';
@@ -12,6 +13,7 @@ const Cover=React.lazy(()=>import('../world/Cover'));
 
 interface TitleScreenProps {
   library: Saves;
+  onSceneError: () => void;
   restore: (state: GameState) => string | null;
   hasSave: boolean;
   savedState: GameState | null;
@@ -22,7 +24,7 @@ interface TitleScreenProps {
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
-  library, restore, hasSave,
+  library, restore, hasSave, onSceneError,
   savedState,
   soundEnabled,
   onToggleSound,
@@ -35,7 +37,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   return (
     <div className="luna-cover relative h-dvh w-full overflow-y-auto flex flex-col justify-between bg-[#e9e3d3]">
       <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-lime-200">
-        <React.Suspense fallback={null}><Cover avatar={savedState?.avatar??undefined}/></React.Suspense>
+        <SceneBoundary exit={onSceneError}><React.Suspense fallback={null}><Cover avatar={savedState?.avatar??undefined}/></React.Suspense></SceneBoundary>
       </div>
       <header className="relative z-10 flex items-center justify-end px-5 py-3">
         <button
@@ -81,7 +83,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
           )}
 
-          {(library.status === 'ok' || library.status === 'empty') && (
+          {(library.status === 'ok' || library.status === 'empty' || library.status === 'blocked') && (
           <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               type="button"

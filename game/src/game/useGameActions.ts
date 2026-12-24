@@ -25,6 +25,7 @@ import {
   consumeHarvestedCrop,
   createNewGameState,
   generateCustomerOrder,
+  refreshOrder,
   getAffectedIndices,
   milestoneCount,
   getEffectiveGrowDays,
@@ -35,7 +36,7 @@ import {
   getTotalHarvestedOfCrop,
   isCropInSeason,
 } from './engine';
-import { readSaves, saveGame } from './storage';
+import type { SaveSession } from './storage';
 import { soundFX } from './sound';
 import {
   FloatingFeedback,
@@ -80,8 +81,8 @@ interface TransitionOutcome {
  * and updates React via `setState(() => next)` so rapid clicks can never read stale closure values,
  * while audio/toast/FX side effects execute deterministically once per action.
  */
-export function useGameActions() {
-  const [library, setLibrary] = useState(() => readSaves());
+export function useGameActions(session: SaveSession) {
+  const [library, setLibrary] = useState(session.library);
   const [savedSnapshot, setSavedSnapshot] = useState(library.state);
   const [saveError, setSaveError] = useState<string | null>(null);
   const skippedAt=useRef(-Infinity);
@@ -119,15 +120,15 @@ export function useGameActions() {
   }, [state.soundEnabled]);
 
   const persist = useCallback((next: GameState) => {
-    const error = saveGame(next);
+    const error = session.save(next);
+    if (session.temporary) setLibrary(session.library);
     setSaveError(error);
     if (!error) setSavedSnapshot(next);
     return !error;
-  }, []);
+  }, [session]);
 
-  useEffect(() => {
-    if (state.screen !== 'TITLE_MENU') persist(state);
-  }, [state, persist]);
+  const flush = useCallback(() => persist(stateRef.current), [persist]);
+  useEffect(() => session.listen(flush), [session, flush]);
 
   useEffect(() => clearTimers, [clearTimers]);
 
@@ -187,11 +188,12 @@ export function useGameActions() {
           if(fresh.length)queue(list=>[...list,...fresh.map(c=>c.id)]);
         }
         stateRef.current = outcome.next;
+        if (next.screen !== 'TITLE_MENU') session.schedule(next, flush);
         setState(() => outcome.next);
       }
       runEffects(outcome.effects);
     },
-    [runEffects]
+    [runEffects, session, flush]
   );
 
   useEffect(()=>{
@@ -268,7 +270,7 @@ export function useGameActions() {
   }, [applyTransition]);
 
   const replaceGarden = useCallback((next: GameState, replace=true) => {
-    const error = saveGame(next, replace);
+    const error = session.save(next, replace);
     if (error) return error;
     clearTimers();
     queue([]);
@@ -279,12 +281,12 @@ export function useGameActions() {
     setSleepConfirmInfo(null);
     setSaveError(null);
     setSavedSnapshot(next);
-    setLibrary(readSaves());
+    setLibrary(session.reloadLibrary());
     stateRef.current = next;
     setState(next);
     soundFX.playMorningChime();
     return null;
-  }, [clearTimers]);
+  }, [clearTimers, session]);
 
   const handleStartNew = useCallback((avatar:import('./avatar').Avatar) => {
     const fresh = createNewGameState();
@@ -338,7 +340,7 @@ export function useGameActions() {
 
   const handleBackToTitle = useCallback(() => {
     if (!persist(stateRef.current)) return;
-    setLibrary(readSaves());
+    setLibrary(session.reloadLibrary());
     clearTimers();
     queue([]);
     setFeedbacks([]);
@@ -348,7 +350,7 @@ export function useGameActions() {
       next: { ...prev, screen: 'TITLE_MENU' },
       effects: { sounds: [() => soundFX.playClick()] },
     }));
-  }, [applyTransition, persist, clearTimers]);
+  }, [applyTransition, persist, clearTimers, session]);
 
   const handleSkipTutorial = useCallback(() => {
     applyTransition((prev) => ({
@@ -396,6 +398,7 @@ export function useGameActions() {
   }, []);
 
   const executeSleep = useCallback(() => {
+    if (stateRef.current.screen !== 'PLAYING') return;
     setSleepConfirmInfo(null);
     setHoveredPlotIndex(null);
     applyTransition((prev) => ({
@@ -410,6 +413,7 @@ export function useGameActions() {
    * or if remaining energy is > 50%.
    */
   const requestSleep = useCallback(() => {
+    if (stateRef.current.screen !== 'PLAYING') return;
     const current = stateRef.current;
     const unwateredCount =
       current.weather === 'RAINY'
@@ -758,7 +762,8 @@ export function useGameActions() {
         const replacement = generateCustomerOrder(
           prev.season,
           discoveredIds,
-          prev.ordersCompletedTotal + prev.day + 1
+          prev.ordersCompletedTotal + prev.day + 1,
+          prev.orders
         );
 
         const nextSeeds = { ...prev.seeds };
@@ -798,21 +803,10 @@ export function useGameActions() {
   const handleRefreshOrder = useCallback(
     (orderId: string) => {
       applyTransition((prev) => {
-        if (prev.coins < GAME_ECONOMY.orderRefreshCost) return { next: prev };
-        const discoveredIds = Object.entries(prev.almanac)
-          .filter(([, e]) => e.discovered)
-          .map(([id]) => id);
-        const replacement = generateCustomerOrder(
-          prev.season,
-          discoveredIds,
-          Math.floor(Math.random() * 100)
-        );
+        const next = refreshOrder(prev, orderId);
+        if (next === prev) return { next: prev };
         return {
-          next: {
-            ...prev,
-            coins: prev.coins - GAME_ECONOMY.orderRefreshCost,
-            orders: prev.orders.map((o) => (o.id === orderId ? replacement : o)),
-          },
+          next,
           effects: { sounds: [() => soundFX.playClick()] },
         };
       });

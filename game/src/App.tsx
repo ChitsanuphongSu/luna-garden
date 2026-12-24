@@ -14,7 +14,7 @@ import {VillageUI,type Panel} from './components/VillageUI';
 import {findResident,type Destination,type Location} from './game/village';
 import type {Stop} from './world/Town';
 const Town=lazy(()=>import('./world/Town'));
-import { Component, lazy, Suspense, useEffect, useCallback, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useCallback, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
 import { AlmanacModal } from './components/AlmanacModal';
 import { DaySummaryModal } from './components/DaySummaryModal';
@@ -35,15 +35,9 @@ import {starter} from './game/avatar';
 import {Wardrobe} from './components/Wardrobe';
 const Garden3D = lazy(() => import('./world/Garden3D'));
 
-class SceneBoundary extends Component<{children: ReactNode; exit: () => void}> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { this.props.exit(); }
-  render() { return this.state.failed ? null : this.props.children; }
-}
-
-import { downloadSave, serialize } from './game/storage';
-export default function App() {
+import { SceneBoundary } from './components/SceneBoundary';
+import { downloadSave, serialize, type SaveSession } from './game/storage';
+export default function App({ session }: { session: SaveSession }) {
   const {
     state,
     savedSnapshot, library, replaceGarden, saveError, retry,
@@ -55,7 +49,7 @@ export default function App() {
     mochiWateringBurst,
     sleepConfirmInfo,discoveries,finishDiscovery,
     actions,
-  } = useGameActions();
+  } = useGameActions(session);
 
 
   const [failed,setFailed]=useState(false);
@@ -122,7 +116,7 @@ export default function App() {
 
   if (state.screen === 'TITLE_MENU') {
     return (
-      <SceneBoundary exit={fallback}><TitleScreen
+      <TitleScreen onSceneError={fallback}
         library={library}
         restore={replaceGarden}
         hasSave={Boolean(savedSnapshot)}
@@ -131,7 +125,7 @@ export default function App() {
         onToggleSound={actions.handleToggleSound}
         onStartContinue={savedSnapshot?actions.handleStartContinue:()=>setEditor('new')}
         onStartNew={()=>setEditor('new')}
-      /></SceneBoundary>
+      />
     );
   }
 
@@ -176,6 +170,12 @@ export default function App() {
       </div>}
       {garden&&!paused&&<GardenLights id={state.rewards.club.active}/>}
       {discovery&&<Discovery key={discovery} id={discovery} finish={finishDiscovery}/>}
+      {library.status === 'blocked' && (
+        <div role="alert" className="fixed z-[9999] top-16 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 text-white text-sm w-max max-w-[96vw]">
+          เล่นชั่วคราว • ข้อมูลจะหายเมื่อปิดหรือโหลดใหม่
+          <button className="underline px-2 min-h-11" onClick={() => downloadSave(serialize(state))}>ส่งออกเซฟ</button>
+        </div>
+      )}
       {saveError && (
         <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
           ยังไม่ได้บันทึก • {saveError}

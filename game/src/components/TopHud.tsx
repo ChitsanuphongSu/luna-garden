@@ -200,6 +200,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             {/* Primary Sleep Action >= 44px tall, compact on 390px mobile */}
             <button
               type="button"
+              disabled={state.screen !== 'PLAYING'}
               onClick={onRequestSleep}
               aria-haspopup="dialog"
               className={`relative flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap shrink-0 cursor-pointer ${

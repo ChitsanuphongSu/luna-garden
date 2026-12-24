@@ -175,10 +175,36 @@ export function getTotalHarvestedOfCrop(
   return entry.normal + entry.golden;
 }
 
+let orderSequence = 0;
+
+function nextOrderId(existing: readonly CustomerOrder[]) {
+  let id: string;
+  do {
+    id = `ord_${Date.now()}_${++orderSequence}`;
+  } while (existing.some(order => order.id === id));
+  return id;
+}
+
+export function refreshOrder(state: GameState, orderId: string): GameState {
+  if (state.coins < GAME_ECONOMY.orderRefreshCost || !state.orders.some(o => o.id === orderId)) return state;
+  const available = CUSTOMERS.filter(customer => !state.orders.some(order =>
+    order.avatarKey === customer.avatarKey || order.customerName === customer.customerName));
+  if (!available.length) return state;
+  const customer = available[Math.floor(Math.random() * available.length)];
+  const discovered = Object.keys(state.almanac).filter(id => state.almanac[id].discovered);
+  const replacement = generateCustomerOrder(state.season, discovered, CUSTOMERS.indexOf(customer), state.orders);
+  return {
+    ...state,
+    coins: state.coins - GAME_ECONOMY.orderRefreshCost,
+    orders: state.orders.map(order => order.id === orderId ? replacement : order),
+  };
+}
+
 export function generateCustomerOrder(
   season: Season,
   discoveredIds: string[],
-  orderCounter: number
+  orderCounter: number,
+  existing: readonly CustomerOrder[] = []
 ): CustomerOrder {
   const customer = CUSTOMERS[orderCounter % CUSTOMERS.length];
   const greeting =
@@ -230,7 +256,7 @@ export function generateCustomerOrder(
   }
 
   return {
-    id: `ord_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+    id: nextOrderId(existing),
     customerName: customer.customerName,
     customerRole: customer.customerRole,
     avatarKey: customer.avatarKey,
@@ -547,6 +573,13 @@ export function migrateSave(raw: unknown): GameState {
       )
     : defaults.orders;
 
+  const seenOrders = new Set<string>();
+  const restoredOrders = rawOrders.map(order => {
+    const id = seenOrders.has(order.id) ? nextOrderId(rawOrders) : order.id;
+    seenOrders.add(id);
+    return id === order.id ? order : { ...order, id };
+  });
+
   const rawStats = isPlainObject(raw.todayStats) ? raw.todayStats : {};
   const hadBed=Array.isArray(raw.placements)?Array.isArray(raw.placedDecors)&&raw.placedDecors.includes('flower_bed'):ownedDecors.includes('flower_bed');
   const maxEnergy=Math.max(10,toSafeNumber(raw.maxEnergy,defaults.maxEnergy,10)+
@@ -647,7 +680,7 @@ export function migrateSave(raw: unknown): GameState {
     ownedDecors:[...new Set(ownedDecors)],placements,rewards,
     placedDecors,decorSlots:legacySlots(placements),
     layoutNotice:removed?'เก็บของที่วางไม่ได้กลับคลัง '+removed+' ชิ้น':typeof raw.layoutNotice==='string'?raw.layoutNotice:undefined,
-    orders: rawOrders.length > 0 ? rawOrders : defaults.orders,
+    orders: restoredOrders.length > 0 ? restoredOrders : defaults.orders,
     ordersCompletedTotal: ordersCompletedVal,
     almanac: mergedAlmanac,
     claimedMilestones: Array.isArray(raw.claimedMilestones)
@@ -698,6 +731,7 @@ export function placeDecor(state: GameState, slot: string, id: string | null, re
 }
 
 export function advanceToNextDay(state: GameState): GameState {
+  if (state.screen !== 'PLAYING') return state;
   const newDay = state.day + 1;
   let newDayOfSeason = state.dayOfSeason + 1;
   let newSeason = state.season;
@@ -812,9 +846,9 @@ export function advanceToNextDay(state: GameState): GameState {
 
   const nextOrders = seasonChanged
     ? [
-        generateCustomerOrder(newSeason, discoveredIds, newDay),
-        generateCustomerOrder(newSeason, discoveredIds, newDay + 1),
-        generateCustomerOrder(newSeason, discoveredIds, newDay + 2),
+        generateCustomerOrder(newSeason, discoveredIds, newDay, state.orders),
+        generateCustomerOrder(newSeason, discoveredIds, newDay + 1, state.orders),
+        generateCustomerOrder(newSeason, discoveredIds, newDay + 2, state.orders),
       ]
     : state.orders;
 
