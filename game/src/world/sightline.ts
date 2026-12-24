@@ -1,5 +1,15 @@
 import * as T from 'three';
 
+// Three attenuates finite lights to zero at their radius. Skip the full
+// standard-material BRDF outside it, keeping every lantern and its falloff.
+// Match both ends together so a changed shader chunk falls back to stock.
+export const localLights=T.ShaderChunk.lights_fragment_begin.replace(
+  /(getPointLightInfo\( pointLight, geometryPosition, directLight \);[\s\S]*?RE_Direct\([^;]+;)/,
+  `if(pointLight.distance==0. || distance(pointLight.position,geometryPosition)<pointLight.distance){
+    $1
+  }`
+);
+
 // Orthographic view. Compare the projected pixel with both actors, but
 // only cut scenery standing closer to the camera on the ground plane.
 export function sightline(plaza:T.Group){
@@ -16,6 +26,7 @@ export function sightline(plaza:T.Group){
       copy.customProgramCacheKey=()=>key+'-sightline';
       copy.onBeforeCompile=(shader,renderer)=>{
         compile(shader,renderer);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',localLights);
         shader.uniforms.actors={value:targets};
         shader.vertexShader='varying vec3 scenery;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>

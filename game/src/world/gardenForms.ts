@@ -58,8 +58,8 @@ export function shingle(){
 }
 
 // A lobed crown: break up the round base and tint the lower folds rose.
-export function cherryCluster(){
-  const geo=new T.IcosahedronGeometry(.5,3);
+export function cherryCluster(detail=3){
+  const geo=new T.IcosahedronGeometry(.5,detail);
   const pos=geo.attributes.position;
   const colors:number[]=[];
   const v=new T.Vector3();

@@ -1,3 +1,4 @@
+import {frameBudget} from './frameBudget';
 import {gathering} from '../game/village';
 import {today} from '../game/stories';
 import {KitchenLife} from './KitchenLife';
@@ -17,7 +18,7 @@ import {Direction,GardenStick} from './GardenStick';
 import {occupation} from './residentLife';
 import {sightline} from './sightline';
 import {village,room} from './townModels';
-import {dressedFarmer,release,bunny} from './models';
+import {compactTown,dressedFarmer,release,bunny} from './models';
 import {dist,doors,ids,route,schedule,spawn,walkable,type Destination,type Villager,type Door,type Point} from '../game/village';
 import type {GameState,ModalTab} from '../game/types';
 import {residents} from '../game/residents';
@@ -91,6 +92,8 @@ export default function Town(props:Props){
   const input=useMemo(()=>new Direction(),[]);
   useEffect(()=>{input.stop();zoom(false)},[props.revision,input]);
   const {quality}=usePreferences();
+  const initialScale=innerWidth>=900 && innerWidth<=1100 && navigator.maxTouchPoints>0 ? .9 : 1;
+  const [scale,setScale]=useState(initialScale);
   const low=quality==='low'||(quality==='auto'&&innerWidth<900);
   const orders=customers(state.business,state.day).map(b=>b.npc+b.lot.jobId).join(',');
   const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.day,state.weather,creek?'':state.timePhase,state.board.basket,orders]);
@@ -115,8 +118,8 @@ export default function Town(props:Props){
   },[night,outside,creek,state.soundEnabled,props.weather]);
   return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
     <div key={props.revision} className="town-fade"/>
-    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={low?.8:quality==='auto'&&outside?[.8,1]:[.8,1.25]} gl={{antialias:!low}} shadows={{type:T.PCFShadowMap}}>
-      <Scene {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
+    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={quality==='auto'&&outside?(low?.8:1)*scale:low?.8:[.8,1.25]} gl={{antialias:!low,powerPreference:'high-performance'}} shadows={{type:T.PCFShadowMap}}>
+      <Scene initialScale={initialScale} setScale={setScale} {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
     </Canvas>
     {(outside||creek)&&(props.weather==='RAINY'||night&&props.weather==='STARFALL')&&
       <WeatherParticles season={state.season} weather={props.weather}/>}
@@ -138,7 +141,9 @@ function animate(rig:Rig,p:Point,yaw:number,t:number,walk:boolean,outside:boolea
   rig.legs.forEach((leg,i)=>leg.rotation.x=walk?.58*Math.sin(t*13+i*Math.PI):0);
   rig.torso.position.y=.5+(walk?.045*Math.abs(Math.sin(t*13)):0);
 }
-function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
+function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
+  initialScale:number;
+  setScale:(scale:number)=>void;
   sign:React.RefObject<HTMLOutputElement|null>;site:ReturnType<typeof stations>;buttons:React.RefObject<(HTMLButtonElement|null)[]>;input:Direction;
   wide:boolean;set:(i?:number)=>void;aim:React.MutableRefObject<number|undefined>;
 }){
@@ -146,6 +151,9 @@ function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide
   const insideKitchen=location==='kitchen';
   const creek=location==='creek',terrain=creek?'creek':!outside;
   const {quality}=usePreferences();
+  const compact=quality!=='high';
+  const budget=useMemo(()=>frameBudget(initialScale),[quality,outside,initialScale]);
+  useEffect(()=>setScale(initialScale),[budget,setScale,initialScale]);
   const shadow=quality==='low'?512:quality==='high'?2048:1024;
   const sun=useRef<T.DirectionalLight>(null);
   useEffect(()=>{
@@ -162,7 +170,11 @@ function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide
   const party=outside&&gathering(state);
   const event=party==='stars'?undefined:today(state)?.trigger;
   const joined=state.journal.cards.includes(today(state)?.storyId??'');
-  const plaza=useMemo(()=>creek||insideKitchen?new T.Group():village(night,state.season,breeze,event,joined),[event,joined,creek,insideKitchen,night,state.season,breeze]);
+  const plaza=useMemo(()=>{
+    if(creek||insideKitchen)return new T.Group();
+    const scene=village(night,state.season,breeze,event,joined,compact);
+    return compact?compactTown(scene):scene;
+  },[compact,event,joined,creek,insideKitchen,night,state.season,breeze]);
   const interior=useMemo(()=>location==='plaza'?null:location==='creek'?riverside(night,state.season,breeze):room(location,night),[location,night,state.season,breeze]);
   const landscape=interior??plaza;
   // The sun and building footprints are fixed. Refresh moving silhouettes at a
@@ -174,6 +186,7 @@ function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide
   const guests=useMemo(()=>Array.from(site.paths.keys(),s=>{
     const order=outside?customers(state.business,state.day).find(b=>b.npc===s.npc):undefined;
     const rig=dressedFarmer(residents[s.npc!][3],true);
+    if(compact&&outside)compactTown(rig.base);
     rig.tools.can.visible=false;
     const gift=order?parcel(order.lot.recipeId):undefined;
     if(gift){
@@ -181,7 +194,7 @@ function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide
       rig.base.add(gift);
     }
     return {s,order,gift,shopping:0,near:false,wave:0,rig,act:occupation(s.npc!,rig)};
-  }),[site]);
+  }),[site,compact,outside]);
   const wheel=useMemo(()=>plaza.getObjectByName('wheel'),[plaza]);
   const mill=useMemo(()=>plaza.getObjectByName('sails'),[plaza]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
@@ -209,10 +222,14 @@ function Scene({weather,fail,effects,revision,state,site,sign,buttons,input,wide
   const bead=useMemo(()=>new T.Object3D(),[]);
   const point=useMemo(()=>new T.Vector3(),[]);
   useFrame(({clock},elapsed)=>{
+    if(quality==='auto'&&outside&&!paused&&!document.hidden){
+      const next=budget(elapsed,!!(input.x||input.z||memory.path.length||aim.current!==undefined));
+      if(next!==undefined)setScale(next);
+    }
     const dt=Math.min(.06,elapsed),t=reduced?0:clock.elapsedTime;
     if(sun.current&&quality!=='high'&&outside&&clock.elapsedTime>=shadowAt.current){
       sun.current.shadow.needsUpdate=true;
-      shadowAt.current=clock.elapsedTime+(quality==='low'?.4:.2);
+      shadowAt.current=clock.elapsedTime+(quality==='low'?.5:.35);
     }
     if(creek)breeze.value=t;
     if(outside && drops.current){

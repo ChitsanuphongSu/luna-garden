@@ -42,7 +42,7 @@ function notice(b:Batch,x:number,z:number){
     for(let k=0;k<3;k++)b.add('block','#bb8f67',x+j*.7,1.3-k*.16,z+.24,.33,.034,.025);
   }
 }
-export function village(night:boolean,season:Season,clock={value:0},event?:string,joined=false){
+export function village(night:boolean,season:Season,clock={value:0},event?:string,joined=false,compact=false){
   let seed=907;
   const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
   const b=new Batch(clock),group=new T.Group();
@@ -56,7 +56,7 @@ export function village(night:boolean,season:Season,clock={value:0},event?:strin
         const px=x+(a-x)*j/n,pz=z+(c-z)*j/n;
         paths.push([px,pz,w]);
         b.add('tube',j%3?'#eaba87':'#edc191',px,.018+rnd()*.008,pz,w,.03,w);
-        for(let k=0;k<2;k++)b.add('soft',rnd()<.5?'#f1c999':'#f6d1a7',px+(rnd()-.5)*w*.72,.04,pz+(rnd()-.5)*.46,.46,.036,.32,rnd()*.02,0,rnd()*1.7);
+        for(let k=0;k<2;k++)b.add(compact?'paver':'soft',rnd()<.5?'#f1c999':'#f6d1a7',px+(rnd()-.5)*w*.72,.04,pz+(rnd()-.5)*.46,.46,.036,.32,rnd()*.02,0,rnd()*1.7);
       }
     }
   }
@@ -72,7 +72,7 @@ export function village(night:boolean,season:Season,clock={value:0},event?:strin
     const r=4-i*.48,n=Math.floor(2*pi*r/.58);
     for(let j=0;j<n;j++){
       const a=(j+.5*(i%2))*2*pi/n;
-      b.add('soft',['#efc699','#efbc92','#ecc39e','#f4d1a4'][j%4],r*Math.sin(a),.083,Math.cos(a)*r,.6,.12,.47,0,0,a);
+      b.add(compact?'paver':'soft',['#efc699','#efbc92','#ecc39e','#f4d1a4'][j%4],r*Math.sin(a),.083,Math.cos(a)*r,.6,.12,.47,0,0,a);
     }
   }
   for(const [r,h,y,c] of [[3.65,.23,.21,'#e4b68a'],[3.25,.31,.42,cream],[2.89,.08,.55,'#45d7db'],[1.28,.62,.82,'#ce9a67'],[1.75,.18,1.21,gold]] as const)
@@ -295,7 +295,7 @@ export function village(night:boolean,season:Season,clock={value:0},event?:strin
     }
     group.add(lights);
   }
-  const terrain=b.build();
+  const terrain=b.build(compact?12:0);
   for(const mesh of terrain.children)if(mesh instanceof T.InstancedMesh && movingWater.includes(mesh.material))mesh.userData.ownedMaterial=true;
   group.add(terrain);
   return group;

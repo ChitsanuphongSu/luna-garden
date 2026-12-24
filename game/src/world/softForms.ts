@@ -19,18 +19,18 @@ export function organic(detail:number,blend:number) {
 }
 
 // Five cupped petals, each pinched towards the centre, in one reusable mesh.
-export function blossom() {
+export function blossom(segments=10) {
   const pos:number[]=[],indices:number[]=[];
   for(let p=0;p<5;p++){
     const a=p*Math.PI*.4,ca=Math.cos(a),sa=Math.sin(a);
     const first=pos.length/3;
     pos.push(ca*.56,sa*.56,.105);
-    for(let i=0;i<10;i++){
-      const t=i*Math.PI*.2;
+    for(let i=0;i<segments;i++){
+      const t=i*Math.PI*2/segments;
       const x=.53+.49*Math.cos(t)-(i===0?.086:0);
       const y=.39*Math.sin(t)*(.78+.38*Math.cos(t));
       pos.push(x*ca-y*sa,x*sa+y*ca,.23*x*x+.22*Math.abs(y));
-      indices.push(first,first+1+i,first+1+(i+1)%10);
+      indices.push(first,first+1+i,first+1+(i+1)%segments);
     }
   }
   const geometry=new T.BufferGeometry();

@@ -67,7 +67,31 @@ const heart=new T.Shape();
 heart.moveTo(0,-.49);
 heart.bezierCurveTo(-.92,.14,-.33,.68,0,.26);
 heart.bezierCurveTo(.33,.68,.92,.14,0,-.49);
+// Path stones sit flush in the ground. Keep their clipped corners and
+// rounded lip without tessellating the buried underside like a cushion.
+function paver(){
+  const geo=new T.BufferGeometry(),pos:number[]=[],normals:number[]=[],index:number[]=[];
+  const rim=[[.37,.5],[.5,.37],[.5,-.37],[.37,-.5],[-.37,-.5],[-.5,-.37],[-.5,.37],[-.37,.5]];
+  for(const [radius,y] of [[1,-.5],[1,.33],[.91,.5]]){
+    for(const [x,z] of rim){
+      pos.push(x*radius,y,z*radius);
+      const n=new T.Vector3(Math.abs(x)===.5?x:0,.14,Math.abs(z)===.5?z:0).normalize();
+      if(y===.5)n.set(0,1,0);
+      normals.push(n.x,n.y,n.z);
+    }
+  }
+  for(let i=0;i<16;i++){
+    const j=i%8===7?i-7:i+1;
+    index.push(i,j,j+8,i,j+8,i+8);
+  }
+  for(let i=1;i<7;i++)index.push(16,i+16,i+17,0,i+1,i);
+  geo.setIndex(index);
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  return geo;
+}
 const forms = {
+  paver:paver(),
   fruit:new T.IcosahedronGeometry(.5,1), crystal:new T.OctahedronGeometry(.5),
   star:gemStar(5,.238), sparkle:gemStar(4,.145), heart:profile(heart,.017),
   lock:lock(),
@@ -89,6 +113,27 @@ const forms = {
   tip:new T.ConeGeometry(.5,1,8), crescent:new T.ExtrudeGeometry(moon,{depth:.18,bevelSize:.05,bevelThickness:.04,bevelSegments:2}),
 };
 type Form=keyof typeof forms;
+
+// At village scale these details span only a few pixels. Swap shared geometry
+// on the local instances, leaving wardrobe previews and material hooks intact.
+let townForms:Map<T.BufferGeometry,T.BufferGeometry>|undefined;
+export function compactTown(group:T.Group){
+  townForms??=new Map<T.BufferGeometry,T.BufferGeometry>([
+    [forms.round,new T.SphereGeometry(.5,12,8)],
+    [forms.pillow,new RoundedBoxGeometry(1,1,1,1,.32)],
+    [forms.crown,cherryCluster(2)],
+    [forms.bloom,blossom(6)],
+    [forms.tube,new T.CylinderGeometry(.5,.5,1,10)],
+    [forms.ring,new T.TorusGeometry(.5,.034,5,18)],
+  ]);
+  group.traverse(m=>{
+    if(m instanceof T.InstancedMesh){
+      const geometry=townForms!.get(m.geometry);
+      if(geometry)m.geometry=geometry;
+    }
+  });
+  return group;
+}
 const wood='#965338', cream='#ffdea0', mint='#94d8b3', gold='#ffb22d', green='#588738';
 const matte=new T.MeshStandardMaterial({roughness:1,flatShading:true});
 const smooth=new T.MeshStandardMaterial({roughness:.88});
@@ -104,7 +149,7 @@ foliage.onBeforeCompile=shader=>{
 const surface:Partial<Record<Form,T.Material>>={
   crown:skinMaterial,blade:leafSurface,mound:finish('loam'),shingle:clay,gable:clay,
   arc:smooth,pillow:smooth,peach:skinMaterial,pink:skinMaterial,bare:skinMaterial,
-  round:smooth,brim:strawWeave,face:skinMaterial,bloom:petalsMaterial,tuft:foliage,bud:foliage,soft:smooth,
+  round:smooth,brim:strawWeave,face:skinMaterial,bloom:petalsMaterial,tuft:foliage,bud:foliage,soft:smooth,paver:smooth,
 };
 // Lightly shade the base of each faceted piece to keep overlapping petals and tiles distinct.
 matte.onBeforeCompile=shader=>{
@@ -161,18 +206,31 @@ export class Batch {
   light(x:number,y:number,z:number,d:number,color='#ff9f38'){
     this.add('plane',color,x,y,z,d,d,1,0,-.48,0,halo);
   }
-  build(){
+  build(cellSize=0){
     const group=new T.Group();
     const moving=new Set(this.materials.values());
     for(const {shape,material,items} of this.parts.values()){
-      const mesh=new T.InstancedMesh(forms[shape],material,items.length);
-      items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
-      mesh.castShadow=mesh.receiveShadow=!material.transparent && material!==glow;
-      if(material===this.shimmer||moving.has(material)){
-        mesh.layers.set(1);
-        mesh.userData.ownedMaterial=true;
+      // Let Three cull distant terrain cells separately for the camera and
+      // shadow pass. Keep small and blended batches together to limit draws.
+      const cells=new Map<string,typeof items>();
+      if(cellSize && items.length>=700 && (shape==='paver'||shape==='crown'||shape==='bloom') && !material.transparent){
+        for(const item of items){
+          const e=item[0].elements;
+          const key=Math.round(e[12]/cellSize)+','+Math.round(e[14]/cellSize);
+          if(!cells.has(key))cells.set(key,[]);
+          cells.get(key)!.push(item);
+        }
+      }else cells.set('all',items);
+      for(const batch of cells.values()){
+        const mesh=new T.InstancedMesh(forms[shape],material,batch.length);
+        batch.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
+        mesh.castShadow=mesh.receiveShadow=!material.transparent && material!==glow;
+        if(material===this.shimmer||moving.has(material)){
+          mesh.layers.set(1);
+          mesh.userData.ownedMaterial=true;
+        }
+        group.add(mesh);
       }
-      group.add(mesh);
     }
     return group;
   }

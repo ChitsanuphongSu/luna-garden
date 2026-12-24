@@ -200,3 +200,65 @@ it('leaves space for the player at the fountain and a return route from the stal
     }
   }
 });
+
+import {frameBudget} from './frameBudget';
+import {compactTown} from './models';
+import {localLights} from './sightline';
+
+it('bounds automatic resolution and waits for sustained recovery after a stall',()=>{
+  const step=frameBudget();
+  const run=(frames:number,dt:number)=>Array.from({length:frames},()=>step(dt)).filter(x=>x!==undefined);
+  assert.deepEqual(run(100,1/25),[.85]);
+  assert.deepEqual(run(200,1/35),[]);
+  assert.deepEqual(run(170,1/60),[]);
+  assert.equal(step(2),undefined);
+  assert.deepEqual(run(180,1/60),[]);
+  assert.deepEqual(run(500,1/60),[1]);
+});
+
+it('reduces geometry without dropping flowers, residents, material hooks or lights',()=>{
+  assert.match(localLights,/distance\(pointLight.position,geometryPosition\)<pointLight.distance/);
+  for(const group of [village(true,'SPRING'),dressedFarmer(undefined,true).base]){
+    const parts:InstancedMesh[]=[];
+    group.traverseVisible(m=>{if(m instanceof InstancedMesh)parts.push(m)});
+    const triangles=()=>parts.reduce((n,m)=>n+m.count*(m.geometry.index??m.geometry.attributes.position).count/3,0);
+    const before=triangles();
+    const original=parts.map(m=>({count:m.count,material:m.material}));
+    compactTown(group);
+    assert.ok(triangles()<before*.8);
+    parts.forEach((m,i)=>{
+      assert.equal(m.count,original[i].count);
+      assert.equal(m.material,original[i].material);
+      assert.ok(m.parent);
+    });
+    release(group);
+  }
+});
+
+it('keeps every instance when splitting village terrain for camera culling',()=>{
+  const stats=(compact:boolean)=>{
+    const scene=village(true,'SPRING',undefined,undefined,false,compact);
+    if(compact)compactTown(scene);
+    let count=0,draws=0,triangles=0;
+    scene.traverseVisible(m=>{
+      if(!(m instanceof InstancedMesh))return;
+      count+=m.count;
+      draws++;
+      triangles+=m.count*(m.geometry.index??m.geometry.attributes.position).count/3;
+      m.computeBoundingSphere();
+      assert.ok(Number.isFinite(m.boundingSphere?.radius));
+    });
+    release(scene);
+    return {count,draws,triangles};
+  };
+  const full=stats(false),small=stats(true);
+  assert.equal(small.count,full.count);
+  assert.ok(small.draws>full.draws && small.draws<full.draws*1.6);
+  assert.ok(small.triangles<full.triangles*.7);
+});
+
+it('defers canvas resizing until the player stops walking',()=>{
+  const step=frameBudget(.9);
+  for(let i=0;i<100;i++)assert.equal(step(.05,true),undefined);
+  assert.equal(step(.05,false),.85);
+});
