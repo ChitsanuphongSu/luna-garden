@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../game/preferences';
 import {Color,InstancedMesh,Object3D} from 'three';
 import {CROP_MAP} from '../game/data';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
@@ -67,7 +68,7 @@ function Specimen({id,angle,reduced,reveal}:{id:string;angle:number;reduced:bool
 export default function CropStudy({id,reveal}:{id:string;reveal?:Reveal}){
   const [angle,turn]=useState(-.24);
   const drag=useRef<number|null>(null);
-  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
+  const reduced=useReducedMotion();
   return <>
     <div className="h-[min(42dvh,340px)] touch-none cursor-grab active:cursor-grabbing"
       onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}

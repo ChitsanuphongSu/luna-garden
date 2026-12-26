@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../game/preferences';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {pose,type Cue} from './fittingMotion';
 import {useRef,useMemo,useLayoutEffect,useEffect} from 'react';
@@ -29,11 +30,11 @@ function Model({avatar,angle,close,cue}:Props){
     camera.lookAt(0,close?2.035:1.52,0);
     camera.updateProjectionMatrix();
   },[camera,size,close]);
-  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)'),[]);
+  const reduced=useReducedMotion();
   const started=useRef<number|null>(null);
   useLayoutEffect(()=>{started.current=null},[cue]);
   useFrame(({clock})=>{
-    const still=reduced.matches;
+    const still=reduced;
     player.update(still?1:clock.elapsedTime);
     const now=clock.elapsedTime;
     if(started.current===null)started.current=now;

@@ -398,8 +398,10 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function toSafeNumber(v: unknown, fallback: number, min = 0): number {
-  return typeof v === 'number' && Number.isFinite(v) && v >= min ? v : fallback;
+function toSafeNumber(v: unknown, fallback: number, min = 0, max = 1_000_000_000): number {
+  // Leave room for inventory additions, price multiplication and combined stacks.
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(v)));
 }
 
 function toSafeToolLevel(v: unknown, fallback: 1 | 2 | 3): 1 | 2 | 3 {
@@ -532,7 +534,8 @@ export function migrateSave(raw: unknown): GameState {
 
   const {list:placements,removed}=repair(Array.isArray(raw.placements)&&raw.placements.length?raw.placements:undefined,decorSlots,ownedDecors);
   const placedDecors=placements.map(p=>p.decorId);
-  const rewards=restoreRewards(raw.rewards as GameState['rewards']);
+  const dayVal = toSafeNumber(raw.day, defaults.day, 1, Number.MAX_SAFE_INTEGER);
+  const rewards=restoreRewards(raw.rewards as GameState['rewards'], undefined, dayVal);
   if(!raw.rewards||(raw.board as GameState["board"])?.bouquet?.claimed)rewards.rose=true;
   if((raw.board as GameState["board"])?.basket?.claimed)rewards.basket=true;
   if(!raw.rewards&&raw.tutorialStep==null&&(raw.lesson as GameState['lesson'])?.status!=='active')rewards.petTip=true;
@@ -591,7 +594,6 @@ export function migrateSave(raw: unknown): GameState {
       ? raw.selectedSeedId
       : defaults.selectedSeedId;
 
-  const dayVal = toSafeNumber(raw.day, defaults.day, 1);
   const ordersCompletedVal = toSafeNumber(raw.ordersCompletedTotal, 0, 0);
 
   // C-4: Preserve Day Summary across reloads if player closed during DAY_SUMMARY
@@ -655,7 +657,7 @@ export function migrateSave(raw: unknown): GameState {
     timePhase,
     weather,
     tomorrowWeather,
-    coins: toSafeNumber(raw.coins, defaults.coins, 0),
+    coins: toSafeNumber(raw.coins, defaults.coins, 0, Number.MAX_SAFE_INTEGER),
     energy,
     maxEnergy,
     unlockedZones: Math.min(
@@ -682,7 +684,9 @@ export function migrateSave(raw: unknown): GameState {
     claimedMilestones: Array.isArray(raw.claimedMilestones)
       ? raw.claimedMilestones.filter((m): m is string => typeof m === 'string')
       : [],
-    permanentSellBonus: toSafeNumber(raw.permanentSellBonus, 0, 0),
+    // This is a ratio, unlike the inventory and energy counters.
+    permanentSellBonus: typeof raw.permanentSellBonus === 'number' && Number.isFinite(raw.permanentSellBonus)
+      ? Math.max(0, Math.min(GAME_ECONOMY.almanacSellBonus, raw.permanentSellBonus)) : 0,
     breedFailCount: toSafeNumber(raw.breedFailCount, 0, 0),
     firstBreedRefundUsed: raw.firstBreedRefundUsed === true ||
       toSafeNumber(raw.breedFailCount, 0, 0) > 0 ||

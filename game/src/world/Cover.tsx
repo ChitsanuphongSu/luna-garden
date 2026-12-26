@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../game/preferences';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useMemo,useLayoutEffect} from 'react';
 import * as T from 'three';
@@ -79,7 +80,7 @@ function Scene({avatar}:{avatar:Avatar}){
   return <primitive object={root}/>;
 }
 export default function Cover({avatar=starter}:{avatar?:Avatar}){
-  return <Canvas orthographic dpr={[1,1.5]} frameloop={matchMedia('(prefers-reduced-motion: reduce)').matches?'demand':'always'}
+  return <Canvas orthographic dpr={[1,1.5]} frameloop={useReducedMotion()?'demand':'always'}
     fallback={<p>ต้องใช้ WebGL 2 เพื่อเปิดสวน</p>}>
     <color attach="background" args={['#a7e1ef']}/>
     <fog attach="fog" args={['#fff1cf',30.6,43.6]}/>

@@ -10,7 +10,7 @@ import {counter,pot,riverside,parcel} from './creekModels';
 import {center} from './models';
 import {customers,recipes,type Recipe} from '../game/business';
 import type {ToolId,PlotActionEffect} from '../game/types';
-import {usePreferences} from '../game/preferences';
+import {usePreferences,useReducedMotion} from '../game/preferences';
 import {current} from '../game/lessons';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -204,7 +204,7 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
   useEffect(()=>()=>residentsBatch?.dispose(),[residentsBatch]);
   const wheel=useMemo(()=>plaza.getObjectByName('wheel'),[plaza]);
   const mill=useMemo(()=>plaza.getObjectByName('sails'),[plaza]);
-  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
+  const reduced=useReducedMotion();
   const celebrating=useMemo(()=>new Set<Stop>(),[site]);
   const cooking=useMemo(()=>({remaining:0,recipe:undefined as Recipe|undefined,approach:false}),[pos]);
   const newest=state.business.lots.filter(l=>l.status==='cooking').at(-1);

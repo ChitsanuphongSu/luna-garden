@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../game/preferences';
 import React, { useEffect, useRef, useState } from 'react';
 import { FlaskConical, Plus, Sparkles, X } from 'lucide-react';
 import {ModelView} from './ModelView';
@@ -105,14 +106,12 @@ export const HybridModal: React.FC<HybridModalProps> = ({
   const clueTier =
     state.breedFailCount >= 6 ? 3 : state.breedFailCount >= 3 ? 2 : 1;
 
+  const prefersReduced = useReducedMotion();
   const handleRunBreed = () => {
     if (!canBreed || !slotA || !slotB) return;
     const cropA = slotA;
     const cropB = slotB;
     const boost = useFertilizerBoost && state.fertilizerCount >= 1;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const durationMs = prefersReduced ? 250 : 1200;
 
     // Fetch the viewer during the existing mixing animation.

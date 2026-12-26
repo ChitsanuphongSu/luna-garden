@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { advanceToNextDay, createNewGameState, placeDecor, SAVE_STORAGE_KEY as main, LEGACY_SAVE_STORAGE_KEY as legacy } from './engine';
 import { SaveSession, parseSave, readSaves, saveGame, serialize } from './storage';
+import { refresh, welcomeBack } from './rewards';
 import { summarizeDays } from '../../scripts/progress';
 
 class Memory {
@@ -327,4 +328,85 @@ it('allows retry after a failed write to an existing garden', () => {
   db.fail = '';
   assert.equal(session.save(next), null);
   assert.equal(readSaves(db).state?.coins, 938);
+});
+
+it('m4 floors inventory and energy, bounds extreme counts and preserves fractional sell bonuses', () => {
+  for (const version of [1, 2, 3]) {
+    const raw = JSON.parse(fixture(version));
+    Object.assign(raw, {
+      seeds: {carrot: 5.9, corn: 1e300, radish: -4},
+      harvested: {carrot: {normal: 1e300, golden: 3.9}},
+      energy: 1e300, maxEnergy: 42.9, fertilizerCount: 2.4, permanentSellBonus: .15,
+    });
+    const result = parseSave(JSON.stringify(raw));
+    assert.equal(result.status, 'ok');
+    const s = result.state;
+    assert.equal(s.seeds.carrot, 5);
+    assert.equal(s.seeds.radish, undefined);
+    assert.equal(s.seeds.corn, 1_000_000_000);
+    assert.deepEqual(s.harvested.carrot, {normal: 1_000_000_000, golden: 3});
+    assert.equal(s.fertilizerCount, 2);
+    assert.equal(s.maxEnergy, 42);
+    assert.equal(s.energy, 42);
+    assert.equal(s.permanentSellBonus, .15);
+    const again = parseSave(JSON.stringify({...raw, maxEnergy: 1e300, energy: 2.9, fertilizerCount: 1e300}));
+    assert.equal(again.status, 'ok');
+    assert.equal(again.state.energy, 2);
+    assert.equal(again.state.maxEnergy, 1_000_000_000);
+    assert.equal(again.state.fertilizerCount, 1_000_000_000);
+  }
+});
+
+it('initializes return progress for old saves and bounds malformed streaks', () => {
+  for (const version of [1, 2, 3]) {
+    const raw = JSON.parse(fixture(version));
+    raw.rewards = {stamps: 7};
+    const old = parseSave(JSON.stringify(raw));
+    assert.equal(old.status, 'ok');
+    assert.equal(old.state.rewards.stamps, 7);
+    assert.equal(old.state.rewards.streak, 0);
+    assert.equal(old.state.rewards.lastReturnDay, 0);
+    raw.rewards = {lastReturnDay: 999, streak: 999};
+    const repaired = parseSave(JSON.stringify(raw));
+    assert.equal(repaired.status, 'ok');
+    assert.equal(repaired.state.rewards.streak, raw.day);
+    assert.equal(repaired.state.rewards.lastReturnDay, raw.day);
+  }
+});
+
+it('credits work once across resume, save reload, clock jumps and the following morning', () => {
+  const s = createNewGameState();
+  assert.equal(welcomeBack(s), s);
+  s.todayStats.harvestedCount = 1;
+  const once = welcomeBack(s);
+  assert.equal(once.rewards.stamps, 1);
+  assert.equal(welcomeBack({...once, day: 3}, true).rewards.streak, 1);
+  const parsed = parseSave(serialize(once));
+  assert.equal(parsed.status, 'ok');
+  const forward = refresh(parsed.state, once.rewards.date + 500);
+  const back = refresh(forward, once.rewards.date - 500);
+  assert.equal(welcomeBack(forward), forward);
+  assert.equal(welcomeBack(back), back);
+  const morning = advanceToNextDay({...back, screen: 'PLAYING'});
+  assert.equal(welcomeBack(morning, true), morning);
+  assert.equal(morning.rewards.streak, 1);
+});
+
+it('credits completed orders on waking, doubles every third stamp and resets after idle garden days', () => {
+  let s = createNewGameState();
+  for (const total of [1, 2, 4, 5, 6, 8]) {
+    s.todayStats.ordersCompleted = 1;
+    const morning = advanceToNextDay({...s, screen: 'PLAYING'});
+    const loaded = parseSave(serialize(morning));
+    assert.equal(loaded.status, 'ok');
+    s = welcomeBack(loaded.state, true);
+    assert.equal(s.rewards.stamps, total);
+    assert.equal(s.rewards.streak, s.day - 1);
+    assert.equal(welcomeBack(s, true), s);
+  }
+  s = welcomeBack(advanceToNextDay({...s, screen: 'PLAYING'}), true);
+  assert.equal(s.rewards.streak, 0);
+  assert.equal(s.rewards.stamps, 8);
+  s.todayStats.harvestedCount = 1;
+  assert.equal(welcomeBack(s).rewards.streak, 1);
 });

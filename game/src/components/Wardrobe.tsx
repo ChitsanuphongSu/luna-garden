@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../game/preferences';
 import {Component,lazy,Suspense,useState,useRef,useEffect,type ReactNode} from 'react';
 import {Sparkles,ArrowLeft,Check,Dices,RotateCcw,RotateCw,Smile,Sprout,UserRound,ZoomIn,ZoomOut} from 'lucide-react';
 import {nameInfo,nameLimit,normalizeAvatar,faceKeys,faceStyles,irisColors,irisNames,type FaceIds,colors,keys,names,wardrobe,starterFor,randomAvatar,skinNames,tones,type Avatar,type Part} from '../game/avatar';
@@ -48,6 +49,7 @@ export function AvatarPortrait({avatar,close=false}:{avatar:Avatar;close?:boolea
 
 type Props={night:boolean;season:import('../game/types').Season;mode:'new'|'legacy'|'edit';initial:Avatar;confirm:(a:Avatar)=>void;back:()=>void};
 export function Wardrobe({night,season,mode,initial,confirm,back}:Props){
+  const reduced=useReducedMotion();
   const [a,set]=useState(initial),[part,tab]=useState<Part|'skin'|'face'|'extras'>('skin');
   const [angle,turn]=useState(-.13),[close,zoom]=useState(false),[flat,light]=useState(needsIllustration);
   const [draftName,rename]=useState(initial.name??'');
@@ -60,7 +62,7 @@ export function Wardrobe({night,season,mode,initial,confirm,back}:Props){
   useEffect(()=>()=>clearTimeout(timer.current),[]);
   function tryOn(next:Avatar,gesture:Gesture){
     set(next);
-    play(flat||matchMedia('(prefers-reduced-motion: reduce)').matches?null:{gesture});
+    play(flat||reduced?null:{gesture});
   }
   function enter(next:Avatar){
     if(timer.current!==undefined)return;
@@ -70,7 +72,7 @@ export function Wardrobe({night,season,mode,initial,confirm,back}:Props){
       return;
     }
     const saved=normalizeAvatar({...next,name:identity.name});
-    if(flat||matchMedia('(prefers-reduced-motion: reduce)').matches){confirm(saved);return}
+    if(flat||reduced){confirm(saved);return}
     set(next);
     zoom(false);
     turn(-.09);

@@ -17,7 +17,7 @@
 .garden-lights.petals canvas{animation:luna-turn 6s linear infinite}
 .garden-lights.wings canvas{animation:luna-flutter .45s ease-in-out infinite alternate}
 .garden-lights.stars i{animation-name:luna-star}
-@media(prefers-reduced-motion:no-preference){.garden-lights:not(.stars) i{top:0!important}}
+@media(prefers-reduced-motion:no-preference){html:not(.reduce-motion) .garden-lights:not(.stars) i{top:0!important}}
 @keyframes luna-drift{0%{transform:translate(-14px,-12cqh);opacity:0}22%{opacity:.85}50%{transform:translate(22px,48cqh)}80%{opacity:.75}100%{transform:translate(-14px,110cqh);opacity:0}}
 @keyframes luna-turn{to{transform:rotate(360deg)}}
 @keyframes luna-flutter{to{transform:scaleX(.4) rotate(12deg)}}

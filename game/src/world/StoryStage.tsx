@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../game/preferences';
 import {backdrop} from './storySets';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useMemo,useRef} from 'react';
@@ -128,7 +129,7 @@ function Actors({shot,reduced}:{shot:Shot;reduced:boolean}){
   </>;
 }
 export default function StoryStage({shot}:{shot:Shot}){
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=useReducedMotion();
   return <Canvas orthographic dpr={[1,1.25]} gl={{alpha:true,antialias:true}} frameloop={reduced?'demand':'always'}>
     <Actors shot={shot} reduced={reduced}/>
   </Canvas>;

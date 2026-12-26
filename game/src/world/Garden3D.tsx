@@ -3,7 +3,7 @@ import {Vector3} from 'three';
 import {follow,softenCover} from './gardenView';
 import {choose,reachable,bedsInReach,type Target,type Pet} from './gardenInteraction';
 import {GardenLife} from './GardenLife';
-import {usePreferences} from '../game/preferences';
+import {usePreferences,useReducedMotion} from '../game/preferences';
 import {soundFX} from '../game/sound';
 import {getAffectedIndices,getEffectiveGrowDays} from '../game/engine';
 import {Droplet,Star,Store} from 'lucide-react';
@@ -72,7 +72,7 @@ function World({board,quality,target,state,actionEffects,night,rain,measure,requ
     camera.zoom=zoom;
     camera.updateProjectionMatrix();
   },[camera,angle,zoom]);
-  const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
+  const reduced=useReducedMotion();
   const wind=useMemo(()=>reduced?undefined:{value:0},[reduced]);
   const focusPoint=useMemo(()=>new Vector3(),[]);
   const pan=useMemo(follow,[]);

@@ -612,3 +612,10 @@
   .h-dvh .coach-card { width: 288px; padding: 5px 10px; }
   .h-dvh:has(> .coach .coach-card) .garden-weather { left: 118px; right: auto; }
 }
+
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html.reduce-motion .town-fade { display: none; }

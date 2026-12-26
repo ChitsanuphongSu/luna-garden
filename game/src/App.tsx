@@ -1,3 +1,4 @@
+import {useReducedMotion} from './game/preferences';
 import {Discovery} from './components/Discovery';
 import {CROP_MAP} from './game/data';
 import {skyFor,type Preview} from './game/sky';
@@ -53,6 +54,11 @@ export default function App({ session }: { session: SaveSession }) {
 
   const [failed,setFailed]=useState(false);
   const fallback=useCallback(()=>setFailed(true),[]);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', reduced);
+    return () => document.documentElement.classList.remove('reduce-motion');
+  }, [reduced]);
   useLayoutEffect(() => watchWebGL(document, fallback), [fallback]);
   const [menu,onMenu]=useState(false);
   const [editor,setEditor]=useState<'new'|'edit'|null>(null);

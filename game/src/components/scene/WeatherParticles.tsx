@@ -1,3 +1,4 @@
+import {useReducedMotion} from '../../game/preferences';
 import {ModelView} from '../ModelView';
 import React, { useMemo } from 'react';
 import { Season, WeatherType } from '../../game/types';
@@ -33,6 +34,7 @@ export const WeatherParticles: React.FC<WeatherParticlesProps> = ({
     }));
   }, []);
 
+  if (useReducedMotion()) return null;
   if (weather === 'RAINY') {
     return (
       <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">

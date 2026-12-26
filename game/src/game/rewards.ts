@@ -5,12 +5,13 @@ import {count,reserved,unreserved} from './lessons';
 import type {GameState,PetState} from './types';
 
 export type PetId=PetState['id'];
-export type Rewards={challenge?:number;club:Club;date:number;visits:number;stamps:number;claimed:string[];care:number;harvest:number;village:number;bonus:number;rose:boolean;basket:boolean;petTip:boolean};
+export type Rewards={lastReturnDay:number;streak:number;challenge?:number;club:Club;date:number;visits:number;stamps:number;claimed:string[];care:number;harvest:number;village:number;bonus:number;rose:boolean;basket:boolean;petTip:boolean};
 export const today=()=>Math.floor((Date.now()+7*3600000)/86400000);
-export function restoreRewards(raw?:Partial<Rewards>,day=today()):Rewards{
+export function restoreRewards(raw?:Partial<Rewards>,day=today(),gardenDay=Number.MAX_SAFE_INTEGER):Rewards{
  const safe=(n?:number)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:0;
  const date=Math.max(day,safe(raw?.date)),same=date===raw?.date;
- return {club:restoreClub(raw?.club),date,visits:safe(raw?.visits),stamps:safe(raw?.stamps),rose:raw?.rose===true,basket:raw?.basket===true,
+ const lastReturnDay=Math.min(gardenDay,safe(raw?.lastReturnDay));
+ return {lastReturnDay,streak:Math.min(lastReturnDay,safe(raw?.streak)),club:restoreClub(raw?.club),date,visits:safe(raw?.visits),stamps:safe(raw?.stamps),rose:raw?.rose===true,basket:raw?.basket===true,
    challenge:same && (raw.challenge===0 || raw.challenge===date%challenges.length) ? raw.challenge : undefined,
    petTip:raw?.petTip===true,claimed:same&&Array.isArray(raw?.claimed)?raw.claimed.filter(k=>['visit','care','work','bonus'].includes(k)):[],
    bonus:same?safe(raw.bonus):0,care:same?safe(raw.care):0,harvest:same?safe(raw.harvest):0,village:same?safe(raw.village):0};
@@ -18,6 +19,22 @@ export function restoreRewards(raw?:Partial<Rewards>,day=today()):Rewards{
 export function refresh(s:GameState,day=today()){
  return day>s.rewards.date?{...s,rewards:restoreRewards(s.rewards,day)}:s;
 }
+// Garden days are advanced by play, independently of the device clock and Thai daily gifts.
+// Resume credits work already done today. Waking up credits yesterday if still outstanding.
+export function welcomeBack(s: GameState, waking = false): GameState {
+  if (waking && !s.lastDaySummary) return s;
+  const day = waking ? s.day - 1 : s.day;
+  const worked = waking
+    ? s.lastDaySummary && (s.lastDaySummary.harvestedCountToday > 0 || s.lastDaySummary.ordersCompletedToday > 0)
+    : s.todayStats.harvestedCount > 0 || s.todayStats.ordersCompleted > 0;
+  const r = s.rewards;
+  if (day <= r.lastReturnDay) return s;
+  if (!worked) return waking && r.streak ? {...s, rewards: {...r, streak: 0}} : s;
+  const streak = day === r.lastReturnDay + 1 ? r.streak + 1 : 1;
+  const stamps = Math.min(Number.MAX_SAFE_INTEGER, r.stamps + (streak % 3 === 0 ? 2 : 1));
+  return {...s, rewards: {...r, lastReturnDay: day, streak, stamps}};
+}
+
 const challenges:[string,number][]=[
  ['ปลูกเมล็ด',2],['ส่งออเดอร์',1],['ให้ของขวัญเพื่อน',1],['ผสมพันธุ์สำเร็จ',1],
  ['เก็บเกี่ยว',5],['รดน้ำต้นไม้',2],['ทักชาวบ้าน',2]

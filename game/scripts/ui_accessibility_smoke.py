@@ -45,6 +45,34 @@ def inspect(page, label):
         print(width, label, 'OK', flush=True)
 
 
+def check_return_and_motion(page):
+    page.reload()
+    page.get_by_text('เข้าสวนต่อจากเดิม', exact=True).click()
+    page.locator('[data-plot][data-coach=true]').click()
+    page.wait_for_function("JSON.parse(localStorage.getItem('luna-garden-save-v3')).todayStats.harvestedCount > 0")
+    page.emulate_media(reduced_motion='no-preference')
+    reduced = page.locator('html.reduce-motion')
+    reduced.wait_for(state='detached')
+    page.get_by_role('button', name='วิธีเล่นและตั้งค่า').click()
+    switch = page.get_by_role('switch', name='ลดการเคลื่อนไหว')
+    switch.check()
+    reduced.wait_for()
+    page.reload()
+    page.get_by_text('เข้าสวนต่อจากเดิม', exact=True).click()
+    reduced.wait_for()
+    page.get_by_role('button', name='ของขวัญประจำวัน').click()
+    page.get_by_text('ยินดีต้อนรับกลับ · ทำสวนต่อเนื่อง 1 วัน', exact=True).wait_for()
+    page.get_by_text('สะสมวันมาเยือน · แสตมป์ 1 ดวง', exact=True).wait_for()
+    page.get_by_role('button', name='ปิดของขวัญ').click()
+    page.get_by_role('button', name='วิธีเล่นและตั้งค่า').click()
+    assert switch.is_checked()
+    switch.uncheck()
+    reduced.wait_for(state='detached')
+    page.emulate_media(reduced_motion='reduce')
+    reduced.wait_for()
+    print('Return reward, motion switch, reload and system preference OK')
+
+
 def run(browser, url):
     page = browser.new_page(reduced_motion='reduce', viewport=dict(width=390, height=844), has_touch=True)
     errors = []
@@ -69,8 +97,9 @@ def run(browser, url):
     page.get_by_text('ถัดไป', exact=True).click()
     page.get_by_text('ข้ามและกลับสมุด', exact=True).click()
     page.locator('.memory-book').wait_for()
+    print('Replay skip OK', flush=True)
+    check_return_and_motion(page)
     assert not errors, errors
-    print('Replay skip OK')
 
 
 if __name__ == '__main__':

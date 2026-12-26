@@ -24,6 +24,12 @@ export function Rewards({state,close,claim,shop}:{claim:Claim;shop:()=>void}&Pro
     <div><b>สะสมวันมาเยือน · แสตมป์ {r.stamps} ดวง</b>
     <p>รับได้ทุกวันหลังเที่ยงคืนเวลาไทย หยุดเล่นแล้วกลับมานับต่อได้จ้ะ</p></div>
    </section>
+   <article>
+     <div><b>ยินดีต้อนรับกลับ · ทำสวนต่อเนื่อง {r.streak} วัน</b>
+       <p>เก็บเกี่ยวหรือส่งออเดอร์ แล้วเข้าสวนต่อหรือตื่นเช้าวันถัดไป รับ 1 แสตมป์ต่อวันในเกม ทุก ๆ 3 วันติดกัน รับ 2 ดวงแทน 1 ดวง</p>
+       {r.lastReturnDay>0&&<small>รับล่าสุดสำหรับวันที่ {r.lastReturnDay} ในสวน · เว้นวันเริ่มนับใหม่ แสตมป์เดิมยังอยู่</small>}
+     </div>
+   </article>
    <div className="week">{['🪙','🌱','🪴','🪙','💌','🪴','🎁'].map((icon,i)=>
      <span key={i} data-earned={i<days}>{i<days?'✓':<Token icon={icon}/>}<small>วัน {i+1}</small></span>)}</div>
    <small>ครบวันที่ 7 รับ 60 เหรียญและ 5 แสตมป์ แล้วเริ่มรอบใหม่</small>

@@ -1,5 +1,5 @@
 import {HYBRID_CROPS} from '../game/data';
-import {changeOptions,levels,usePreferences,type Level} from '../game/preferences';
+import {changeOptions,levels,usePreferences,useReducedMotion,type Level} from '../game/preferences';
 import React, { useState } from 'react';
 import { BookOpen, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_ECONOMY } from '../game/data';
@@ -24,6 +24,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [chapter,chapterSet]=useState<import('../game/lessons').Step>('harvest');
   const prefs=usePreferences();
+  const reduced=useReducedMotion();
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
@@ -70,6 +71,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {levels.map((v,i)=><option key={v} value={v}>{['อัตโนมัติ','ต่ำ','กลาง','สูง'][i]}</option>)}
             </select>
           </label>
+          <label className="flex gap-2 items-center min-h-12">
+            <input type="checkbox" role="switch" checked={prefs.reduceMotion}
+              onChange={e=>changeOptions({reduceMotion:e.target.checked})}/>
+            ลดการเคลื่อนไหว
+          </label>
+          {reduced && !prefs.reduceMotion && <p>อุปกรณ์เปิดลดการเคลื่อนไหวอยู่ เกมจึงลดตามระบบ</p>}
           {(['music','ambient','effects'] as const).map((k,i)=>
             <label key={k} className="grid grid-cols-[6rem_1fr_3rem] items-center gap-2">
               {['ดนตรีสวน','บรรยากาศ','กิจกรรม'][i]}

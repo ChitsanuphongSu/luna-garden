@@ -1,7 +1,7 @@
 import {advance,unlock,today,type Choice} from './stories';
 import {operate,type BusinessAction} from './business';
 import {saleCredit} from './gardenClub';
-import {reward,petSkill,skills,recordRewards,refresh,type Claim} from './rewards';
+import {welcomeBack,reward,petSkill,skills,recordRewards,refresh,type Claim} from './rewards';
 import {commitLayout,type Placement} from './layout';
 import {trade,recordPlant} from './market';
 import {progress,lesson,saleProof,jobAction,reserved,count,type Job,type Step} from './lessons';
@@ -66,6 +66,18 @@ interface ActionSideEffects {
 interface TransitionOutcome {
   next: GameState;
   effects?: ActionSideEffects;
+}
+
+function enterGarden(prev: GameState, waking: boolean): TransitionOutcome {
+  const next = welcomeBack(prev, waking);
+  const earned = next.rewards.stamps - prev.rewards.stamps;
+  return {
+    next: {...next, screen: 'PLAYING', lastDaySummary: null},
+    effects: {
+      sounds: [() => waking ? soundFX.playClick() : soundFX.playMorningChime()],
+      feedbacks: earned ? [{text: `ยินดีต้อนรับกลับ · ${next.rewards.streak} วันติดกัน +${earned} แสตมป์`, tone: 'coin'}] : [],
+    },
+  };
 }
 
 /**
@@ -252,13 +264,13 @@ export function useGameActions(session: SaveSession) {
   }, [applyTransition]);
 
   const handleStartContinue = useCallback(() => {
-    applyTransition((prev) => ({
-      next: {
-        ...prev,
-        screen: prev.lastDaySummary ? 'DAY_SUMMARY' : 'PLAYING',
-      },
-      effects: { sounds: [() => soundFX.playMorningChime()] },
-    }));
+    applyTransition(prev => {
+      if (prev.lastDaySummary) return {
+        next: {...prev, screen: 'DAY_SUMMARY'},
+        effects: {sounds: [() => soundFX.playMorningChime()]},
+      };
+      return enterGarden(prev, false);
+    });
   }, [applyTransition]);
 
   const replaceGarden = useCallback((next: GameState, replace=true) => {
@@ -432,10 +444,7 @@ export function useGameActions(session: SaveSession) {
 
   const handleWakeUp = useCallback(() => {
     const watered = stateRef.current.lastDaySummary?.mochiWateredPlots ?? [];
-    applyTransition((prev) => ({
-      next: { ...prev, screen: 'PLAYING', lastDaySummary: null },
-      effects: { sounds: [() => soundFX.playClick()] },
-    }));
+    applyTransition(prev => enterGarden(prev, true));
 
     // A-7: Mochi morning watering dash animation!
     if (watered.length > 0) {
