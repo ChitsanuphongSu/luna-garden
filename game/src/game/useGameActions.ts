@@ -26,7 +26,7 @@ import {
   createNewGameState,
   generateCustomerOrder,
   refreshOrder,
-  getAffectedIndices,
+  getAffectedIndices, hoePlan,
   milestoneCount,
   getEffectiveGrowDays,
   getSeedPrice,
@@ -132,7 +132,8 @@ export function useGameActions(session: SaveSession) {
   }, [session]);
 
   const flush = useCallback(() => persist(stateRef.current), [persist]);
-  useEffect(() => session.listen(flush), [session, flush]);
+  const [tabWarning, setTabWarning] = useState('');
+  useEffect(() => session.listen(flush, window, document, setTabWarning), [session, flush]);
 
   useEffect(() => clearTimers, [clearTimers]);
 
@@ -868,6 +869,7 @@ export function useGameActions(session: SaveSession) {
   return {
     state,
     savedSnapshot: savedSnapshot ?? null,
+    tabWarning, dismissTabWarning: () => setTabWarning(''),
     library, replaceGarden, saveError, retry: () => persist(stateRef.current),
     shopInitialTab,
     hoveredPlotIndex,
@@ -1078,13 +1080,7 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
   if(prev.activeTool==='DECOR')return {next:{...prev,activeModal:'LAYOUT'}};
 
   if (prev.activeTool === 'HOE') {
-    const indices = getAffectedIndices(
-      plotIndex,
-      prev.tools.hoe,
-      prev.plots,
-      prev.unlockedZones
-    );
-    const untilled = indices.filter((idx) => !prev.plots[idx].tilled);
+    const {untilled, energyCost} = hoePlan(prev, plotIndex);
 
     if (untilled.length === 0) {
       return {
@@ -1098,7 +1094,6 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
       };
     }
 
-    const energyCost = prev.tools.hoe === 3 ? 2 : 1;
     if (prev.energy < energyCost) {
       return {
         next: prev,
@@ -1106,7 +1101,7 @@ function workTile(prev:GameState,plotIndex:number):TransitionOutcome{
           sounds: [() => soundFX.playWarn()],
           feedbacks: [
             {
-              text: 'พลังงานหมดแล้ว! กดเข้านอนข้ามวันนะ',
+              text: prev.energy === 1 ? 'พรวนหลายแปลงต้องใช้พลังงาน 2 หน่วย' : 'พลังงานหมดแล้ว! กดเข้านอนข้ามวันนะ',
               tone: 'warn',
               plotIndex,
             },

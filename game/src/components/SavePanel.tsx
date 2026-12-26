@@ -11,7 +11,7 @@ export function SavePanel({ library, restore }: {
 }) {
   const [preview, setPreview] = useState<GameState>();
   const [message, setMessage] = useState('');
-  const { status, raw, copies } = library;
+  const { status, raw, copies, damagedRaw } = library;
   const locked = status === 'future';
   const warning = status === 'future' ? 'เซฟนี้สร้างด้วยเกมรุ่นใหม่กว่า โปรดเปิดด้วยรุ่นที่รองรับ'
     : status === 'invalid' ? 'อ่านเซฟหลักไม่ได้ เลือกสำเนาหรือนำเข้าไฟล์เพื่อกู้สวน'
@@ -22,6 +22,10 @@ export function SavePanel({ library, restore }: {
     <div className="flex flex-wrap justify-center gap-2 mt-2">
       {raw !== undefined && <button className={style} onClick={() => downloadSave(raw)}>
         {status === 'ok' || status === 'blocked' ? 'ดาวน์โหลดเซฟ' : 'ดาวน์โหลดไฟล์เดิม'}
+      </button>}
+      {damagedRaw !== undefined && <button className={style}
+        onClick={() => downloadSave(damagedRaw, 'luna-garden-damaged')}>
+        ดาวน์โหลดสำเนาเซฟที่เสียหาย
       </button>}
       {!locked && <label className={style + ' inline-flex items-center focus-within:ring-2'}>
         นำเข้า JSON
@@ -42,7 +46,7 @@ export function SavePanel({ library, restore }: {
     </div>
     {copies.map(({key,state}) => <button key={key} className={style + ' mt-2 w-full'}
       onClick={() => { setPreview(state); setMessage(''); }}>
-      {key.endsWith('backup') ? 'ก่อนเปลี่ยนสวน' : key.endsWith('previous') ? 'บันทึกก่อนหน้า' :
+      {key.endsWith('backup') ? 'ก่อนเปลี่ยนสวน' : key.endsWith('previous') ? 'สำเนารายวัน' :
         key.endsWith('v2') ? 'สำเนา v2' : 'สำเนา v1'} · {describe(state)}
     </button>)}
     {preview && <div className="mt-3 rounded-xl bg-[#f5eddf] p-3">

@@ -410,3 +410,76 @@ it('credits completed orders on waking, doubles every third stamp and resets aft
   s.todayStats.harvestedCount = 1;
   assert.equal(welcomeBack(s).rewards.streak, 1);
 });
+
+it('rotates previous at a garden day boundary, not on each autosave or reload', () => {
+  const db = new Memory();
+  const s = createNewGameState();
+  const key = main + '-previous';
+  assert.equal(saveGame(s, true, db), null);
+  assert.equal(saveGame({...s, coins: 200}, false, db), null);
+  const beforeSleep = {...s, coins: 220};
+  assert.equal(saveGame(beforeSleep, false, db), null);
+  assert.equal(db.getItem(key), serialize(s));
+  const next = advanceToNextDay({...beforeSleep, screen: 'PLAYING'});
+  assert.equal(saveGame(next, false, db), null);
+  assert.equal(db.getItem(key), serialize(beforeSleep));
+  const session = new SaveSession(db);
+  assert.equal(session.save({...next, screen: 'PLAYING', coins: 222}), null);
+  assert.equal(db.getItem(key), serialize(beforeSleep));
+  assert.equal(readSaves(db).copies.find(c => c.key === key)?.state.coins, 220);
+});
+
+it('keeps the damaged raw file downloadable without listing it as a playable copy', () => {
+  const db = new Memory();
+  db.setItem(main, '{bad');
+  assert.equal(saveGame(createNewGameState(), true, db), null);
+  const library = readSaves(db);
+  assert.equal(library.status, 'ok');
+  assert.equal(library.damagedRaw, '{bad');
+  assert.equal(library.copies.length, 0);
+  assert.equal(readSaves(db, false).damagedRaw, undefined);
+});
+
+it('cancels pending saves on remote changes, preserves export and removes storage listeners', t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const page = new EventTarget();
+  const doc = Object.assign(new EventTarget(), {visibilityState: 'visible' as DocumentVisibilityState});
+  const db = new Memory();
+  db.setItem(main, fixture(3));
+  const tab = new SaveSession(db);
+  const warn = t.mock.fn();
+  const local = {...tab.library.state!, coins: 310};
+  const flush = t.mock.fn(() => tab.save(local));
+  const dispose = tab.listen(flush, page, doc, warn);
+  const event = (key: string | null, newValue: string | null) =>
+    page.dispatchEvent(Object.assign(new Event('storage'), {key, newValue}));
+  tab.schedule(local, flush);
+  event(main + '-pending', 'other');
+  event(main, db.getItem(main));
+  assert.equal(warn.mock.callCount(), 0);
+  const other = serialize({...local, coins: 401});
+  db.setItem(main, other);
+  event(main, other);
+  assert.equal(warn.mock.callCount(), 1);
+  page.dispatchEvent(new Event('pagehide'));
+  t.mock.timers.tick(400);
+  assert.equal(flush.mock.callCount(), 0);
+  assert.match(tab.save(local)!, /แท็บอื่น/);
+  assert.equal(db.getItem(main), other);
+  assert.equal(JSON.parse(tab.exportRaw()!).coins, 310);
+  event(null, null);
+  assert.equal(warn.mock.callCount(), 2);
+  dispose();
+  event(main, other);
+  assert.equal(warn.mock.callCount(), 2);
+});
+
+it('protects the newer main slot even before storage event delivery', () => {
+  const db = new Memory();
+  const a = new SaveSession(db), b = new SaveSession(db);
+  const created = createNewGameState();
+  assert.equal(a.save(created, true), null);
+  assert.match(b.save({...created, coins: 999}, true)!, /แท็บอื่น/);
+  assert.equal(a.save({...created, coins: 222}), null);
+  assert.equal(readSaves(db).state?.coins, 222);
+});

@@ -1,3 +1,4 @@
+import {hoePlan} from './plotTools';
 import type {GameState,ToolId} from './types';
 import type {Door,Villager} from './village';
 import {CROP_MAP,getUnitSeedPrice,findHybridRecipe} from './data';
@@ -53,14 +54,14 @@ export function tip(s:GameState):Tip{
   if(s.energy<=0 && !ripe)return rest;
   if(ripe)return {step:'harvest',place:'garden',tool:'HARVEST',index:ripe.index,message:'เก็บ'+CROP_MAP[ripe.cropId!].nameTh+' ที่แปลงมีหมุดกันนะ'};
   const empty=plots.filter(x=>!x.cropId);
-  const fresh=empty.find(x=>!x.tilled),bed=empty.find(x=>x.tilled);
+  const fresh=empty.find(x=>!x.tilled && hoePlan(s,x.index).energyCost<=s.energy),bed=empty.find(x=>x.tilled);
   const needCoins=!p.breed && missing.some(id=>!s.seeds[id] && s.coins<getUnitSeedPrice(CROP_MAP[id],s.season));
   const growForSale=(!p.sell||needCoins) && !sale && !plots.some(x=>x.cropId && !pair.includes(x.cropId));
   const seed=(!p.breed && missing.find(id=>s.seeds[id]>0)) ||
     (growForSale && Object.keys(s.seeds).find(id=>s.seeds[id]>0)) || undefined;
   if(seed && empty.length){
-    if(fresh && s.energy<(s.tools.hoe===3?2:1) && !bed)return rest;
-    if(fresh && s.energy>=(s.tools.hoe===3?2:1) && (!bed||(!p.hoe && l.step!=='plant')))return {step:'hoe',place:'garden',tool:'HOE',index:fresh.index,message:'ใช้จอบพรวนแปลงหญ้าที่มีหมุดให้เป็นดินพร้อมปลูก'};
+    if(!fresh && !bed)return rest;
+    if(fresh && (!bed||(!p.hoe && l.step!=='plant')))return {step:'hoe',place:'garden',tool:'HOE',index:fresh.index,message:'ใช้จอบพรวนแปลงหญ้าที่มีหมุดให้เป็นดินพร้อมปลูก'};
     if(bed)return {step:'plant',place:'garden',tool:'SEED',seed,index:bed.index,message:'เลือกเมล็ด'+CROP_MAP[seed].nameTh+' แล้วปลูกลงดินที่พรวนไว้'};
   }
   if(dry.length){

@@ -2,7 +2,6 @@ import {blankJournal,restoreJournal} from './stories';
 import {residents} from './residents';
 import {getSellPrice} from './pricing';
 export {getSellPrice} from './pricing';
-import {areas} from './data';
 import {newBusiness,restoreBusiness,settle} from './business';
 import {repair,commitLayout,legacySlots} from './layout';
 import {restoreRewards} from './rewards';
@@ -84,46 +83,7 @@ export function rollWeather(season: Season): WeatherType {
 
 export { getTimePhaseFromEnergy } from './sky';
 
-export function getAffectedIndices(
-  centerIndex: number,
-  level: 1 | 2 | 3,
-  plots: PlotTile[],
-  unlockedZones: number
-): number[] {
-  const center = plots[centerIndex];
-  if (!center || center.zone > unlockedZones) return [];
-
-  const {width,height}=areas[center.areaId??'garden'];
-  if (level === 1) return [centerIndex];
-
-  const result: number[] = [];
-  if (level === 2) {
-    for (let dc = -1; dc <= 1; dc++) {
-      const c = center.col + dc;
-      if (c >= 0 && c < width) {
-        const idx = center.row * width + c;
-        if (plots[idx] && plots[idx].areaId===center.areaId && plots[idx].zone <= unlockedZones) {
-          result.push(idx);
-        }
-      }
-    }
-    return result;
-  }
-
-  for (let dr = -1; dr <= 1; dr++) {
-    for (let dc = -1; dc <= 1; dc++) {
-      const r = center.row + dr;
-      const c = center.col + dc;
-      if (r >= 0 && r < height && c >= 0 && c < width) {
-        const idx = r * width + c;
-        if (plots[idx] && plots[idx].areaId===center.areaId && plots[idx].zone <= unlockedZones) {
-          result.push(idx);
-        }
-      }
-    }
-  }
-  return result;
-}
+export {getAffectedIndices, hoePlan} from './plotTools';
 
 export {isCropInSeason} from './data';
 
@@ -576,7 +536,14 @@ export function migrateSave(raw: unknown): GameState {
   const restoredOrders = rawOrders.map(order => {
     const id = seenOrders.has(order.id) ? nextOrderId(rawOrders) : order.id;
     seenOrders.add(id);
-    return id === order.id ? order : { ...order, id };
+    // Imported orders can contain multiple rows for one crop. Show the combined requirement.
+    const totals = new Map<string, number>();
+    for (const item of order.items) {
+      const total = (totals.get(item.cropId) ?? 0) + item.count;
+      if (!Number.isSafeInteger(total)) throw Error('Invalid order quantity');
+      totals.set(item.cropId, total);
+    }
+    return {...order, id, items: Array.from(totals, ([cropId, count]) => ({cropId, count}))};
   });
 
   const rawStats = isPlainObject(raw.todayStats) ? raw.todayStats : {};

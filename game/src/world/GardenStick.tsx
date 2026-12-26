@@ -17,9 +17,15 @@ export function GardenStick({input,focus,tray}:{input:Direction;focus?:Target;tr
     const key=(event:KeyboardEvent)=>{
       if(!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE'].includes(event.code))return;
       if(event.type==='keydown'){
+        if(event.defaultPrevented || document.querySelector(
+          '[aria-modal="true"],dialog[open],[role="dialog"],[role="alertdialog"],[data-wardrobe],[data-keyboard-overlay]'
+        )){
+          input.stop();
+          return;
+        }
         if(event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable ||
-            event.target.matches('input,textarea,select'))))return;
+            event.target.closest('input,textarea,select,[role="textbox"],[role="slider"],[role="menu"],[role="listbox"]'))))return;
         event.preventDefault();
         if(event.repeat || input.keys.has(event.code))return;
         input.keys.add(event.code);

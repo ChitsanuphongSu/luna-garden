@@ -41,7 +41,7 @@ import {
   breed,
   createNewGameState,
   generateCustomerOrder,
-  getAffectedIndices,
+  getAffectedIndices, hoePlan,
   milestoneCount,getDiscoveredCount,
   getEffectiveGrowDays,
   getPairKey,
@@ -574,18 +574,10 @@ function simulateRun(seed: number, opt:Options=legacy): SimMetrics {
         }
       }
       // 8. Till untilled unlocked plots (using Hoe AoE & energy cost)
-      const hoeCost = state.tools.hoe === 3 ? 2 : 1;
       for (const plot of getUnlockedPlots(state)) {
-        if (plot.tilled) continue;
-        if (state.energy < hoeCost) break;
-        const indices = getAffectedIndices(
-          plot.index,
-          state.tools.hoe,
-          state.plots,
-          state.unlockedZones
-        );
-        const untilled = indices.filter((i) => !state.plots[i].tilled);
-        if (untilled.length === 0) continue;
+        if (state.plots[plot.index].tilled) continue;
+        const {untilled, energyCost: hoeCost} = hoePlan(state, plot.index);
+        if (!untilled.length || state.energy < hoeCost) continue;
         untilled.forEach((i) => {
           state.plots[i] = {
             ...state.plots[i],

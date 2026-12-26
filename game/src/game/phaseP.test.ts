@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fans,tastes,recipeIds,customers,operate,quote,stock,raw,price,margin,LAND,millOpen,cornDue,type Recipe} from './business';
 import {advanceToNextDay,createNewGameState,getAffectedIndices,getSellPrice} from './engine';
 import {parseSave,serialize} from './storage';
-import {jobAction} from './lessons';
+import {jobAction,tip} from './lessons';
 import {CROP_MAP} from './data';
 import {workArea} from './useGameActions';
 import type {GameState} from './types';
@@ -285,3 +285,25 @@ test('a removed listing pays no affinity, favorite sale caps at 100 and rotates 
 function sleep(state: ReturnType<typeof createNewGameState>) {
   return advanceToNextDay({ ...state, screen: 'PLAYING' });
 }
+
+test('charges a level 3 hoe by the actual untilled footprint and matches tutorial guidance', () => {
+  const s = createNewGameState();
+  s.screen = 'PLAYING';
+  s.activeTool = 'HOE';
+  s.tools.hoe = 3;
+  s.energy = 1;
+  s.plots = s.plots.map(p => ({...p, cropId: null, tilled: p.index !== 7}));
+  assert.equal(tip(s).step, 'hoe');
+  const one = workArea(s, 'garden', 7).next;
+  assert.equal(one.plots[7].tilled, true);
+  assert.equal(one.energy, 0);
+  assert.equal(workArea(one, 'garden', 7).next, one);
+  s.plots[8].tilled = false;
+  assert.equal(workArea(s, 'garden', 7).next, s);
+  s.energy = 2;
+  const wide = workArea(s, 'garden', 7).next;
+  assert.equal(wide.energy, 0);
+  assert.ok(wide.plots[7].tilled && wide.plots[8].tilled);
+  s.tools.hoe = 2;
+  assert.equal(workArea(s, 'garden', 7).next.energy, 1);
+});

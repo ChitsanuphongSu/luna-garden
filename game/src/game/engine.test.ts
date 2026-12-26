@@ -948,3 +948,21 @@ describe('gameplay audit', () => {
     assert.equal(trade(night, 'bread', 1), night);
   });
 });
+
+it('combines duplicate imported order rows before displaying and consuming stock', () => {
+  const s = createNewGameState();
+  s.harvested.carrot = {normal: 2, golden: 1};
+  const items = [{cropId: 'carrot', count: 2}, {cropId: 'carrot', count: 2}];
+  s.orders = [{...s.orders[0], items}];
+  assert.equal(consumeOrder(s, s.orders[0]), null);
+  const parsed = parseSave(JSON.stringify(s));
+  assert.equal(parsed.status, 'ok');
+  const game = parsed.state;
+  assert.deepEqual(game.orders[0].items, [{cropId: 'carrot', count: 4}]);
+  assert.equal(getCompletableOrderCount(game), 0);
+  game.harvested.carrot.golden++;
+  assert.equal(getCompletableOrderCount(game), 1);
+  assert.deepEqual(consumeOrder(game, game.orders[0])?.carrot, {normal: 0, golden: 0});
+  items[0].count = Number.MAX_SAFE_INTEGER;
+  assert.equal(parseSave(JSON.stringify(s)).status, 'invalid');
+});

@@ -17,6 +17,8 @@ export type Saves = {
   state?: GameState;
   raw?: string;
   copies: Copy[];
+  damagedRaw?: string;
+  mainRaw?: string;
 };
 
 const crop = (id: unknown) => typeof id === 'string' && Object.hasOwn(CROP_MAP, id);
@@ -78,11 +80,15 @@ export function readSaves(store?: Store, includeCopies = true): Saves {
   try {
     const db = store ?? window.localStorage;
     const result: Saves = { status: 'empty', copies: [] };
+    if (includeCopies) result.damagedRaw = db.getItem(damaged) ?? undefined;
     for (const key of [...keys, backup, previous]) {
       const raw = db.getItem(key);
       if (raw === null) continue;
       const data = parseSave(raw);
-      if (key === main && data.status === 'ok') verified.set(db, raw);
+      if (key === main) {
+        result.mainRaw = raw;
+        if (data.status === 'ok') verified.set(db, {raw, day: data.state.day});
+      }
       if (result.status === 'empty' && keys.includes(key)) {
         result.status = data.status;
         result.raw = raw;
@@ -107,23 +113,29 @@ export function serialize(state: GameState) {
 }
 
 // A different main slot must pass recovery/version checks before we overwrite it.
-const verified = new WeakMap<Store, string>();
+const verified = new WeakMap<Store, {raw: string; day: number}>();
+const conflictMessage = 'เซฟเปลี่ยนจากแท็บอื่น หยุดบันทึกเพื่อป้องกันการเขียนทับ โปรดส่งออกก่อนโหลดใหม่';
 const blockedMessage = 'เข้าถึงพื้นที่จัดเก็บไม่ได้';
 const writeMessage = 'เขียนข้อมูลในเบราว์เซอร์ไม่ได้';
 const quotaMessage = 'พื้นที่จัดเก็บเต็ม';
 
-export function saveGame(state: GameState, replace = false, store?: Store): string | null {
+// Each session owns its last observed main value, independent of other readers.
+type SaveCursor = {raw: string | null};
+export function saveGame(state: GameState, replace = false, store?: Store, cursor?: SaveCursor): string | null {
   try {
     const db = store ?? window.localStorage;
     const raw = serialize(state);
     const disk = db.getItem(main);
-    const current = disk !== null && verified.get(db) === disk
-      ? { status: 'ok', raw: disk } : readSaves(db, false);
+    if (cursor && disk !== cursor.raw) return conflictMessage;
+    const cached = verified.get(db);
+    const current = cached && cached.raw === disk
+      ? { status: 'ok', raw: disk, day: cached.day }
+      : readSaves(db, false);
     if (current.status === 'future') return 'พบเซฟรุ่นใหม่กว่า';
     if (current.status === 'blocked') return blockedMessage;
     if (current.status === 'invalid' && !replace) return 'โปรดกู้เซฟก่อน';
     if (current.raw === raw && disk === raw) {
-      verified.set(db, raw);
+      verified.set(db, {raw, day: state.day});
       return null;
     }
     const checkedWrite = (key: string, value: string) => {
@@ -134,10 +146,18 @@ export function saveGame(state: GameState, replace = false, store?: Store): stri
       checkedWrite(staging, raw);
       try { validateSave(JSON.parse(raw)); } catch { return 'ข้อมูลสวนไม่สมบูรณ์'; }
       if (current.raw !== undefined) {
-        checkedWrite(current.status === 'invalid' ? damaged : replace ? backup : previous, current.raw);
+        if (current.status === 'invalid') checkedWrite(damaged, current.raw);
+        else if (replace) checkedWrite(backup, current.raw);
+        else {
+          const priorDay = 'day' in current ? current.day : current.state?.day;
+          // Keep the last save before sleep throughout the next garden day.
+          if (priorDay !== state.day || db.getItem(previous) === null) checkedWrite(previous, current.raw);
+        }
       }
+      if (cursor && db.getItem(main) !== cursor.raw) return conflictMessage;
       checkedWrite(main, raw);
-      verified.set(db, raw);
+      if (cursor) cursor.raw = raw;
+      verified.set(db, {raw, day: state.day});
       return null;
     } finally {
       try { db.removeItem(staging); } catch { /* The main slot is authoritative. */ }
@@ -160,10 +180,12 @@ export function downloadSave(raw: string, name = 'luna-garden') {
 export class SaveSession {
   library: Saves;
   latest?: GameState;
+  private readonly cursor: SaveCursor;
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor(private store?: Store) {
     this.library = readSaves(store);
+    this.cursor = {raw: this.library.mainRaw ?? null};
   }
 
   get temporary() {
@@ -184,7 +206,7 @@ export class SaveSession {
   }
 
   save(next: GameState, replace = false) {
-    const error = this.temporary ? null : saveGame(next, replace, this.store);
+    const error = this.temporary ? null : saveGame(next, replace, this.store, this.cursor);
     const unavailable = this.library.status === 'empty' && (error === quotaMessage || error === writeMessage);
     if (this.temporary || error === blockedMessage || unavailable) {
       this.library = { status: 'blocked', state: next, raw: serialize(next), copies: [] };
@@ -217,6 +239,7 @@ export class SaveSession {
     flush: () => void,
     page: EventTarget = window,
     doc: EventTarget & Pick<Document, 'visibilityState'> = document,
+    warn?: (message: string) => void,
   ) {
     const pending = () => {
       if (this.timer !== undefined) flush();
@@ -224,9 +247,32 @@ export class SaveSession {
     const visibility = () => {
       if (doc.visibilityState === 'hidden') pending();
     };
+    const changed = (event: Event) => {
+      const {key, newValue, storageArea} = event as StorageEvent;
+      if (this.temporary || (key !== main && key !== null)) return;
+      if (storageArea && storageArea !== (this.store ?? window.localStorage)) return;
+      if (newValue === this.cursor.raw) return;
+      this.cancel();
+      warn?.(conflictMessage);
+    };
+    // Detect peers before either tab writes. No save contents are broadcast.
+    let channel: BroadcastChannel | undefined;
+    if (warn && !this.temporary && typeof window !== 'undefined' && window.BroadcastChannel) {
+      try {
+        channel = new BroadcastChannel(main + '-tabs');
+        channel.onmessage = ({data}) => {
+          if (data === 'hello') channel?.postMessage('present');
+          if (data === 'hello' || data === 'present') warn('เปิดสวนหลายแท็บ ควรเล่นเพียงแท็บเดียวเพื่อป้องกันเซฟทับกัน');
+        };
+        channel.postMessage('hello');
+      } catch { /* Storage events still detect actual changes. */ }
+    }
+    page.addEventListener('storage', changed);
     page.addEventListener('pagehide', pending);
     doc.addEventListener('visibilitychange', visibility);
     return () => {
+      channel?.close();
+      page.removeEventListener('storage', changed);
       page.removeEventListener('pagehide', pending);
       doc.removeEventListener('visibilitychange', visibility);
       this.cancel();

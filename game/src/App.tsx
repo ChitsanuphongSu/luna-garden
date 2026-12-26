@@ -41,7 +41,7 @@ import { downloadSave, serialize, type SaveSession } from './game/storage';
 export default function App({ session }: { session: SaveSession }) {
   const {
     state,
-    savedSnapshot, library, replaceGarden, saveError, retry,
+    savedSnapshot, library, replaceGarden, saveError, retry, tabWarning, dismissTabWarning,
     shopInitialTab,
     hoveredPlotIndex,
     setHoveredPlotIndex,
@@ -125,9 +125,16 @@ export default function App({ session }: { session: SaveSession }) {
       else setEditor(null);
     }}/>;
 
+  const warning = tabWarning && !saveError && (
+    <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
+      {tabWarning}
+      {state.screen !== 'TITLE_MENU' && <button className="underline px-2" onClick={() => downloadSave(serialize(state))}>ส่งออกเซฟ</button>}
+      <button className="underline px-2" onClick={dismissTabWarning}>ปิด</button>
+    </div>
+  );
   if (state.screen === 'TITLE_MENU') {
     return (
-      <TitleScreen onSceneError={fallback}
+      <>{warning}<TitleScreen onSceneError={fallback}
         library={library}
         restore={replaceGarden}
         hasSave={Boolean(savedSnapshot)}
@@ -136,7 +143,7 @@ export default function App({ session }: { session: SaveSession }) {
         onToggleSound={actions.handleToggleSound}
         onStartContinue={savedSnapshot?actions.handleStartContinue:()=>setEditor('new')}
         onStartNew={()=>setEditor('new')}
-      />
+      /></>
     );
   }
 
@@ -175,7 +182,7 @@ export default function App({ session }: { session: SaveSession }) {
       {!paused&&garden&&!skyOpen&&<div className="garden-weather absolute top-[128px] right-2 md:top-[78px] z-[29]">
         <SkyControls compact value={preview} change={setPreview}/>
       </div>}
-      {!paused&&skyOpen&&<div className="absolute right-2 top-[128px] md:top-[76px] [@media(max-height:520px)]:top-[58px] z-[36] max-w-[96vw]">
+      {!paused&&skyOpen&&<div data-keyboard-overlay className="absolute right-2 top-[128px] md:top-[76px] [@media(max-height:520px)]:top-[58px] z-[36] max-w-[96vw]">
         <SkyControls value={preview} change={setPreview}/>
         <button onClick={()=>setSkyOpen(false)} className="block ml-auto mt-1 rounded-xl bg-[#392f48ed] px-3 py-2 text-white text-xs">จำลองเฉพาะภาพและเสียง · ปิดแถบ ×</button>
       </div>}
@@ -187,6 +194,7 @@ export default function App({ session }: { session: SaveSession }) {
           <button className="underline px-2 min-h-11" onClick={() => downloadSave(serialize(state))}>ส่งออกเซฟ</button>
         </div>
       )}
+      {warning}
       {saveError && (
         <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
           ยังไม่ได้บันทึก • {saveError}
