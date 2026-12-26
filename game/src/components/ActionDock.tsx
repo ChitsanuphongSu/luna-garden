@@ -167,8 +167,8 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 
           {/* Pop-up Seed Tray: Slides above Dock ONLY when SEED tool is selected */}
           {state.activeTool === 'SEED' && (
-            <div className="pointer-events-auto storybook-panel animate-modal w-full max-w-3xl rounded-2xl px-3.5 py-2.5">
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+            <div className="pointer-events-auto storybook-panel animate-modal w-full max-w-5xl rounded-2xl px-3.5 py-2.5">
+              <div className="flex items-center scroll-hint gap-2 overflow-x-auto pb-0.5">
                 <span className="text-xs font-semibold text-[#756153] whitespace-nowrap shrink-0">
                   เมล็ดในกระเป๋า:
                 </span>
@@ -249,13 +249,13 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                       />
                     )}
                     <span
-                      className={`hidden sm:inline absolute top-0.5 left-1.5 text-xs font-semibold tabular-nums ${
+                      className={`dock-key hidden sm:inline absolute top-0 left-1 text-xs font-semibold tabular-nums ${
                         active ? 'text-white/80' : 'text-[#756153]'
                       }`}
                     >
                       {tool.keyNum}
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 sm:px-2">
                       {tool.icon}
                       {tool.badge && (
                         <span

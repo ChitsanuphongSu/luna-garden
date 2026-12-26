@@ -200,9 +200,15 @@ export class SaveSession {
     this.cancel();
     this.latest = undefined;
     // Start at the title without loading the failing state. Replacement still backs it up.
-    if (this.library.status === 'ok' || this.temporary) {
-      this.library = { status: this.temporary ? 'blocked' : 'empty', copies: [] };
+    if (this.temporary) {
+      this.library = {status:'blocked', copies:[]};
+      return;
     }
+    const saved = readSaves(this.store);
+    this.cursor.raw = saved.mainRaw ?? null;
+    this.library = saved.state ? {
+      ...saved, state: undefined, copies: [{key:'recovery', state:saved.state}, ...saved.copies],
+    } : saved;
   }
 
   save(next: GameState, replace = false) {

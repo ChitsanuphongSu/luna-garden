@@ -199,7 +199,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         </div>
 
         {/* Clean Interactive Segmented Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#e9dcc9] bg-[#faf4e8] px-5 py-2">
+        <div className="flex items-center scroll-hint gap-1.5 overflow-x-auto border-b border-[#e9dcc9] bg-[#faf4e8] px-5 py-2">
           {tabs.map((t) => (
             <button
               key={t.id}

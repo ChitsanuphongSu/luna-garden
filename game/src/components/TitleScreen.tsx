@@ -37,7 +37,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   return (
     <div className="luna-cover relative h-dvh w-full overflow-y-auto flex flex-col justify-between bg-[#e9e3d3]">
       <div className="absolute inset-0 bg-gradient-to-b from-sky-200 to-lime-200">
-        <SceneBoundary exit={onSceneError}><React.Suspense fallback={null}><Cover avatar={savedState?.avatar??undefined}/></React.Suspense></SceneBoundary>
+        <SceneBoundary exit={onSceneError}><React.Suspense fallback={<div className="scene-loading"/>}><Cover avatar={savedState?.avatar??undefined}/></React.Suspense></SceneBoundary>
       </div>
       <header className="relative z-10 flex items-center justify-end px-5 py-3">
         <button

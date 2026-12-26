@@ -1,3 +1,4 @@
+import {SceneSlot} from './WorldCanvas';
 import {crowd} from './crowd';
 import {frameBudget,villageScale} from './frameBudget';
 import {gathering} from '../game/village';
@@ -12,7 +13,7 @@ import {customers,recipes,type Recipe} from '../game/business';
 import type {ToolId,PlotActionEffect} from '../game/types';
 import {usePreferences,useReducedMotion} from '../game/preferences';
 import {current} from '../game/lessons';
-import {Canvas,useFrame,useThree} from '@react-three/fiber';
+import {useFrame,useThree} from '@react-three/fiber';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as T from 'three';
 import {Direction,GardenStick} from './GardenStick';
@@ -124,9 +125,9 @@ export default function Town(props:Props){
   },[night,outside,creek,state.soundEnabled,props.weather]);
   return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
     <div key={props.revision} className="town-fade"/>
-    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={quality==='auto'&&outside?(low?.8:1)*scale:low?.8:[.8,1.25]} gl={{antialias:!low,powerPreference:'high-performance'}} shadows={{type:T.PCFShadowMap}}>
+    <SceneSlot frameloop={paused?'demand':'always'} dpr={quality==='auto'&&outside?(low?.8:1)*scale:low?.8:[.8,1.25]}>
       <Scene initialScale={initialScale} setScale={setScale} {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
-    </Canvas>
+    </SceneSlot>
     {(outside||creek)&&(props.weather==='RAINY'||night&&props.weather==='STARFALL')&&
       <WeatherParticles season={state.season} weather={props.weather}/>}
     <output ref={sign} className="town-route" hidden/>
@@ -154,6 +155,11 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
   wide:boolean;set:(i?:number)=>void;aim:React.MutableRefObject<number|undefined>;
 }){
   const {camera,size}=useThree(),location=state.locationId,outside=location==='plaza';
+  useLayoutEffect(()=>{
+    camera.far=1000;
+    camera.updateProjectionMatrix();
+    return ()=>{camera.layers.set(0)};
+  },[camera]);
   const insideKitchen=location==='kitchen';
   const creek=location==='creek',terrain=creek?'creek':!outside;
   const {quality}=usePreferences();
@@ -228,6 +234,8 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
   const drops=useRef<T.InstancedMesh>(null);
   const bead=useMemo(()=>new T.Object3D(),[]);
   const point=useMemo(()=>new T.Vector3(),[]);
+  const labels=useMemo(()=>site.list.map(s=>({x:NaN,y:NaN,width:s.tile!==undefined?44:Math.max(44,s.name.length*8+26)})),[site]);
+  const placed=useMemo(()=>labels.slice(),[labels]);
   useFrame(({clock},elapsed)=>{
     const dt=Math.min(.06,elapsed),t=reduced?0:clock.elapsedTime;
     if(sun.current&&quality!=='high'&&outside&&clock.elapsedTime>=shadowAt.current){
@@ -439,17 +447,17 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
       point.project(camera);
       guest.rig.base.visible=Math.abs(point.x)<1+3*camera.zoom/w&&Math.abs(point.y)<1+4*camera.zoom/h;
     }
-    const placed:{x:number;y:number;width:number}[]=[];
+    let count=0;
     list.forEach((s,i)=>{
       const el=buttons.current[i];if(!el)return;
       const facade=!!s.door;
       const aboveDoor=facade && !wide;
       point.set(s.x-(aboveDoor?.57:0),aboveDoor?3.04:facade?1.9:s.npc?(celebrating.has(s)?3.74:2.82):creek?s.tile!==undefined?.49:s.task==='enterKitchen'?2.76:.48:s.task==='exit'?.28:s.task==='market'&&outside?3.64:outside?.17:2.05,
         s.z+(facade?-.45:s.door?.89:0)).project(camera);
-      const hidden=cooking.remaining>0||Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
+      const hidden=cooking.remaining>0||Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && !s.npc && !wide && dist(pos,s)>5.85);
       if(el.hidden!==!!hidden)el.hidden=!!hidden;
       if(hidden)return;
-      const width=s.tile!==undefined?44:Math.max(44,s.name.length*8+26);
+      const slot=labels[i],width=slot.width;
       const x=T.MathUtils.clamp((1+point.x)*w/2,width/2,w-width/2);
       let y=(1-point.y)*h/2;
       if(s.tile!==undefined){
@@ -461,7 +469,7 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
       }
       if(s.task==='festival'&&!wide)y+=Math.min(66,scale*1.14);
       if(insideKitchen&&s.dish)y=Math.max(y,w<650?196:127);
-      if(!wide&&s.tile===undefined){
+      if((!wide||s.npc)&&s.tile===undefined){
         if(creek&&s.task==='enterKitchen'){
           const belowNav=h<490?132:w<650?201:144;
           y=Math.max(y,x<355?belowNav:h<490?85:130);
@@ -469,16 +477,21 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
         if(s.npc && Math.abs(s.x-pos.x)<1.4 && s.z>pos.z && s.z-pos.z<2)y-=Math.min(64,scale*.72);
         const top=w<600?194:138;
         if((s.npc||s.task==='market') && y<top && h>550)y=top;
-        const initial=y;
         const direction=y<top+50?1:-1;
-        for(let k=0;k<placed.length;k++){
-          if(!placed.some(p=>Math.abs(p.x-x)<(p.width+width)/2 && Math.abs(p.y-y)<46))break;
-          y=initial+direction*46*(k+1);
+        for(let k=0;k<count;){
+          const p=placed[k++];
+          if(Math.abs(p.x-x)<(p.width+width)/2 && Math.abs(p.y-y)<46){
+            y+=direction*46;
+            k=0;
+          }
         }
-        placed.push({x,y,width});
+        placed[count++]=slot;
       }
-      const transform='translate(-50%,-50%) translate('+Math.round(x)+'px,'+Math.round(y)+'px)';
-      if(el.style.transform!==transform)el.style.transform=transform;
+      const left=Math.round(x),top=Math.round(y);
+      if(slot.x!==left||slot.y!==top){
+        slot.x=left;slot.y=top;
+        el.style.transform='translate(-50%,-50%) translate('+left+'px,'+top+'px)';
+      }
     });
   },-1);
   return <>

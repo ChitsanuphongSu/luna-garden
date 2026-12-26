@@ -5,6 +5,20 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            includeDependenciesRecursively: false,
+            groups: [
+              {name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/},
+              {name: 'three-renderer', test: /three[\\/]build[\\/]three\.module\.js$/},
+              {name: 'react-dom', test: /node_modules[\\/]react-dom[\\/]/},
+            ],
+          },
+        },
+      },
+    },
     // All game art is generated from geometry. Leave legacy reference images out of dist.
     publicDir: false as const,
     plugins: [react(),tailwindcss()],

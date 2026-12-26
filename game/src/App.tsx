@@ -4,12 +4,9 @@ import {CROP_MAP} from './game/data';
 import {skyFor,type Preview} from './game/sky';
 import {SkyControls} from './components/SkyControls';
 import {gathering} from './game/village';
-import {Memories,StoryScene} from './components/Stories';
 import {lookup} from './game/stories';
-import {Creek} from './components/Creek';
 import {GardenLights} from './components/GardenClub';
 import {nextGardenGoal} from './game/goals';
-import {Rewards,Layout} from './components/GardenGifts';
 import {tip,current} from './game/lessons';
 import {VillageUI,type Panel} from './components/VillageUI';
 import {findResident,type Destination,type Location} from './game/village';
@@ -17,13 +14,7 @@ import type {Stop} from './world/Town';
 const Town=lazy(()=>import('./world/Town'));
 import { lazy, Suspense, useEffect, useLayoutEffect, useCallback, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
-import { AlmanacModal } from './components/AlmanacModal';
-import { DaySummaryModal } from './components/DaySummaryModal';
-import { HybridModal } from './components/HybridModal';
 import { MochiTutorialBubble } from './components/MochiTutorialBubble';
-import { OrdersModal } from './components/OrdersModal';
-import { SettingsModal } from './components/SettingsModal';
-import { ShopModal } from './components/ShopModal';
 import { SleepConfirmModal } from './components/SleepConfirmModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -34,6 +25,18 @@ import { useGameActions } from './game/useGameActions';
 import type {Avatar} from './game/avatar';
 import {starter} from './game/avatar';
 import {Wardrobe} from './components/Wardrobe';
+const WorldCanvas = lazy(() => import('./world/WorldCanvas'));
+const Rewards = lazy(() => import('./components/GardenGifts').then(m => ({default:m.Rewards})));
+const Layout = lazy(() => import('./components/GardenGifts').then(m => ({default:m.Layout})));
+const Creek = lazy(() => import('./components/Creek').then(m => ({default:m.Creek})));
+const Memories = lazy(() => import('./components/Stories').then(m => ({default:m.Memories})));
+const StoryScene = lazy(() => import('./components/Stories').then(m => ({default:m.StoryScene})));
+const AlmanacModal = lazy(() => import('./components/AlmanacModal').then(m => ({default:m.AlmanacModal})));
+const OrdersModal = lazy(() => import('./components/OrdersModal').then(m => ({default:m.OrdersModal})));
+const HybridModal = lazy(() => import('./components/HybridModal').then(m => ({default:m.HybridModal})));
+const ShopModal = lazy(() => import('./components/ShopModal').then(m => ({default:m.ShopModal})));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then(m => ({default:m.SettingsModal})));
+const DaySummaryModal = lazy(() => import('./components/DaySummaryModal').then(m => ({default:m.DaySummaryModal})));
 const Garden3D = lazy(() => import('./world/Garden3D'));
 
 import { SceneBoundary, watchWebGL } from './components/SceneBoundary';
@@ -104,6 +107,18 @@ export default function App({ session }: { session: SaveSession }) {
   }
   useEffect(()=>{setPreview({})},[state.day,state.screen==='TITLE_MENU']);
   useEffect(()=>{setSkyOpen(false)},[state.locationId,paused]);
+  useEffect(() => {
+    if (state.screen !== 'TITLE_MENU' || editor) return;
+    const preload = () => {
+      void Promise.allSettled([import('./world/FittingRoom'), import('./world/StoryStage'), import('./world/Garden3D')]);
+    };
+    if (window.requestIdleCallback) {
+      const id = window.requestIdleCallback(preload, {timeout: 2500});
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(preload, 1200);
+    return () => clearTimeout(id);
+  }, [state.screen, editor]);
   if (failed) {
     const raw = session.exportRaw();
     return <main role="alert" className="grid min-h-dvh place-content-center gap-4 bg-amber-50 px-6 text-center text-amber-950">
@@ -164,32 +179,29 @@ export default function App({ session }: { session: SaveSession }) {
   return (
     <div data-sky={sky.phase} data-weather={sky.weather} className="relative h-dvh w-full overflow-hidden bg-[#ede6d6]">
       <div className="absolute inset-0">
-        {!garden ? <SceneBoundary exit={fallback}>
-          <Suspense fallback={<div className="grid h-full place-items-center">กำลังเดินทาง…</div>}>
-            <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} revision={version} state={state} night={night} weather={sky.weather} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
+        <SceneBoundary exit={fallback}>
+          <Suspense fallback={<div className="scene-loading" role="status">กำลังเดินทาง…</div>}>
+            <WorldCanvas fail={fallback}>
+              {!garden ?
+                <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} revision={version} state={state} night={night} weather={sky.weather} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/> :
+                <Garden3D sky={sky} actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
+                  onHoverPlot={setHoveredPlotIndex}
+                  onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
+                  expand={actions.handleClickExpandSign}
+                  paused={paused}/>}
+            </WorldCanvas>
           </Suspense>
-        </SceneBoundary> : <SceneBoundary exit={fallback}>
-          <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
-            <Garden3D sky={sky} actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
-              onHoverPlot={setHoveredPlotIndex} fail={fallback}
-              onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
-              expand={actions.handleClickExpandSign}
-              paused={paused}/>
-          </Suspense>
-        </SceneBoundary>}
+        </SceneBoundary>
       </div>
 
-      {!paused&&garden&&!skyOpen&&<div className="garden-weather absolute top-[128px] right-2 md:top-[78px] z-[29]">
-        <SkyControls compact value={preview} change={setPreview}/>
-      </div>}
       {!paused&&skyOpen&&<div data-keyboard-overlay className="absolute right-2 top-[128px] md:top-[76px] [@media(max-height:520px)]:top-[58px] z-[36] max-w-[96vw]">
         <SkyControls value={preview} change={setPreview}/>
         <button onClick={()=>setSkyOpen(false)} className="block ml-auto mt-1 rounded-xl bg-[#392f48ed] px-3 py-2 text-white text-xs">จำลองเฉพาะภาพและเสียง · ปิดแถบ ×</button>
       </div>}
       {garden&&!paused&&<GardenLights id={state.rewards.club.active}/>}
       {discovery&&<Discovery key={discovery} id={discovery} finish={finishDiscovery}/>}
-      {library.status === 'blocked' && (
-        <div role="alert" className="fixed z-[9999] top-16 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 text-white text-sm w-max max-w-[96vw]">
+      {library.status === 'blocked' && !paused && (
+        <div role="alert" className="temporary-save fixed z-[31] bottom-24 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 text-white text-sm w-max max-w-[96vw]">
           เล่นชั่วคราว • ข้อมูลจะหายเมื่อปิดหรือโหลดใหม่
           <button className="underline px-2 min-h-11" onClick={() => downloadSave(serialize(state))}>ส่งออกเซฟ</button>
         </div>
@@ -243,85 +255,87 @@ export default function App({ session }: { session: SaveSession }) {
         onOpenModal={open}
       />}
 
-      {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
-        <Creek initial={state.locationId==='kitchen'?initialDish:undefined} watch={()=>travel('plaza','stall')} kitchen={creek||state.locationId==='kitchen'} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,true)} tile={actions.creekTile}
-          tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
-      {book&&<Memories night={night} world state={state} act={actions.story} close={()=>memories(false)}/>}
-      {chapter&&<StoryScene night={night} key={chapter.storyId} world chapter={chapter} state={state} act={actions.story}/>}
-      {/* Active Feature Modals */}
-      {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
-      {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}
-      {state.layoutNotice&&!paused&&<button className="absolute top-1/3 left-3 z-30 coach-inline" onClick={()=>actions.handleOpenModal('LAYOUT')}>{state.layoutNotice} · ตรวจผัง</button>}
-      {state.activeModal === 'SHOP' && (
-        <ShopModal night={night} stall={()=>actions.handleOpenModal('STALL')} claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
-          state={state}
-          trade={actions.trade} initialTab={shopInitialTab}
-          onClose={actions.handleCloseModal}
-          onBuySeed={actions.handleBuySeed}
-          onBuyFertilizer={actions.handleBuyFertilizer}
-          onSellCrop={actions.handleSellCrop}
-          onSellAllCrops={actions.handleSellAllCrops}
-          onUpgradeTool={actions.handleUpgradeTool}
-          onUnlockZone={actions.handleUnlockZone}
-          onAdoptPet={actions.handleAdoptPet}
-        />
-      )}
+      <Suspense fallback={<div role="status" className="scene-loading z-50">กำลังเปิด…</div>}>
+        {['CREEK','STALL','COMMUNITY'].includes(state.activeModal)&&
+          <Creek initial={state.locationId==='kitchen'?initialDish:undefined} watch={()=>travel('plaza','stall')} kitchen={creek||state.locationId==='kitchen'} state={state} close={actions.handleCloseModal} act={a=>actions.operate(a,true)} tile={actions.creekTile}
+            tool={actions.handleSelectTool} seed={actions.handleSelectSeed} message={feedbacks.at(-1)?.text}/>}
+        {book&&<Memories night={night} world state={state} act={actions.story} close={()=>memories(false)}/>}
+        {chapter&&<StoryScene night={night} key={chapter.storyId} world chapter={chapter} state={state} act={actions.story}/>}
+        {/* Active Feature Modals */}
+        {state.activeModal==='REWARDS'&&<Rewards state={state} close={actions.handleCloseModal} claim={actions.claim} shop={actions.handleOpenDecorShop}/>}
+        {state.activeModal==='LAYOUT'&&<Layout state={state} close={actions.handleCloseModal} save={actions.saveLayout} shop={actions.handleOpenDecorShop}/>}
+        {state.layoutNotice&&!paused&&<button className="absolute top-1/3 left-3 z-30 coach-inline" onClick={()=>actions.handleOpenModal('LAYOUT')}>{state.layoutNotice} · ตรวจผัง</button>}
+        {state.activeModal === 'SHOP' && (
+          <ShopModal night={night} stall={()=>actions.handleOpenModal('STALL')} claim={actions.claim} edit={()=>actions.handleOpenModal('LAYOUT')}
+            state={state}
+            trade={actions.trade} initialTab={shopInitialTab}
+            onClose={actions.handleCloseModal}
+            onBuySeed={actions.handleBuySeed}
+            onBuyFertilizer={actions.handleBuyFertilizer}
+            onSellCrop={actions.handleSellCrop}
+            onSellAllCrops={actions.handleSellAllCrops}
+            onUpgradeTool={actions.handleUpgradeTool}
+            onUnlockZone={actions.handleUnlockZone}
+            onAdoptPet={actions.handleAdoptPet}
+          />
+        )}
 
-      {state.activeModal === 'ORDERS' && (
-        <OrdersModal job={actions.job}
-          state={state}
-          onClose={actions.handleCloseModal}
-          onDeliverOrder={actions.handleDeliverOrder}
-          onRefreshOrder={actions.handleRefreshOrder}
-        />
-      )}
+        {state.activeModal === 'ORDERS' && (
+          <OrdersModal job={actions.job}
+            state={state}
+            onClose={actions.handleCloseModal}
+            onDeliverOrder={actions.handleDeliverOrder}
+            onRefreshOrder={actions.handleRefreshOrder}
+          />
+        )}
 
-      {state.activeModal === 'HYBRID' && (
-        <HybridModal reveal={actions.revealPair}
-          state={state}
-          onClose={actions.handleCloseModal}
-          onBreed={actions.handleBreed}
-          onDismissBanner={actions.handleDismissHybridBanner}
-        />
-      )}
+        {state.activeModal === 'HYBRID' && (
+          <HybridModal reveal={actions.revealPair}
+            state={state}
+            onClose={actions.handleCloseModal}
+            onBreed={actions.handleBreed}
+            onDismissBanner={actions.handleDismissHybridBanner}
+          />
+        )}
 
-      {state.activeModal === 'ALMANAC' && (
-        <AlmanacModal
-          state={state}
-          onClose={actions.handleCloseModal}
-          onClaimMilestone={actions.handleClaimMilestone}
-        />
-      )}
+        {state.activeModal === 'ALMANAC' && (
+          <AlmanacModal
+            state={state}
+            onClose={actions.handleCloseModal}
+            onClaimMilestone={actions.handleClaimMilestone}
+          />
+        )}
 
-      {state.activeModal === 'SETTINGS' && (
-        <SettingsModal
-          soundEnabled={state.soundEnabled}
-          onToggleSound={actions.handleToggleSound}
-          onReplayTutorial={actions.handleReplayTutorial}
-          onExport={() => downloadSave(serialize(state))}
-          onWardrobe={()=>setEditor('edit')}
-          onResetGame={()=>setEditor('new')}
-          onClose={actions.handleCloseModal}
-        />
-      )}
+        {state.activeModal === 'SETTINGS' && (
+          <SettingsModal
+            soundEnabled={state.soundEnabled}
+            onToggleSound={actions.handleToggleSound}
+            onReplayTutorial={actions.handleReplayTutorial}
+            onExport={() => downloadSave(serialize(state))}
+            onWardrobe={()=>setEditor('edit')}
+            onResetGame={()=>setEditor('new')}
+            onClose={actions.handleCloseModal}
+          />
+        )}
 
-      {/* C-5: Sleep Confirmation Dialog */}
-      {sleepConfirmInfo && (
-        <SleepConfirmModal
-          info={sleepConfirmInfo}
-          energy={state.energy}
-          maxEnergy={state.maxEnergy}
-          onCancel={actions.handleDismissSleepConfirm}
-          onConfirmSleep={actions.executeSleep}
-        />
-      )}
+        {/* C-5: Sleep Confirmation Dialog */}
+        {sleepConfirmInfo && (
+          <SleepConfirmModal
+            info={sleepConfirmInfo}
+            energy={state.energy}
+            maxEnergy={state.maxEnergy}
+            onCancel={actions.handleDismissSleepConfirm}
+            onConfirmSleep={actions.executeSleep}
+          />
+        )}
 
-      {state.screen === 'DAY_SUMMARY' && state.lastDaySummary && (
-        <DaySummaryModal nextGoal={learning?lessonTip.message:nextGardenGoal(state)}
-          summary={state.lastDaySummary}
-          onWakeUp={actions.handleWakeUp}
-        />
-      )}
+        {state.screen === 'DAY_SUMMARY' && state.lastDaySummary && (
+          <DaySummaryModal nextGoal={learning?lessonTip.message:nextGardenGoal(state)}
+            summary={state.lastDaySummary}
+            onWakeUp={actions.handleWakeUp}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

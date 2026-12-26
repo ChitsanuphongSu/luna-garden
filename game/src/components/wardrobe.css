@@ -6,7 +6,7 @@
   background:linear-gradient(#9de2de,#fff2bf 65%,#acc955);
 }
 .vista{position:absolute;inset:-12px;background-size:cover;background-position:center;filter:blur(5px);opacity:.74;z-index:-1}
-.mirror{height:100%;min-height:0;width:100%;min-width:0;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;overflow:hidden;grid-template:100%/100%}
+.mirror{position:relative;height:100%;min-height:0;width:100%;min-width:0;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;overflow:hidden;grid-template:100%/100%}
 .mirror:active{cursor:grabbing}
 .dressing button,.closet h1{display:flex;align-items:center;justify-content:center;gap:.3em;border-radius:1.2em;
   padding:.58em .72em;cursor:pointer;background:linear-gradient(#fffcf0,#f9e8cd);
@@ -139,7 +139,7 @@
 .dye .paints{justify-items:center;row-gap:.43em}
 .dye .paints button{max-width:2.55em;transition:transform .15s,box-shadow .15s}
 .dye .paints button[aria-pressed=true]{border:3px solid ivory;box-shadow:0 0 0 3px #7a9c43,0 4px 8px #80532536}
-.hat-note{text-align:center;font-size:.9em;color:#89603d;padding:1em}
+.hat-note{text-align:center;font-size:max(13px,.9em);color:#89603d;padding:1em}
 .mirror-tools button{box-shadow:0 4px #c69865,0 8px 15px #6d4d2738}
 .branches{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 .branches i{position:absolute;width:1em;height:1.3em;border-radius:80% 15% 70% 25%;background:linear-gradient(130deg,#ffe7dc,#f9a3a7);opacity:.84;filter:blur(1px);transform:rotate(34deg);left:4%;top:13%}

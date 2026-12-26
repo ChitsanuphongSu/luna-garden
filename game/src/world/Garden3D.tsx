@@ -1,3 +1,4 @@
+import {SceneSlot} from './WorldCanvas';
 import {tip} from '../game/lessons';
 import {Vector3} from 'three';
 import {follow,softenCover} from './gardenView';
@@ -12,11 +13,10 @@ import { gardenWalk } from './gardenWalk';
 import { gardenActions } from './gardenActions';
 import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import {  useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { InstancedMesh, Object3D } from 'three';
-import { PCFShadowMap } from 'three';
 import { WeatherParticles } from '../components/scene/WeatherParticles';
 import type { GameState, PlotActionEffect, FloatingFeedback } from '../game/types';
 import { CROP_MAP } from '../game/data';
@@ -29,7 +29,6 @@ interface Props {
   feedbacks:FloatingFeedback[];
   onClickPlot:(index:number)=>void;
   onHoverPlot:(index:number|null)=>void;
-  fail:()=>void;
   paused:boolean;
   onVillage:()=>void;
   expand:()=>void;
@@ -314,7 +313,7 @@ function World({board,quality,target,state,actionEffects,night,rain,measure,requ
   </>;
 }
 
-export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,onHoverPlot,fail,paused:blocked,onVillage,onPet,expand}:Props){
+export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,onHoverPlot,paused:blocked,onVillage,onPet,expand}:Props){
   const coach=state.lesson.status==='active'?tip(state).index:undefined;
   const paused=blocked;
   const layer=useRef<HTMLDivElement>(null);
@@ -393,11 +392,10 @@ export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,
   const level=tool==='HOE'?state.tools.hoe:tool==='WATER'?state.tools.water:tool==='HARVEST'?state.tools.basket:1;
   const affected=tile && state.activeTool!=='DECOR'?getAffectedIndices(tile.index,level,state.plots,state.unlockedZones):[];
   const last=feedbacks.at(-1);
-  return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
-    <Canvas orthographic frameloop={paused?'demand':'always'} dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
-      gl={{antialias:true}} fallback={<button onClick={fail}>เปิดสวนไม่ได้ กดเพื่อดูวิธีแก้</button>}>
+  return <div className="absolute inset-0" ref={container}>
+    <SceneSlot frameloop={paused?'demand':'always'} dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)}>
       <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} measure={measure} quality={quality} target={target}/>
-    </Canvas>
+    </SceneSlot>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night
         ?'radial-gradient(ellipse at center, transparent 53%, #221b5944 95%),linear-gradient(#4146a11a,transparent 50%)'

@@ -106,7 +106,7 @@ export function Wardrobe({night,season,mode,initial,confirm,back}:Props){
       onPointerMove={e=>{if(!flat&&drag.current!==null){rotate((e.clientX-drag.current)*.018);drag.current=e.clientX}}}
       onLostPointerCapture={()=>drag.current=null}>
       {flat?<AvatarPortrait avatar={a} close={close}/>:<Boundary fail={()=>light(true)}>
-        <Suspense fallback={<b>กำลังเตรียมชุด…</b>}><Preview cue={cue} avatar={a} close={close} angle={angle} fail={()=>light(true)}/></Suspense>
+        <Suspense fallback={<div role="status" className="scene-loading">กำลังเตรียมชุด…</div>}><Preview cue={cue} avatar={a} close={close} angle={angle} fail={()=>light(true)}/></Suspense>
       </Boundary>}
     </div>
     <div className="mirror-tools">

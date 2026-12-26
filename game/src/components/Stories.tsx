@@ -34,7 +34,7 @@ function Cinema({world,shot}:{world:boolean;shot:Shot}){
     </div>}
     {shot.beat.startsWith('doorstep')&&<div className="story-drizzle"/>}
     <span key={shot.beat} className="mood-spark">{shot.mood==='startled'?'!':shot.mood==='bright'?'♥':shot.mood==='curious'?'?':'✦'}</span>
-    {world?<StageBoundary fallback={flat}><Suspense fallback={flat}><Stage shot={shot}/></Suspense></StageBoundary>:flat}
+    {world?<StageBoundary fallback={flat}><Suspense fallback={<div className="scene-loading">กำลังเปิดเรื่อง…</div>}><Stage shot={shot}/></Suspense></StageBoundary>:flat}
   </div>;
 }
 

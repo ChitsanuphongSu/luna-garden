@@ -542,7 +542,7 @@
 .coach-inline{background:#fff2d6;border:1px solid #ecd1a2;border-radius:15px;padding:12px;color:#583e2b;font-size:14px}
 [data-coach=true]{outline:3px solid #ffe270!important;outline-offset:-3px;box-shadow:0 0 15px #ffad24!important}
 [data-coach=true]::after{content:'▼';position:absolute;top:-14px;left:50%;transform:translateX(-50%);color:#ffe270;text-shadow:0 1px 3px #9a480a;pointer-events:none}
-@media(max-width:820px){.coach{top:181px;font-size:12px}.coach-card{padding:5px 10px}.coach-card p{font-size:13px}}
+@media(max-width:820px){.coach{top:181px;font-size:13px}.coach-card{padding:5px 10px}.coach-card p{font-size:13px}}
 @media(max-height:540px){.coach{top:68px}.coach-card{width:236px}}
 
 /* Leave room for navigation at tablet widths and in short landscape windows. */
@@ -600,7 +600,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .h-dvh .garden-weather { top: 108px; }
   .h-dvh .town-nav, .h-dvh .town-zoom { top: 110px; }
   .h-dvh .town-nav.at-garden:has(~ .coach .coach-card) { top: 110px; }
   .h-dvh .coach { top: 166px; }
@@ -610,7 +609,6 @@
 @media (min-width: 800px) and (max-height: 540px) {
   .h-dvh .coach { top: 60px; left: auto; right: 8px; transform: none; }
   .h-dvh .coach-card { width: 288px; padding: 5px 10px; }
-  .h-dvh:has(> .coach .coach-card) .garden-weather { left: 118px; right: auto; }
 }
 
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
@@ -619,3 +617,40 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   scroll-behavior: auto !important;
 }
 html.reduce-motion .town-fade { display: none; }
+
+.coach-face[aria-expanded=false]{display:flex;align-items:center;gap:5px;padding:4px 12px 4px 6px;min-height:44px;white-space:nowrap;font-weight:700}
+@media(pointer:coarse){.dock-key{display:none}}
+@media(max-width:640px) and (min-height:521px){
+  .temporary-save{bottom:202px}
+}
+@media(max-height:520px){
+  .coach-card{max-height:calc(100dvh - 152px);overflow-y:auto}
+  .temporary-save ~ .coach .coach-card{max-height:calc(100dvh - 205px)}
+  .h-dvh .coach{top:61px;left:auto;right:8px;transform:none}
+  .temporary-save{bottom:88px;font-size:13px}
+}
+@media(max-height:480px){
+  .luna-cover header{padding-block:2px}
+  .luna-cover main{padding-block:2px}
+  .luna-cover main>.storybook-panel{padding:8px 12px;width:min(100%,440px)}
+  .luna-cover main .rounded-full,.luna-cover footer{display:none}
+  .luna-cover h1{font-size:26px;margin-top:2px}
+  .luna-cover main :is(.mt-6,.mt-5,details){margin-top:5px;padding-block:3px}
+  .luna-cover main button{padding-block:4px;min-height:44px}
+  .luna-cover summary{padding-block:4px}
+}
+.scene-loading{position:absolute;inset:0;display:grid;place-items:center;color:#59412d;background:linear-gradient(110deg,#f5e5c8 30%,#fffae7 50%,#f5e5c8 70%) 0 0/240% 100%}
+@media(prefers-reduced-motion:no-preference){
+  .scene-loading{animation:scene-warmth 1.6s ease-in-out infinite alternate}
+  @keyframes scene-warmth{to{background-position:100% 0}}
+}
+.scroll-hint{flex-shrink:0;mask-image:linear-gradient(to left,transparent,#000 36px);padding-right:40px}
+@supports (animation-timeline:scroll(self x)){
+  html:not(.reduce-motion) .scroll-hint{mask-image:none;animation:scroll-edge linear both;animation-timeline:scroll(self x)}
+  @keyframes scroll-edge{
+    0%,98%{mask-image:linear-gradient(to left,transparent,#000 36px)}
+    100%{mask-image:none}
+  }
+}
+
+.star-crop{position:absolute;inset:6%;border-radius:50%;background:radial-gradient(#fff5aa66,transparent 70%);box-shadow:0 0 15px #ffe789b0;pointer-events:none;color:#fff6a9;text-shadow:0 0 6px #95539c}

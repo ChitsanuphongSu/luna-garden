@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {PetSprite} from './StorybookArt';
 import {places} from '../game/village';
 import {CROP_MAP,findHybridRecipe} from '../game/data';
@@ -11,7 +11,13 @@ interface Props{
 }
 const labels={harvest:'เก็บเกี่ยว',hoe:'พรวนดิน',plant:'ปลูก',water:'รดน้ำ',sleep:'เข้านอน',sell:'ขายผัก',breed:'ผสมพันธุ์',buy:'ซื้อเมล็ด',friends:'สำเร็จแล้ว',done:'จบ'};
 export function MochiTutorialBubble({world,state,info,onGo,onSkip,onFriends,onAlmanac}:Props){
-  const [mini,fold]=useState(false);
+  const [compact]=useState(()=>matchMedia('(max-width:640px), (max-height:520px)'));
+  const [mini,fold]=useState(compact.matches);
+  useEffect(()=>{
+    const resize=()=>fold(compact.matches);
+    compact.addEventListener('change',resize);
+    return ()=>compact.removeEventListener('change',resize);
+  },[compact]);
   const [practice,train]=useState(-1);
   const {step,place,index,tool,seed}=info;
   const there=state.locationId===place,finished=step==='friends';
@@ -21,7 +27,7 @@ export function MochiTutorialBubble({world,state,info,onGo,onSkip,onFriends,onAl
     :!there&&!finished?'ไปที่'+places[place][0]+' เพื่อ'+labels[step]+'กันนะ':info.message;
   const proof=state.lesson.proof;
   return <aside className="coach" aria-label="โมจิแนะนำ">
-    <button className="coach-face" aria-label={mini?'เปิดคำแนะนำโมจิ':'ย่อคำแนะนำโมจิ'} onClick={()=>fold(!mini)}><PetSprite petId="mochi" size={38}/></button>
+    <button className="coach-face" aria-expanded={!mini} aria-label={mini?'เปิดคำแนะนำโมจิ':'ย่อคำแนะนำโมจิ'} onClick={()=>fold(!mini)}><PetSprite petId="mochi" size={mini?30:38}/>{mini&&<span>โมจิ · {labels[step]} ▾</span>}</button>
     {!mini && <div className="coach-card">
       <div className="flex justify-between items-center gap-2">
         <b>โมจิ · {labels[step]}</b>

@@ -1,4 +1,5 @@
 .keepsakes{background:#fffaf0;color:#573923;padding:20px;max-height:88dvh;overflow:auto;font-size:14px;line-height:1.55}
+.keepsakes:not(.catalog){padding-block:26px;scroll-padding-block:26px}
 .keepsakes header,.keepsakes article,.postcard,.keepsakes .row,.keepsakes nav{display:flex;align-items:center;gap:10px}
 .keepsakes .row,.keepsakes nav{flex-wrap:wrap;margin:7px 0}
 .keepsakes h2,.keepsakes h3{font-weight:800;font-size:19px;margin:6px auto 6px 0}

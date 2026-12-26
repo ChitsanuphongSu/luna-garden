@@ -180,7 +180,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+      <div className="flex-1 overflow-y-auto px-5 py-7 scroll-py-7 space-y-5">
         {(discoveredHybrids.length === 0 || (state.lesson.status==='active' && !state.lesson.proof.breed)) && <div className="coach-inline">
           โมจิ · ลูกผสมแรก ลองจับคู่ผักรากสีส้มกับผลไม้สีแดงที่มีเมล็ดอยู่ด้านนอก อย่างละ 1 ชิ้น
           {state.lesson.hint || state.breedFailCount > 0 ? <p>แครอท + สตรอว์เบอร์รี → แครอทสายรุ้ง 2 เมล็ดก่อนโบนัส</p>:<button onClick={reveal}>เฉลยคู่ฝึก</button>}

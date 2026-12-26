@@ -260,6 +260,9 @@ it('exports pending changes and resets to title without reloading a failing gard
   assert.equal(JSON.parse(session.exportRaw()!).coins, 876);
   session.reset();
   assert.equal(session.library.state, undefined);
+  assert.equal(session.library.copies[0].key, 'recovery');
+  assert.deepEqual(session.library.copies[0].state, readSaves(db).state);
+  assert.equal(session.exportRaw(), old);
   assert.equal(db.getItem(main), old);
   assert.equal(session.save(createNewGameState(), true), null);
   assert.equal(db.getItem(main + '-backup'), old);

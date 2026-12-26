@@ -38,6 +38,7 @@ def check(browser, url, fixture):
             return allowed;
         }''', code)
 
+    assert page.get_by_role('group', name='จำลองแสงและอากาศ').count() == 0
     assert not passes('ArrowUp')
     page.get_by_role('button', name='ปรับแสงและอากาศ').click()
     page.locator('[data-keyboard-overlay]').wait_for()
@@ -45,6 +46,30 @@ def check(browser, url, fixture):
         assert passes(code), code
     page.get_by_text('จำลองเฉพาะภาพและเสียง · ปิดแถบ ×').click()
     assert not passes('KeyW')
+
+    # Keep the actual canvas (and context) across the garden/plaza boundary.
+    canvas = page.locator('canvas[data-engine]').first.element_handle()
+    page.get_by_role('button', name='สมุดชาวบ้าน').click()
+    contrast = page.locator('.memory-entry').first.evaluate(r'''el => {
+        const style = getComputedStyle(el);
+        function luminance(rgb) {
+            const [r,g,b] = rgb.match(/\d+/g).map(n => n / 255)
+                .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+            return .2126*r + .7152*g + .0722*b;
+        }
+        const a = luminance(style.color), b = luminance(style.backgroundColor);
+        return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+    }''')
+    assert contrast >= 4.5, contrast
+    page.get_by_role('button', name='ปิดหน้าต่างหมู่บ้าน').click()
+    page.get_by_role('button', name='แผนที่หมู่บ้าน').click()
+    page.get_by_role('button', name='ลานน้ำพุ').first.click()
+    page.locator('[data-town=plaza]').wait_for()
+    assert canvas.evaluate("el => el.isConnected && !el.getContext('webgl2').isContextLost()")
+    page.get_by_role('button', name='แผนที่หมู่บ้าน').click()
+    page.get_by_role('button', name='ไปทันที · สวนผัก').click()
+    page.locator('[data-actor=mochi]').wait_for()
+    assert canvas.evaluate("el => el.isConnected && !el.getContext('webgl2').isContextLost()")
 
     other = context.new_page()
     other.goto(url)

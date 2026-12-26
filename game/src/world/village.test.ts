@@ -312,11 +312,18 @@ it('preserves actor colours and poses across shared draws, culling and emotes',(
 it('keeps tablet resolution stable after rotation and ignores brief dips',()=>{
   assert.equal(villageScale(1024,768,true),.9);
   assert.equal(villageScale(768,1024,true),.9);
-  assert.equal(villageScale(1366,768,false),1);
   assert.equal(villageScale(390,844,true),1);
   const step=frameBudget(.9);
   for(let i=0;i<39;i++)assert.equal(step(.05),undefined);
   for(let i=0;i<420;i++)assert.equal(step(1/60),undefined);
+});
+
+it('reserves desktop headroom and reacts to persistent missed refreshes at high average fps',()=>{
+  const desktop=villageScale(1366,768,false);
+  assert.ok(desktop>=.89 && desktop<=.91);
+  const pacing=frameBudget(desktop);
+  const changes=Array.from({length:180},(_,i)=>pacing(i%10===0?1/30:1/60));
+  assert.deepEqual(changes.filter(v=>v!==undefined),[desktop*.85]);
 });
 
 it('bakes static facades while keeping both rotating groups independent',()=>{

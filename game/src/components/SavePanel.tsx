@@ -16,7 +16,7 @@ export function SavePanel({ library, restore }: {
   const warning = status === 'future' ? 'เซฟนี้สร้างด้วยเกมรุ่นใหม่กว่า โปรดเปิดด้วยรุ่นที่รองรับ'
     : status === 'invalid' ? 'อ่านเซฟหลักไม่ได้ เลือกสำเนาหรือนำเข้าไฟล์เพื่อกู้สวน'
     : status === 'blocked' ? 'เล่นแบบชั่วคราว • บันทึกลงเครื่องไม่ได้ ส่งออกเซฟก่อนปิดหรือโหลดหน้าใหม่' : '';
-  return <details open={!!warning} className="mt-4 border-t border-[#ddccb5] pt-3 text-sm text-[#554537]">
+  return <details open={!!warning || copies.some(copy => copy.key === 'recovery')} className="mt-4 border-t border-[#ddccb5] pt-3 text-sm text-[#554537]">
     <summary className="cursor-pointer font-semibold py-2">จัดการเซฟและสำเนาสำรอง</summary>
     {warning && <p role="alert" className="my-3 text-[#974029]">{warning}</p>}
     <div className="flex flex-wrap justify-center gap-2 mt-2">
@@ -46,7 +46,7 @@ export function SavePanel({ library, restore }: {
     </div>
     {copies.map(({key,state}) => <button key={key} className={style + ' mt-2 w-full'}
       onClick={() => { setPreview(state); setMessage(''); }}>
-      {key.endsWith('backup') ? 'ก่อนเปลี่ยนสวน' : key.endsWith('previous') ? 'สำเนารายวัน' :
+      {key === 'recovery' ? 'โหลดสวนเดิมก่อนรีเซ็ต' : key.endsWith('backup') ? 'ก่อนเปลี่ยนสวน' : key.endsWith('previous') ? 'สำเนารายวัน' :
         key.endsWith('v2') ? 'สำเนา v2' : 'สำเนา v1'} · {describe(state)}
     </button>)}
     {preview && <div className="mt-3 rounded-xl bg-[#f5eddf] p-3">
