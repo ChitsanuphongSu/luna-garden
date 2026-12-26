@@ -16,24 +16,21 @@ import {
   LAND_ZONES,
   PETS,
   TOOL_UPGRADES,
-  findHybridRecipe,
 } from './data';
 import {
   SellAllOptions,
   advanceToNextDay,
   computeSellAllPlan,
-  consumeHarvestedCrop,
+  consumeOrder,
+  breed,
   createNewGameState,
   generateCustomerOrder,
   refreshOrder,
   getAffectedIndices,
   milestoneCount,
   getEffectiveGrowDays,
-  getPairKey,
   getSeedPrice,
   getSellPrice,
-  getTimePhaseFromEnergy,
-  getTotalHarvestedOfCrop,
   isCropInSeason,
 } from './engine';
 import type { SaveSession } from './storage';
@@ -48,11 +45,7 @@ import {
 } from './types';
 
 // Eating bread restores stamina without rewinding the village clock.
-function afterWork(prev:GameState,energy:number){
-  const phases=['MORNING','AFTERNOON','EVENING','NIGHT'];
-  const phase=getTimePhaseFromEnergy(energy,prev.maxEnergy);
-  return phases.indexOf(phase)<phases.indexOf(prev.timePhase)?prev.timePhase:phase;
-}
+import { afterWork } from './sky';
 export type ShopTab = 'MARKET' | 'SEEDS' | 'SELL' | 'TOOLS' | 'LAND' | 'DECOR' | 'PETS';
 
 interface ActionSideEffects {
@@ -727,21 +720,8 @@ export function useGameActions(session: SaveSession) {
         const order = prev.orders.find((o) => o.id === orderId);
         if (!order) return { next: prev };
 
-        const canFulfill = order.items.every(
-          (it) => getTotalHarvestedOfCrop(prev.harvested, it.cropId) >= it.count
-        );
-        if (!canFulfill) return { next: prev };
-
-        let nextHarvested = { ...prev.harvested };
-        for (const item of order.items) {
-          const updated = consumeHarvestedCrop(
-            nextHarvested,
-            item.cropId,
-            item.count
-          );
-          if (!updated) return { next: prev };
-          nextHarvested = updated;
-        }
+        const nextHarvested = consumeOrder(prev, order);
+        if (!nextHarvested) return { next: prev };
 
         const hasFenceBonus = prev.placedDecors.includes('white_fence');
         const earnedCoins = hasFenceBonus
@@ -810,74 +790,19 @@ export function useGameActions(session: SaveSession) {
   // Hybrid Greenhouse Breeding Handler (C-2: fail counter, tried pairs, optional fertilizer boost)
   const handleBreed = useCallback(
     (cropA: string, cropB: string, useFertilizerBoost = false) => {
+      let refund = 0;
       applyTransition((prev) => {
-        const afterA = consumeHarvestedCrop(prev.harvested, cropA, 1);
-        if (!afterA) return { next: prev };
-        const afterB = consumeHarvestedCrop(afterA, cropB, 1);
-        if (!afterB) return { next: prev };
-
-        const match = findHybridRecipe(cropA, cropB);
-        if (!match) {
-          const pairKey = getPairKey(cropA, cropB);
-          return {
-            next: {
-              ...prev,
-              harvested: afterB,
-              fertilizerCount: prev.fertilizerCount + 1,
-              breedFailCount: prev.breedFailCount + 1,
-              triedPairs: prev.triedPairs.includes(pairKey)
-                ? prev.triedPairs
-                : [...prev.triedPairs, pairKey],
-              hybridDiscoveryBanner: null,
-            },
-            effects: {
-              sounds: [() => soundFX.playPlant()],
-              feedbacks: [
-                {
-                  text: 'คู่นี้ยังไม่เกิดพันธุ์ใหม่ ได้ปุ๋ยวิเศษ ×1 คืน — ลองคู่อื่นดูนะ',
-                  tone: 'magic',
-                },
-              ],
-            },
-          };
-        }
-
-        const isNew = !prev.almanac[match.id]?.discovered;
-        const bonusSeed = prev.pets.marmalade.owned;
-        const fertilizerBonus = useFertilizerBoost && prev.fertilizerCount >= 1;
-        const totalSeeds = 2 + (bonusSeed ? 1 : 0) + (fertilizerBonus ? 1 : 0);
-
-        return {
-          next: {
-            ...prev,
-            harvested: afterB,
-            fertilizerCount: fertilizerBonus
-              ? Math.max(0, prev.fertilizerCount - 1)
-              : prev.fertilizerCount,
-            breedFailCount: isNew ? 0 : prev.breedFailCount,
-            seeds: {
-              ...prev.seeds,
-              [match.id]: (prev.seeds[match.id] ?? 0) + totalSeeds,
-            },
-            selectedSeedId: match.id,
-            almanac: {
-              ...prev.almanac,
-              [match.id]: {
-                ...prev.almanac[match.id],
-                discovered: true,
-              },
-            },
-            hybridDiscoveryBanner: {
-              cropId: match.id,
-              isNew,
-              bonusSeed,
-              fertilizerBonus,
-              totalSeeds,
-            },
-          },
-          effects: { sounds: [() => soundFX.playHybridSuccess()] },
-        };
+        const next = breed(prev, cropA, cropB, useFertilizerBoost);
+        if (next === prev) return { next };
+        if (next.hybridDiscoveryBanner) return { next, effects: { sounds: [() => soundFX.playHybridSuccess()] } };
+        refund = next.coins - prev.coins;
+        const message = 'ผสมไม่สำเร็จ ได้ปุ๋ย 1 ถุง' + (refund ? ' และรับเงินคืนครั้งแรก ' + refund + ' เหรียญ' : '');
+        return { next, effects: {
+          sounds: [() => soundFX.playPlant()],
+          feedbacks: [{ text: message, tone: 'magic' }],
+        } };
       });
+      return refund;
     },
     [applyTransition]
   );

@@ -11,6 +11,9 @@ import {
 import {
   CURRENT_SAVE_VERSION,
   advanceToNextDay,
+  breed,
+  consumeOrder,
+  getCompletableOrderCount,
   refreshOrder,
   computeSellAllPlan,
   consumeHarvestedCrop,
@@ -780,4 +783,168 @@ it('refresh charges once, excludes current customers and ignores stale IDs', () 
   assert.equal(refreshOrder(next, id), next);
   const poor = { ...state, coins: 0 };
   assert.equal(refreshOrder(poor, id), poor);
+});
+
+import { socialize } from './village';
+import { sellBreakdown } from './pricing';
+import { parseSave, serialize } from './storage';
+
+describe('gameplay audit', () => {
+  function garden() {
+    const s = createNewGameState();
+    s.screen = 'PLAYING';
+    s.harvested.radish = { normal: 2, golden: 0 };
+    s.harvested.carrot = { normal: 3, golden: 0 };
+    s.harvested.strawberry = { normal: 1, golden: 0 };
+    return s;
+  }
+
+  it('substitutes planting before introductions and keeps partial progress after unlocking', () => {
+    const s = garden();
+    s.rewards.date = Math.ceil(s.rewards.date / 7) * 7 + 2;
+    assert.match(gifts(s)[3].name, /ปลูกเมล็ด/);
+    const planted = structuredClone(s);
+    planted.plots.find(p => !p.cropId)!.cropId = 'radish';
+    const next = recordRewards(s, planted);
+    const met = recordRewards(next, socialize(next, 'may'));
+    assert.match(gifts(migrateSave(met))[3].name, /ปลูกเมล็ด 1\/2/);
+    const later = refresh(met, met.rewards.date + 7);
+    assert.match(gifts(later)[3].name, /ให้ของขวัญเพื่อน 0\/1/);
+    const given = recordRewards(later, socialize(later, 'may', { crop: 'strawberry', quality: 'normal' }));
+    assert.ok(gifts(given)[3].ready);
+  });
+
+  it('requires greenhouse experience and a free recipe before assigning breeding', () => {
+    const s = garden();
+    s.rewards.date = Math.ceil(s.rewards.date / 7) * 7 + 3;
+    assert.match(gifts(s)[3].name, /ปลูกเมล็ด/);
+    s.visited.push('glass');
+    assert.match(gifts(jobAction(s, 'mill', 'accept', s.day))[3].name, /ปลูกเมล็ด/);
+    assert.match(gifts(s)[3].name, /ผสมพันธุ์/);
+    const result = recordRewards(s, breed(s, 'carrot', 'strawberry'));
+    assert.match(gifts(migrateSave(result))[3].name, /ผสมพันธุ์สำเร็จ 1\/1/);
+    assert.equal(reward(result, 'bonus', 'claim', s.rewards.date).fertilizerCount, s.fertilizerCount + 1);
+  });
+
+  it('refunds half the base seed cost once, surviving discovery, reload and a second failure', () => {
+    const s = garden();
+    s.season = 'WINTER';
+    assert.equal(breed(s, 'carrot', 'carrot'), s);
+    assert.equal(breed(s, 'carrot', 'corn'), s);
+    const failed = breed(s, 'radish', 'carrot', true);
+    assert.equal(failed.coins, s.coins + 12);
+    assert.equal(failed.todayStats.coinsEarned, 12);
+    assert.equal(failed.fertilizerCount, s.fertilizerCount + 1);
+    const success = breed(failed, 'carrot', 'strawberry', true);
+    assert.equal(success.breedFailCount, 0);
+    assert.equal(success.hybridDiscoveryBanner?.totalSeeds, 3);
+    assert.equal(success.fertilizerCount, s.fertilizerCount);
+    const copy = parseSave(serialize(success));
+    assert.equal(copy.status, 'ok');
+    const again = breed(copy.state, 'carrot', 'radish');
+    assert.equal(again.coins, failed.coins);
+    assert.equal(again.breedFailCount, 1);
+    assert.equal(again.fertilizerCount, s.fertilizerCount + 1);
+  });
+
+  it('infers previous failures from old saves without penalizing untouched gardens', () => {
+    for (const saveVersion of [1, 2, 3]) {
+      const old = { ...garden(), saveVersion, firstBreedRefundUsed: undefined };
+      for (const history of [{}, { triedPairs: ['carrot|radish'] }, { breedFailCount: 1 }]) {
+        const copy = parseSave(JSON.stringify({ ...old, ...history }));
+        assert.equal(copy.status, 'ok');
+        assert.equal(breed(copy.state, 'carrot', 'radish').coins, old.coins + (Object.keys(history).length ? 0 : 12));
+      }
+    }
+  });
+
+  it('keeps the last daily radish for its job when delivering an order', () => {
+    const s = jobAction(garden(), 'daily', 'accept', 1);
+    const order = { ...s.orders[0], items: [{ cropId: 'radish', count: 2 }] };
+    s.orders = [order];
+    assert.equal(consumeOrder(s, order), null);
+    assert.equal(getCompletableOrderCount(s), 0);
+    s.harvested.radish.golden = 1;
+    assert.equal(getCompletableOrderCount(s), 1);
+    const harvested = consumeOrder(s, order)!;
+    assert.deepEqual(harvested.radish, { normal: 0, golden: 1 });
+    assert.ok(jobAction({ ...s, harvested }, 'daily', 'deliver', 1).board.daily?.claimed);
+  });
+
+  it('respects partially delivered mill reservations and consumes only the surplus', () => {
+    const accepted = jobAction(garden(), 'mill', 'accept', 1);
+    const s = jobAction(accepted, 'mill', 'deliver', 1);
+    s.harvested.carrot = { normal: 1, golden: 1 };
+    assert.equal(breed(s, 'carrot', 'strawberry'), s);
+    assert.equal(breed(s, 'radish', 'carrot'), s);
+    s.harvested.carrot.normal++;
+    const result = breed(s, 'carrot', 'strawberry');
+    assert.deepEqual(result.harvested.carrot, { normal: 1, golden: 1 });
+    assert.equal(result.hybridDiscoveryBanner?.cropId, 'rainbow_carrot');
+  });
+
+  it('blocks gifts reserved for a bouquet, including golden produce', () => {
+    const s = jobAction(garden(), 'bouquet', 'accept', 1);
+    s.harvested.strawberry.golden = 1;
+    const gift = { crop: 'strawberry', quality: 'golden' } as const;
+    assert.equal(socialize(s, 'rose', gift), s);
+    s.harvested.strawberry.normal++;
+    const given = socialize(s, 'rose', gift);
+    assert.equal(given.harvested.strawberry.golden, 0);
+    assert.equal(given.bonds.rose.gift, 1);
+    assert.ok(jobAction(given, 'bouquet', 'deliver', 1).board.bouquet?.claimed);
+  });
+
+  it('guides a garden from a first hybrid to the album, placed decor and friendship', () => {
+    const s = garden();
+    s.unlockedZones = 4;
+    assert.match(nextGardenGoal(s), /ลองผสม/);
+    assert.match(nextGardenGoal(jobAction(s, 'mill', 'accept', 1)), /ลูกผสมแรก/);
+    const next = breed(s, 'carrot', 'strawberry');
+    assert.match(nextGardenGoal(next), /สมุด/);
+    for (const id of originalIds) next.almanac[id].discovered = true;
+    assert.match(nextGardenGoal(next), /ของตกแต่งชิ้นแรก/);
+    next.ownedDecors = ['rose_arch'];
+    assert.match(nextGardenGoal(next), /จากคลัง/);
+    next.placedDecors = ['rose_arch'];
+    next.bonds.rose.score = 9;
+    assert.match(nextGardenGoal(next), /โรส.*9\/10/);
+    for (const bond of Object.values(next.bonds)) bond.score = 10;
+    assert.match(nextGardenGoal(next), /ตลาด/);
+  });
+
+  it('lists only active bonuses and caps the actual unit price at 2.2', () => {
+    const s = garden();
+    const crop = CROP_MAP.radish;
+    s.tools.basket = 3;
+    s.pets.pangpond.owned = true;
+    s.placedDecors = ['rose_arch'];
+    s.permanentSellBonus = GAME_ECONOMY.almanacSellBonus;
+    const price = sellBreakdown(crop, 'golden', s);
+    assert.deepEqual(price.bonuses.map(b => b.amount), [0.5, 0.3, 0.08, 0.05, 0.15, 0.1]);
+    assert.equal(price.multiplier.toFixed(2), '2.18');
+    assert.equal(price.capped, false);
+    assert.equal(sellBreakdown(CROP_MAP.rainbow_carrot, 'normal', s).bonuses.length, 4);
+    s.permanentSellBonus = 0.25;
+    const capped = sellBreakdown(crop, 'golden', s);
+    assert.equal(capped.capped, true);
+    assert.equal(capped.multiplier, 2.2);
+    assert.equal(capped.price, Math.round(crop.sellPrice * 2.2));
+    assert.equal(getSellPrice(crop, 'golden', s), capped.price);
+  });
+
+  it('applies the work clock to bread while preventing time from moving backwards', () => {
+    const s = garden();
+    assert.equal(trade(s, 'bread', 1), s);
+    assert.match(offers(s).find(o => o.key === 'night')!.lock, /16%/);
+    s.energy = 10;
+    const result = trade(s, 'bread', 1);
+    assert.equal(result.energy, 15);
+    assert.equal(result.timePhase, 'EVENING');
+    const more = trade(result, 'bread', 1);
+    assert.equal(more.energy, 20);
+    assert.equal(more.timePhase, 'EVENING');
+    const night = { ...s, timePhase: 'NIGHT' as const };
+    assert.equal(trade(night, 'bread', 1), night);
+  });
 });

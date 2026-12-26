@@ -4,7 +4,8 @@ import {residents} from '../game/residents';
 import React from 'react';
 import { CheckCircle2, Coins, RefreshCw, Sparkles, X } from 'lucide-react';
 import { CROP_MAP, GAME_ECONOMY } from '../game/data';
-import { getTotalHarvestedOfCrop } from '../game/engine';
+import { unreserved } from '../game/lessons';
+import { consumeOrder } from '../game/engine';
 import { GameState } from '../game/types';
 import { ModalShell } from './ModalShell';
 import { CropIllustration, CustomerAvatar } from './StorybookArt';
@@ -65,9 +66,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         <JobBoard state={state} job={job}/>
         {state.orders.map((order) => {
-          const canFulfill = order.items.every(
-            (it) => getTotalHarvestedOfCrop(state.harvested, it.cropId) >= it.count
-          );
+          const canFulfill = !!consumeOrder(state, order);
           const finalCoins = hasFenceBonus
             ? Math.round(order.rewardCoins * (1 + GAME_ECONOMY.whiteFenceOrderBonus))
             : order.rewardCoins;
@@ -122,7 +121,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                 {order.items.map((item) => {
                   const crop = CROP_MAP[item.cropId];
                   if (!crop) return null;
-                  const have = getTotalHarvestedOfCrop(state.harvested, item.cropId);
+                  const have = unreserved(state, item.cropId);
                   const missing = Math.max(0, item.count - have);
                   const met = missing === 0;
                   return (
@@ -138,7 +137,7 @@ export const OrdersModal: React.FC<OrdersModalProps> = ({
                       <div>
                         <div className="font-semibold">{crop.nameTh}</div>
                         <div className="tabular-nums text-xs">
-                          มี {have}/{item.count} ชิ้น ·{' '}
+                          ใช้ได้หลังหักจอง {have}/{item.count} ชิ้น ·{' '}
                           {met ? (
                             <span className="font-semibold text-[#285e37]">ครบแล้ว ✓</span>
                           ) : (

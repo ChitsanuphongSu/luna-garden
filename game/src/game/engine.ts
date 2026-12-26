@@ -7,7 +7,7 @@ import {newBusiness,restoreBusiness,settle} from './business';
 import {repair,commitLayout,legacySlots} from './layout';
 import {restoreRewards} from './rewards';
 import {marketFor} from './market';
-import {lesson,restoreLesson,restoreBoard,reserved,pair} from './lessons';
+import {lesson,restoreLesson,restoreBoard,reserved,pair,unreserved} from './lessons';
 import {bonds,restoreLocation,visitedDoors} from './village';
 import {normalizeAvatar} from './avatar';
 import {
@@ -28,6 +28,7 @@ import {
   getUnitSeedPrice,
   createInitialPlots,
   findHybridRecipe,
+  getPairKey,
 } from './data';
 import {
   AlmanacEntry,
@@ -81,13 +82,7 @@ export function rollWeather(season: Season): WeatherType {
   return 'SUNNY';
 }
 
-export function getTimePhaseFromEnergy(energy: number, maxEnergy: number): TimePhase {
-  const ratio = energy / Math.max(1, maxEnergy);
-  if (ratio > 0.7) return 'MORNING';
-  if (ratio > 0.42) return 'AFTERNOON';
-  if (ratio > 0.16) return 'EVENING';
-  return 'NIGHT';
-}
+export { getTimePhaseFromEnergy } from './sky';
 
 export function getAffectedIndices(
   centerIndex: number,
@@ -151,7 +146,7 @@ export function getSeedPrice(crop: CropDef, season: Season, qty = 1): number {
 }
 
 /** C-2: Canonical pair key for tracking failed hybrid combinations */
-export {getPairKey} from './data';
+export {getPairKey};
 
 /** Phase D-5: Stacked sell price multiplier capped at GAME_ECONOMY.maxSellMultiplier (x2.2) */
 
@@ -381,6 +376,7 @@ export function createNewGameState(): GameState {
     claimedMilestones: [],
     permanentSellBonus: 0,
     breedFailCount: 0,
+    firstBreedRefundUsed: false,
     triedPairs: [],
     business:newBusiness(),
     market:marketFor(1),lesson:lesson(),board:{},
@@ -688,6 +684,9 @@ export function migrateSave(raw: unknown): GameState {
       : [],
     permanentSellBonus: toSafeNumber(raw.permanentSellBonus, 0, 0),
     breedFailCount: toSafeNumber(raw.breedFailCount, 0, 0),
+    firstBreedRefundUsed: raw.firstBreedRefundUsed === true ||
+      toSafeNumber(raw.breedFailCount, 0, 0) > 0 ||
+      (Array.isArray(raw.triedPairs) && raw.triedPairs.some(pair => typeof pair === 'string')),
     triedPairs: Array.isArray(raw.triedPairs)
       ? raw.triedPairs.filter((p): p is string => typeof p === 'string')
       : [],
@@ -972,10 +971,58 @@ export function getUnclaimedMilestoneCount(state: GameState): number {
   ).length;
 }
 
+export function consumeOrder(state: GameState, order: CustomerOrder) {
+  let harvested = state.harvested;
+  for (const item of order.items) {
+    const remaining = consumeHarvestedCrop(harvested, item.cropId, item.count);
+    if (!remaining || getTotalHarvestedOfCrop(remaining, item.cropId) < reserved(state, item.cropId)) return null;
+    harvested = remaining;
+  }
+  return harvested;
+}
+
 export function getCompletableOrderCount(state: GameState): number {
-  return state.orders.filter((ord) =>
-    ord.items.every((it) => getTotalHarvestedOfCrop(state.harvested, it.cropId) >= it.count)
-  ).length;
+  return state.orders.filter(order => consumeOrder(state, order)).length;
+}
+
+export const firstRefundRate = 0.5;
+
+export function breed(state: GameState, a: string, b: string, boost = false): GameState {
+  if (a === b || ![a, b].every(id => CROP_MAP[id]?.isHybrid === false && unreserved(state, id) >= 1)) return state;
+  const first = consumeHarvestedCrop(state.harvested, a, 1);
+  const harvested = first && consumeHarvestedCrop(first, b, 1);
+  if (!harvested) return state;
+
+  const match = findHybridRecipe(a, b);
+  if (!match) {
+    const key = getPairKey(a, b);
+    const refund = state.firstBreedRefundUsed ? 0 :
+      Math.round((CROP_MAP[a].seedPrice + CROP_MAP[b].seedPrice) * firstRefundRate);
+    return {
+      ...state, harvested,
+      coins: state.coins + refund,
+      todayStats: { ...state.todayStats, coinsEarned: state.todayStats.coinsEarned + refund },
+      firstBreedRefundUsed: true,
+      fertilizerCount: state.fertilizerCount + 1,
+      breedFailCount: state.breedFailCount + 1,
+      triedPairs: state.triedPairs.includes(key) ? state.triedPairs : [...state.triedPairs, key],
+      hybridDiscoveryBanner: null,
+    };
+  }
+
+  const isNew = !state.almanac[match.id]?.discovered;
+  const bonusSeed = state.pets.marmalade.owned;
+  const fertilizerBonus = boost && state.fertilizerCount >= 1;
+  const totalSeeds = 2 + Number(bonusSeed) + Number(fertilizerBonus);
+  return {
+    ...state, harvested,
+    fertilizerCount: state.fertilizerCount - Number(fertilizerBonus),
+    breedFailCount: isNew ? 0 : state.breedFailCount,
+    seeds: { ...state.seeds, [match.id]: (state.seeds[match.id] ?? 0) + totalSeeds },
+    selectedSeedId: match.id,
+    almanac: { ...state.almanac, [match.id]: { ...state.almanac[match.id], discovered: true } },
+    hybridDiscoveryBanner: { cropId: match.id, isNew, bonusSeed, fertilizerBonus, totalSeeds },
+  };
 }
 
 export interface SellAllOptions {

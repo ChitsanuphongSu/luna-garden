@@ -1,3 +1,4 @@
+import { unreserved } from '../game/lessons';
 import {ModelView} from './ModelView';
 import {recall} from '../game/friendStories';
 import {gathering} from '../game/village';
@@ -124,7 +125,7 @@ export function VillageUI({memories,business,job,state,night,toggleSky,panel,sho
             <button onClick={()=>{give(id,gift);pick(undefined)}}>ยืนยันให้ของ</button> <button onClick={()=>pick(undefined)}>ยกเลิก</button></div>:
             <><b>เลือกของขวัญจากตะกร้า</b><div className="directions">
             {CROPS.flatMap(c=>(['normal','golden'] as const).map(quality=>
-              state.harvested[c.id]?.[quality]>0?<button key={c.id+quality} onClick={()=>pick({crop:c.id,quality})}>{c.nameTh}{quality==='golden'?' ★':''} ×{state.harvested[c.id][quality]}</button>:null))}
+              state.harvested[c.id]?.[quality]>0?<button disabled={!unreserved(state,c.id)} key={c.id+quality} onClick={()=>pick({crop:c.id,quality})}>{c.nameTh}{quality==='golden'?' ★':''} ×{state.harvested[c.id][quality]}{!unreserved(state,c.id) && ' · จองให้งานแล้ว'}</button>:null))}
             </div>{!Object.values(state.harvested).some(v=>v.normal||v.golden) && <p>ยังไม่มีผักในตะกร้า</p>}</>}
           <button className="farewell" onClick={close}>ไว้คุยกันนะ</button>
         </>}

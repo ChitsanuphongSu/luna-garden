@@ -204,6 +204,7 @@ export interface GameState {
   claimedMilestones: string[];
   permanentSellBonus: number;
   breedFailCount: number;
+  firstBreedRefundUsed: boolean;
   triedPairs: string[]; // Canonical sorted 'cropA|cropB' keys of failed attempts
   lesson: import('./lessons').Lesson;
   board: import('./lessons').Board;

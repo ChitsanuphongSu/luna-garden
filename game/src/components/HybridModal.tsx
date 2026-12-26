@@ -8,7 +8,8 @@ import {
   HYBRID_CROPS,
   findHybridRecipe,
 } from '../game/data';
-import { getPairKey, getTotalHarvestedOfCrop } from '../game/engine';
+import { unreserved } from '../game/lessons';
+import { getPairKey, firstRefundRate } from '../game/engine';
 import {readyRecipe} from '../game/goals';
 import { GameState } from '../game/types';
 import { ModalShell } from './ModalShell';
@@ -18,7 +19,7 @@ interface HybridModalProps {
   reveal:()=>void;
   state: GameState;
   onClose: () => void;
-  onBreed: (cropA: string, cropB: string, useFertilizerBoost: boolean) => void;
+  onBreed: (cropA: string, cropB: string, useFertilizerBoost: boolean) => number;
   onDismissBanner: () => void;
 }
 
@@ -31,6 +32,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
   const [slotA, setSlotA] = useState<string | null>(null);
   const [slotB, setSlotB] = useState<string | null>(null);
   const [useFertilizerBoost, setUseFertilizerBoost] = useState(false);
+  const [refund, setRefund] = useState(0);
   const [isBreeding, setIsBreeding] = useState(false);
   const [breedingPair, setBreedingPair] = useState<[string, string] | null>(null);
   const breedTimerRef = useRef<number | null>(null);
@@ -50,7 +52,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
   }, [state.fertilizerCount, useFertilizerBoost]);
 
   const availableBaseCrops = BASE_CROPS.filter(
-    (c) => getTotalHarvestedOfCrop(state.harvested, c.id) > 0
+    (c) => unreserved(state, c.id) > 0
   );
 
   const handleSelectCrop = (cropId: string) => {
@@ -76,8 +78,8 @@ export const HybridModal: React.FC<HybridModalProps> = ({
   const canBreed =
     !isBreeding &&
     Boolean(slotA && slotB && slotA !== slotB) &&
-    getTotalHarvestedOfCrop(state.harvested, slotA!) >= 1 &&
-    getTotalHarvestedOfCrop(state.harvested, slotB!) >= 1;
+    unreserved(state, slotA!) >= 1 &&
+    unreserved(state, slotB!) >= 1;
 
   const matchedRecipe = slotA && slotB ? findHybridRecipe(slotA, slotB) : null;
   const knownRecipe =
@@ -115,6 +117,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
 
     // Fetch the viewer during the existing mixing animation.
     if(matchedRecipe&&!knownRecipe)void import('../world/CropStudy').catch(()=>{});
+    setRefund(0);
     setIsBreeding(true);
     setBreedingPair([cropA, cropB]);
 
@@ -124,7 +127,7 @@ export const HybridModal: React.FC<HybridModalProps> = ({
       setBreedingPair(null);
       setSlotA(null);
       setSlotB(null);
-      onBreed(cropA, cropB, boost);
+      setRefund(onBreed(cropA, cropB, boost));
     }, durationMs);
   };
 
@@ -179,11 +182,13 @@ export const HybridModal: React.FC<HybridModalProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
-        {state.lesson.status==='active' && !state.lesson.proof.breed && <div className="coach-inline">
-          โมจิ · เลือกผักรากสีส้มกับผลไม้สีแดงอย่างละชิ้น แล้วกดผสม
-          {state.lesson.hint?<p>แครอท + สตรอว์เบอร์รี → แครอทสายรุ้ง 2 เมล็ดก่อนโบนัส</p>:<button onClick={reveal}>เฉลยคู่ฝึก</button>}
+        {(discoveredHybrids.length === 0 || (state.lesson.status==='active' && !state.lesson.proof.breed)) && <div className="coach-inline">
+          โมจิ · ลูกผสมแรก ลองจับคู่ผักรากสีส้มกับผลไม้สีแดงที่มีเมล็ดอยู่ด้านนอก อย่างละ 1 ชิ้น
+          {state.lesson.hint || state.breedFailCount > 0 ? <p>แครอท + สตรอว์เบอร์รี → แครอทสายรุ้ง 2 เมล็ดก่อนโบนัส</p>:<button onClick={reveal}>เฉลยคู่ฝึก</button>}
           {state.breedFailCount>0 && <p>คู่ที่ไม่สำเร็จจะได้ปุ๋ย 1 ถุง ถ้าของหมด ลองปลูกเพิ่มหรือซื้อเมล็ดที่ร้านนะ</p>}
         </div>}
+        {!state.firstBreedRefundUsed && <p className="text-sm">ผสมพลาดครั้งแรก รับเงินคืน {firstRefundRate * 100}% ของราคาเมล็ดพื้นฐานทั้งคู่ ครั้งเดียวต่อสวน</p>}
+        {refund > 0 && <p role="status">ผสมพลาดครั้งแรก ได้ปุ๋ย 1 ถุงและเงินคืน {refund} เหรียญ</p>}
         {/* Celebration Banner after successful breed */}
         {banner && bannerCrop && (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[#c6a7e0] bg-[#f7f1fc] p-4 animate-modal">
@@ -421,16 +426,16 @@ export const HybridModal: React.FC<HybridModalProps> = ({
         {/* Selectable Harvested Base Crops */}
         <div>
           <h3 className="font-story mb-2.5 text-base font-bold text-[#46362c]">
-            ผักในยุ้งฉางที่พร้อมใช้ผสมพันธุ์
+            ผักที่พร้อมผสมพันธุ์ (หักส่วนที่จองให้งานแล้ว)
           </h3>
           {availableBaseCrops.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#d7c1a3] py-8 text-center text-sm text-[#6b5749]">
-              ยังไม่มีผักพื้นฐานในยุ้งฉาง ลองปลูกและเก็บเกี่ยวผักจากแปลงก่อนนะ!
+              ยังไม่มีผักพื้นฐานที่ใช้ได้ ลองเก็บเกี่ยวเพิ่มหรือส่งงานที่จองผักไว้ก่อนนะ
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
               {availableBaseCrops.map((crop) => {
-                const total = getTotalHarvestedOfCrop(state.harvested, crop.id);
+                const total = unreserved(state, crop.id);
                 const selected = slotA === crop.id || slotB === crop.id;
                 const pairAnchor = slotA && !slotB ? slotA : !slotA && slotB ? slotB : null;
                 const triedWithAnchor = Boolean(

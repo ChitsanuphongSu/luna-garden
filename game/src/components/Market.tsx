@@ -33,6 +33,7 @@ export function Market({state,trade,night}:{state:GameState;trade:Trade;night:bo
    {state.locationId==='library'&&forecast}
    <nav>{[['all','ทุกแผง'],['open','ซื้อได้เลย'],['night','ยามค่ำ'],['local','ร้านอาชีพ']].map(([id,label])=>
     <button key={id} aria-pressed={section===id} onClick={()=>show(id)}>{label}</button>)}</nav>
+   <p>ตลาดกลางคืนเปิดเมื่อพลังเหลือไม่เกิน 16% · ขนมปังซื้อได้ก่อนค่ำเมื่อพลังยังไม่เต็ม</p>
    <p role="status">{receipt||'ของเติมทุกเช้า · เมล็ดในชุดอย่างละ 1 ต่อรูป · ขนมปังกินทันที'}</p>
    {section==='night'&&!state.market.featured&&<p>ค้นพบพันธุ์ผสมแล้ว แผงนักสะสมจะเริ่มขายเมล็ดพิเศษในคืนถัดไป</p>}
    <div className="stalls">

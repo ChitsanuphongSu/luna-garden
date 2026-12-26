@@ -4,7 +4,7 @@ import {commitLayout,anchors,position} from '../src/game/layout';
 import {trade,visiting} from '../src/game/market';
 import {originalIds, DECORATIONS as catalog} from '../src/game/data';
 import {petSkill, restoreRewards, refresh, gifts, recordRewards, reward, PetId} from '../src/game/rewards';
-import {jobAction, jobIds, progress, current, reserved} from '../src/game/lessons';
+import {jobAction, jobIds, progress, current, reserved, unreserved} from '../src/game/lessons';
 import {socialize, favorites, credit, ids, hearts, schedule, route, center} from '../src/game/village';
 type Style='legacy'|'guide'|'sales'|'album'|'social';
 type Options={style:Style,days:number,interval:number,skills:boolean,express?:boolean,pureSale?:boolean,sniff?:boolean,nursery?:boolean,festival?:boolean,skip?:PetId,market?:boolean,questOnly?:boolean,prices?:number[]};
@@ -37,7 +37,8 @@ import {
 import {
   advanceToNextDay,
   computeSellAllPlan,
-  consumeHarvestedCrop,
+  consumeOrder,
+  breed,
   createNewGameState,
   generateCustomerOrder,
   getAffectedIndices,
@@ -251,21 +252,8 @@ function simulateRun(seed: number, opt:Options=legacy): SimMetrics {
       for (let i = 0; i < state.orders.length; i++) {
         const ord = state.orders[i];
         if(guided&&!metrics.firstHybridDay&&ord.items.some(i=>['carrot','strawberry','radish'].includes(i.cropId)))continue;
-        const canDeliver = ord.items.every(
-          (it) => getTotalHarvestedOfCrop(state.harvested, it.cropId) >= it.count
-        );
-        if (!canDeliver) continue;
-        let nextHarvested = { ...state.harvested };
-        let ok = true;
-        for (const it of ord.items) {
-          const updated = consumeHarvestedCrop(nextHarvested, it.cropId, it.count);
-          if (!updated) {
-            ok = false;
-            break;
-          }
-          nextHarvested = updated;
-        }
-        if (!ok) continue;
+        const nextHarvested = consumeOrder(state, ord);
+        if (!nextHarvested) continue;
         state.harvested = nextHarvested;
         const coins = hasFence
           ? Math.round(ord.rewardCoins * (1 + GAME_ECONOMY.whiteFenceOrderBonus))
@@ -298,7 +286,7 @@ function simulateRun(seed: number, opt:Options=legacy): SimMetrics {
             (!state.seeds[h.id]&&!state.plots.some(p=>p.cropId===h.id)))
         );
         const barnBaseIds = BASE_CROPS.filter(
-          (c) => getTotalHarvestedOfCrop(state.harvested, c.id) >= 1
+          (c) => unreserved(state, c.id) >= 1
         ).map((c) => c.id);
 
         if (undiscoveredHybrids.length > 0 && barnBaseIds.length >= 2) {
@@ -336,30 +324,10 @@ function simulateRun(seed: number, opt:Options=legacy): SimMetrics {
           if(guided&&!metrics.firstHybridDay)pairToTry=['carrot','strawberry'];
           if (pairToTry) {
             const [cA, cB] = pairToTry;
-            const afterA = consumeHarvestedCrop(state.harvested, cA, 1);
-            const afterB = afterA ? consumeHarvestedCrop(afterA, cB, 1) : null;
-            if (afterB) {
-              state.harvested = afterB;
-              const match = findHybridRecipe(cA, cB);
-              if (match) {
-                const isNew = !state.almanac[match.id]?.discovered;
-                const bonusSeed = state.pets.marmalade.owned;
-                const seedQty = bonusSeed ? 3 : 2;
-                state.seeds[match.id] = (state.seeds[match.id] ?? 0) + seedQty;
-                state.almanac[match.id] = {
-                  ...state.almanac[match.id],
-                  discovered: true,
-                };
-                state.hybridDiscoveryBanner={cropId:match.id,isNew,bonusSeed,fertilizerBonus:false,totalSeeds:seedQty};
-                if (isNew) state.breedFailCount = 0;
-              } else {
-                state.fertilizerCount += 1;
-                state.breedFailCount += 1;
-                const key = getPairKey(cA, cB);
-                if (!state.triedPairs.includes(key)) {
-                  state.triedPairs.push(key);
-                }
-              }
+            const result = breed(state, cA, cB);
+            if (result !== state) {
+              state = result;
+              const match = result.hybridDiscoveryBanner;
               // Decrement at start of each subsequent day.
               breedCooldown = old ? (match?1:0) : style==='sales'?3:style==='album'?1:2;
             }

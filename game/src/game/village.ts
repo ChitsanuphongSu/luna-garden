@@ -1,3 +1,4 @@
+import { unreserved } from './lessons';
 import type {GameState,TimePhase,CustomerOrder} from './types';
 import {residents} from './residents';
 export type Villager=keyof typeof residents;
@@ -111,7 +112,7 @@ export function socialize(state:GameState,id:Villager,gift?:Gift):GameState{
   let harvested=state.harvested;
   if(gift){
     const {crop,quality}=gift,stock=harvested[crop];
-    if(!stock || !(stock[quality]>0))return state;
+    if(!stock || !(stock[quality]>0) || unreserved(state,crop)<1)return state;
     harvested={...harvested,[crop]:{...stock,[quality]:stock[quality]-1}};
   }
   const points=gift?favorites[id]===gift.crop?4:2:1;

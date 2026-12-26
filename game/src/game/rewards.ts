@@ -1,16 +1,17 @@
 import {restoreClub,clubAction,sniffSeed,type Club,type ClubAction} from './gardenClub';
-import {CROP_MAP,BASE_CROPS} from './data';
+import {CROP_MAP,BASE_CROPS,HYBRID_CROPS} from './data';
 import {decorById} from './layout';
-import {count,reserved} from './lessons';
+import {count,reserved,unreserved} from './lessons';
 import type {GameState,PetState} from './types';
 
 export type PetId=PetState['id'];
-export type Rewards={club:Club;date:number;visits:number;stamps:number;claimed:string[];care:number;harvest:number;village:number;bonus:number;rose:boolean;basket:boolean;petTip:boolean};
+export type Rewards={challenge?:number;club:Club;date:number;visits:number;stamps:number;claimed:string[];care:number;harvest:number;village:number;bonus:number;rose:boolean;basket:boolean;petTip:boolean};
 export const today=()=>Math.floor((Date.now()+7*3600000)/86400000);
 export function restoreRewards(raw?:Partial<Rewards>,day=today()):Rewards{
  const safe=(n?:number)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:0;
  const date=Math.max(day,safe(raw?.date)),same=date===raw?.date;
  return {club:restoreClub(raw?.club),date,visits:safe(raw?.visits),stamps:safe(raw?.stamps),rose:raw?.rose===true,basket:raw?.basket===true,
+   challenge:same && (raw.challenge===0 || raw.challenge===date%challenges.length) ? raw.challenge : undefined,
    petTip:raw?.petTip===true,claimed:same&&Array.isArray(raw?.claimed)?raw.claimed.filter(k=>['visit','care','work','bonus'].includes(k)):[],
    bonus:same?safe(raw.bonus):0,care:same?safe(raw.care):0,harvest:same?safe(raw.harvest):0,village:same?safe(raw.village):0};
 }
@@ -21,6 +22,24 @@ const challenges:[string,number][]=[
  ['ปลูกเมล็ด',2],['ส่งออเดอร์',1],['ให้ของขวัญเพื่อน',1],['ผสมพันธุ์สำเร็จ',1],
  ['เก็บเกี่ยว',5],['รดน้ำต้นไม้',2],['ทักชาวบ้าน',2]
 ];
+// Pick from the pre-action state so spending the last ingredient still earns credit.
+function dailyChallenge(s: GameState) {
+  const { date, challenge, bonus } = s.rewards;
+  const scheduled = date % challenges.length;
+  if (challenge !== undefined) return challenge;
+  if (bonus > 0) return scheduled;
+  if (scheduled === 2) {
+    const met = Object.values(s.bonds).some(b => b.talk > 0 || b.gift > 0);
+    if (!met || !Object.keys(s.harvested).some(id => unreserved(s, id) > 0)) return 0;
+  }
+  if (scheduled === 3) {
+    const learned = s.visited.includes('glass') || s.lesson.proof.breed ||
+      HYBRID_CROPS.some(c => s.almanac[c.id]?.discovered);
+    if (!learned || !HYBRID_CROPS.some(c => c.parents?.every(id => unreserved(s, id) > 0))) return 0;
+  }
+  return scheduled;
+}
+
 export function recordRewards(prev:GameState,s:GameState){
  if(prev.screen!=='PLAYING'||s.day!==prev.day)return s;
  const r={...s.rewards};
@@ -31,7 +50,8 @@ export function recordRewards(prev:GameState,s:GameState){
    const id=k as keyof GameState['bonds'];
    return s.bonds[id].talk>prev.bonds[id].talk;
  }))r.village=1;
- const index=r.date%challenges.length;
+ const index = dailyChallenge(prev);
+ r.challenge = index;
  const delta=()=>{
    const friends=Object.keys(s.bonds) as (keyof GameState['bonds'])[];
    switch(index){
@@ -52,11 +72,11 @@ export function recordRewards(prev:GameState,s:GameState){
 type Gift={coins?:number;fert?:number;seeds?:string;stamps?:number};
 export function gifts(s:GameState){
  const r=s.rewards;
- const [challenge,target]=challenges[r.date%challenges.length];
+ const task = dailyChallenge(s);
+ const [challenge,target]=challenges[task];
  const pick=BASE_CROPS[r.date%BASE_CROPS.length].id;
  const week:Gift[]=[{coins:20},{seeds:pick},{fert:1},{coins:35},{stamps:2},{fert:2},{stamps:5,coins:60}];
  const index=(r.visits+6*Number(r.claimed.includes('visit')))%7;
- const task=r.date%challenges.length;
  const social=task===4||(task!==6&&r.date%2===0);
  return [
    {id:'visit',name:'ของขวัญวันที่ '+(index+1)+' จาก 7',ready:true,gift:week[index]},

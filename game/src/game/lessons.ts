@@ -31,6 +31,7 @@ export function restoreLesson(value:unknown,legacy:unknown):Lesson{
   return l;
 }
 export const count=(s:GameState,id:string)=>(s.harvested[id]?.normal??0)+(s.harvested[id]?.golden??0);
+export const unreserved = (s: GameState, id: string) => Math.max(0, count(s, id) - reserved(s, id));
 export const pair=['carrot','strawberry'];
 export type Tip={step:Step;message:string;place:Door;tool?:ToolId;index?:number;seed?:string};
 export function tip(s:GameState):Tip{
@@ -38,16 +39,16 @@ export function tip(s:GameState):Tip{
   const plots=s.plots.filter(x=>x.zone<=s.unlockedZones);
   const ready=plots.filter(x=>x.cropId && x.growthDays>=CROP_MAP[x.cropId].growDays+x.seasonPenalty);
   const dry=s.weather==='RAINY'?[]:plots.filter(x=>x.cropId && !x.watered && !ready.includes(x));
-  const stock=Object.keys(s.harvested).filter(id=>count(s,id)>0);
-  const missing=pair.filter(id=>!count(s,id) && !plots.some(x=>x.cropId===id));
+  const stock=Object.keys(s.harvested).filter(id=>unreserved(s,id)>0);
+  const missing=pair.filter(id=>!unreserved(s,id) && !plots.some(x=>x.cropId===id));
   const ripe=ready.find(x=>x.cropId==='radish')??ready[0];
-  const sale=stock.find(id=>count(s,id)>reserved(s,id) && (p.breed||!pair.includes(id)||count(s,id)>1));
+  const sale=stock.find(id=>p.breed||!pair.includes(id)||unreserved(s,id)>1);
   const rest:Tip={step:'sleep',place:'home',message:s.energy<=0?'พลังหมดแล้ว ไปนอนพักที่บ้านกันนะ':'วันนี้รดครบแล้ว เข้านอนแล้วมาดูต้นอ่อนพรุ่งนี้กัน'};
   const market:Tip={step:'sell',place:'shop',message:'เปิดยุ้งฉางขายผัก แล้วขาย'+CROP_MAP[sale??stock[0]]?.nameTh+' 1 ชิ้นนะ'};
-  const breed:Tip={step:'breed',place:'glass',message:!pair.every(id=>count(s,id))?'มีคู่ที่ผสมได้แล้ว ลองเลือกผลผลิตต่างชนิดกันที่โต๊ะผสมนะ':'ที่โต๊ะผสม ลองจับคู่ผักรากสีส้มกับผลไม้สีแดงดูนะ'};
+  const breed:Tip={step:'breed',place:'glass',message:!pair.every(id=>unreserved(s,id))?'มีคู่ที่ผสมได้แล้ว ลองเลือกผลผลิตต่างชนิดกันที่โต๊ะผสมนะ':'ที่โต๊ะผสม ลองจับคู่ผักรากสีส้มกับผลไม้สีแดงดูนะ'};
   const canBreed=stock.some(a=>stock.some(b=>a!==b && findHybridRecipe(a,b)));
   if(l.status==='completed')return {step:'friends',message:'ขายและผสมสำเร็จแล้ว ไปทักเพื่อน ให้ของ หรือรับงานแรกกันไหม',place:'hall'};
-  if(!p.breed && canBreed && (l.step==='breed'||pair.every(id=>count(s,id))))return breed;
+  if(!p.breed && canBreed && (l.step==='breed'||pair.every(id=>unreserved(s,id))))return breed;
   if(!p.sell && sale && (p.breed||l.step==='sell'||s.energy<=0))return market;
   if(s.energy<=0 && !ripe)return rest;
   if(ripe)return {step:'harvest',place:'garden',tool:'HARVEST',index:ripe.index,message:'เก็บ'+CROP_MAP[ripe.cropId!].nameTh+' ที่แปลงมีหมุดกันนะ'};

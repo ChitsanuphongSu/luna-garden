@@ -1,3 +1,4 @@
+import { sellBreakdown } from '../game/pricing';
 import {Nursery} from './GardenClub';
 import {DecorShop} from './GardenGifts';
 import {skills,type Claim} from '../game/rewards';
@@ -77,6 +78,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onAdoptPet,
 }) => {
   const [tab, setTab] = useState<ShopSubTab>(initialTab);
+  const [priceItem, showPrice] = useState<{ cropId: string; quality: 'normal' | 'golden' }>();
   const [sellAllModalOpen, setSellAllModalOpen] = useState(false);
   const openingReceipt=React.useRef(state.lesson.receipt);
   const newSale=state.lesson.receipt!==openingReceipt.current;
@@ -420,7 +422,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   {barnItems.map((item) => {
                     const crop = CROP_MAP[item.cropId];
                     if (!crop) return null;
-                    const unitPrice = getSellPrice(crop, item.quality, state);
+                    const { price: unitPrice, capped } = sellBreakdown(crop, item.quality, state);
                     return (
                       <div
                         key={`${item.cropId}_${item.quality}`}
@@ -440,7 +442,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                               )}
                             </div>
                             <div className="text-xs text-[#665345] tabular-nums">
-                              มี {item.count} ชิ้น · ชิ้นละ {unitPrice} เหรียญ<br/>ขายรวมกันไว้ {sellAllPreview.nextHarvested[item.cropId]?.[item.quality]??0} ชิ้น
+                              มี {item.count} ชิ้น · ชิ้นละ {unitPrice} เหรียญ
+                              {capped && <strong className="block text-amber-900">ถึงเพดานแล้ว</strong>}
+                              <button className="block min-h-11 text-sm underline text-emerald-900" onClick={() => showPrice(item)}>ดูที่มาราคา</button>
+                              ขายรวมกันไว้ {sellAllPreview.nextHarvested[item.cropId]?.[item.quality]??0} ชิ้น
                             </div>
                           </div>
                         </div>
@@ -644,6 +649,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         </div>
       </ModalShell>
 
+      {priceItem && <PriceDetails state={state} item={priceItem} close={() => showPrice(undefined)} />}
+
       {/* C-6: Sell-All Confirmation Nested Dialog with Smart Preservation Checkboxes */}
       {sellAllModalOpen && (
         <ModalShell
@@ -736,3 +743,25 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     </>
   );
 };
+
+function PriceDetails({ state, item, close }: {
+  state: GameState;
+  item: { cropId: string; quality: 'normal' | 'golden' };
+  close: () => void;
+}) {
+  const crop = CROP_MAP[item.cropId];
+  const quote = sellBreakdown(crop, item.quality, state);
+  return <ModalShell onClose={close} ariaLabelledBy="price-title" zIndexClass="z-[60]"
+    maxWidthClass="max-w-sm" panelClassName="rounded-3xl p-6 text-[#46362c]">
+    <h3 id="price-title" className="font-bold text-lg">ราคาขาย{crop.nameTh}</h3>
+    <p className="my-2">ราคาพื้นฐาน {crop.sellPrice} เหรียญต่อชิ้น</p>
+    {quote.bonuses.map(({label, amount}) => <div key={label} className="flex justify-between py-1">
+      <span>{label}</span><span>+{Math.round(amount * 100)}%</span>
+    </div>)}
+    {!quote.bonuses.length && <p>ใช้ราคาพื้นฐาน</p>}
+    <p className="mt-3 border-t pt-3">รวม ×{quote.total.toFixed(2)} · เพดาน ×{GAME_ECONOMY.maxSellMultiplier}</p>
+    {quote.capped && <strong>ถึงเพดานแล้ว</strong>}
+    <p>ขายจริง {crop.sellPrice} × {quote.multiplier.toFixed(2)} ≈ {quote.price} เหรียญ</p>
+    <button className="mt-4 min-h-11 w-full rounded-xl bg-emerald-800 text-white" onClick={close}>ปิด</button>
+  </ModalShell>;
+}

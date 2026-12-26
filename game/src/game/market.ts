@@ -1,3 +1,4 @@
+import { afterWork } from './sky';
 import type {GameState,Season} from './types';
 import {BASE_CROPS,CROP_MAP,HYBRID_CROPS,getUnitSeedPrice,GAME_ECONOMY} from './data';
 import {count,reserved} from './lessons';
@@ -38,7 +39,7 @@ export function offers(s:GameState){
  }
  const bread=day%2===1;
  add('bread','เตาอุ่นของวิน',bread?'ขนมปังน้ำผึ้ง':'ขนมปังฟักทอง',[],2,0,
-   s.energy>=s.maxEnergy?'พลังเต็มแล้ว':s.timePhase==='NIGHT'?'เตาเปิดใหม่พรุ่งนี้':'',bread?5:8);
+   s.timePhase==='NIGHT'?'เตาปิดตอนกลางคืน กลับมาพรุ่งนี้':s.energy>=s.maxEnergy?'พลังเต็มแล้ว ใช้พลังทำสวนก่อนซื้อ':'',bread?5:8);
  add('flowers','แผงดอกไม้โรส','คู่ดอกไม้ประจำวัน',[day%2?'lavender':'sunflower',pick(0)],3,10);
  add('night','ตลาดใต้แสงจันทร์','ถุงเพาะแสงดาว',[pick(2)],1,20,s.timePhase==='NIGHT'?'':'เปิดยามค่ำเมื่อพลังเหลือไม่เกิน 16%',0,2);
  add('travel','พ่อค้าเดินทาง','เมล็ดต่างฤดู',[0,1,2].map(i=>{
@@ -51,7 +52,7 @@ export function offers(s:GameState){
    market.kitchen||s.bonds.muang.score>=10?'':'ส่งแครอทกับกะหล่ำอย่างละ 1 หรือ ♥ 1');
  const rare=market.featured;
  if(rare && s.almanac[rare]?.discovered)add('moon','แผงนักสะสม','พันธุ์ผสมที่ค้นพบ',[rare],1,15,
-   s.timePhase==='NIGHT'?'':'เปิดยามค่ำ');
+   s.timePhase==='NIGHT'?'':'เปิดยามค่ำเมื่อพลังเหลือไม่เกิน 16%');
  return list;
 }
 export const kitchenItems=['carrot','cabbage'];
@@ -75,6 +76,8 @@ export function trade(s:GameState,key:string,day:number):GameState{
  const seeds={...s.seeds};
  for(const id of offer.ids)seeds[id]=(seeds[id]??0)+1;
  const sold={...s.market.sold,[key]:(s.market.sold[key]??0)+1};
+ const energy = Math.min(s.maxEnergy, s.energy + offer.energy);
  return {...s,coins:s.coins-offer.price,seeds,market:{...s.market,sold},
-   fertilizerCount:s.fertilizerCount+offer.fertilizer,energy:Math.min(s.maxEnergy,s.energy+offer.energy)};
+   fertilizerCount:s.fertilizerCount+offer.fertilizer,energy,
+   timePhase:energy > s.energy ? afterWork(s, energy) : s.timePhase};
 }
