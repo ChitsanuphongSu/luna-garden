@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "luna-garden",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,7 +7,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "node -e \"const fs = require('node:fs'); fs.rmSync('dist', { recursive: true, force: true }); fs.rmSync('server.js', { force: true })\"",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/game/phaseQ.test.ts src/game/phaseP.test.ts src/game/phaseO.test.ts src/game/engine.test.ts src/game/storage.test.ts src/world/gardenActions.test.ts src/world/village.test.ts"
   },

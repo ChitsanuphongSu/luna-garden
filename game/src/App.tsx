@@ -14,7 +14,7 @@ import {VillageUI,type Panel} from './components/VillageUI';
 import {findResident,type Destination,type Location} from './game/village';
 import type {Stop} from './world/Town';
 const Town=lazy(()=>import('./world/Town'));
-import { lazy, Suspense, useEffect, useCallback, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useCallback, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
 import { AlmanacModal } from './components/AlmanacModal';
 import { DaySummaryModal } from './components/DaySummaryModal';
@@ -35,7 +35,7 @@ import {starter} from './game/avatar';
 import {Wardrobe} from './components/Wardrobe';
 const Garden3D = lazy(() => import('./world/Garden3D'));
 
-import { SceneBoundary } from './components/SceneBoundary';
+import { SceneBoundary, watchWebGL } from './components/SceneBoundary';
 import { downloadSave, serialize, type SaveSession } from './game/storage';
 export default function App({ session }: { session: SaveSession }) {
   const {
@@ -46,7 +46,6 @@ export default function App({ session }: { session: SaveSession }) {
     setHoveredPlotIndex,
     feedbacks,
     actionEffects,
-    mochiWateringBurst,
     sleepConfirmInfo,discoveries,finishDiscovery,
     actions,
   } = useGameActions(session);
@@ -54,6 +53,7 @@ export default function App({ session }: { session: SaveSession }) {
 
   const [failed,setFailed]=useState(false);
   const fallback=useCallback(()=>setFailed(true),[]);
+  useLayoutEffect(() => watchWebGL(document, fallback), [fallback]);
   const [menu,onMenu]=useState(false);
   const [editor,setEditor]=useState<'new'|'edit'|null>(null);
   const [panel,show]=useState<Panel>();
@@ -98,12 +98,17 @@ export default function App({ session }: { session: SaveSession }) {
   }
   useEffect(()=>{setPreview({})},[state.day,state.screen==='TITLE_MENU']);
   useEffect(()=>{setSkyOpen(false)},[state.locationId,paused]);
-  if(failed)return <main className="grid h-dvh place-content-center gap-4 bg-amber-50 px-6 text-center text-amber-950">
-    <h1 className="font-bold">เปิดสวน 3D ไม่สำเร็จ</h1>
-    <p>ตรวจสอบการเชื่อมต่อและการรองรับ WebGL 2 ของเบราว์เซอร์ แล้วลองอีกครั้ง</p>
-    <button onClick={()=>location.reload()}>โหลดใหม่</button>
-    <button onClick={()=>downloadSave(serialize(state.screen==='TITLE_MENU'&&savedSnapshot?savedSnapshot:state))}>สำรองข้อมูลสวน</button>
-  </main>;
+  if (failed) {
+    const raw = session.exportRaw();
+    return <main role="alert" className="grid min-h-dvh place-content-center gap-4 bg-amber-50 px-6 text-center text-amber-950">
+      <h1 className="text-xl font-bold">เปิดสวน 3D ไม่สำเร็จ</h1>
+      <p>เกมต้องใช้ WebGL 2 โปรดเปิดการเร่งกราฟิกในเบราว์เซอร์ หรือลองใช้อุปกรณ์ที่รองรับ</p>
+      <p>{raw ? 'ส่งออกเซฟก่อนโหลดใหม่ แล้วนำเข้าไฟล์ได้จากหน้าปก' : 'ยังไม่มีเซฟให้ส่งออก'}</p>
+      <button className="min-h-11 rounded-xl bg-emerald-800 text-white disabled:opacity-50"
+        disabled={!raw} onClick={() => raw && downloadSave(raw)}>ส่งออกเซฟ</button>
+      <button className="min-h-11 underline" onClick={() => location.reload()}>โหลดใหม่</button>
+    </main>;
+  }
   const legacy=!editor && state.screen==='PLAYING' && !state.avatar;
   if(editor || legacy) return <Wardrobe night={night} season={state.season} mode={editor??'legacy'}
     initial={editor==='new'?starter:state.avatar??starter}
@@ -148,12 +153,12 @@ export default function App({ session }: { session: SaveSession }) {
       <div className="absolute inset-0">
         {!garden ? <SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเดินทาง…</div>}>
-            <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} fail={fallback} revision={version} state={state} night={night} weather={sky.weather} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
+            <Town tool={actions.handleSelectTool} seed={actions.handleSelectSeed} effects={actionEffects} message={feedbacks.at(-1)?.text} revision={version} state={state} night={night} weather={sky.weather} paused={paused} destination={destination} arrive={()=>guide(undefined)} use={useStop}/>
           </Suspense>
         </SceneBoundary> : <SceneBoundary exit={fallback}>
           <Suspense fallback={<div className="grid h-full place-items-center">กำลังเปิดสวน 3D…</div>}>
             <Garden3D sky={sky} actionEffects={actionEffects} state={state} feedbacks={feedbacks} onClickPlot={actions.handleClickPlot}
-              onHoverPlot={setHoveredPlotIndex} exit={fallback} fail={fallback}
+              onHoverPlot={setHoveredPlotIndex} fail={fallback}
               onVillage={()=>travel('plaza','garden')} onPet={actions.handlePetClick}
               expand={actions.handleClickExpandSign}
               paused={paused}/>

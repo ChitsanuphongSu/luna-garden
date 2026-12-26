@@ -95,7 +95,6 @@ export function useGameActions(session: SaveSession) {
   const finishDiscovery=useCallback(()=>queue(list=>list.slice(1)),[]);
   const [feedbacks, setFeedbacks] = useState<FloatingFeedback[]>([]);
   const [actionEffects, setActionEffects] = useState<PlotActionEffect[]>([]);
-  const [mochiWateringBurst, setMochiWateringBurst] = useState<number[]>([]);
   const [sleepConfirmInfo, setSleepConfirmInfo] =
     useState<SleepConfirmInfo | null>(null);
 
@@ -276,7 +275,6 @@ export function useGameActions(session: SaveSession) {
     queue([]);
     setFeedbacks([]);
     setActionEffects([]);
-    setMochiWateringBurst([]);
     setHoveredPlotIndex(null);
     setSleepConfirmInfo(null);
     setSaveError(null);
@@ -345,7 +343,6 @@ export function useGameActions(session: SaveSession) {
     queue([]);
     setFeedbacks([]);
     setActionEffects([]);
-    setMochiWateringBurst([]);
     applyTransition((prev) => ({
       next: { ...prev, screen: 'TITLE_MENU' },
       effects: { sounds: [() => soundFX.playClick()] },
@@ -449,18 +446,14 @@ export function useGameActions(session: SaveSession) {
 
     // A-7: Mochi morning watering dash animation!
     if (watered.length > 0) {
-      setMochiWateringBurst(watered);
       watered.forEach((idx, i) => {
         schedule(() => {
           pushPlotFx(idx, 'water', undefined, true);
           soundFX.playWater();
         }, 450 + i * 320);
       });
-      schedule(() => {
-        setMochiWateringBurst([]);
-      }, 2800);
     }
-  }, [applyTransition, pushPlotFx]);
+  }, [applyTransition, pushPlotFx, schedule]);
 
   const handleClickPlot = useCallback(
     (plotIndex:number,area:'garden'|'creek'='garden') => {
@@ -947,7 +940,6 @@ export function useGameActions(session: SaveSession) {
     setHoveredPlotIndex,
     feedbacks,
     actionEffects,
-    mochiWateringBurst,
     sleepConfirmInfo,discoveries,finishDiscovery,
     actions: {
       story:(choice:Choice)=>{

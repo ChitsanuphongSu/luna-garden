@@ -29,7 +29,7 @@ interface Props {
   feedbacks:FloatingFeedback[];
   onClickPlot:(index:number)=>void;
   onHoverPlot:(index:number|null)=>void;
-  exit:()=>void;fail:()=>void;
+  fail:()=>void;
   paused:boolean;
   onVillage:()=>void;
   expand:()=>void;
@@ -54,7 +54,7 @@ type Board={
   update:(item?:Target)=>void;
   interact:(item:Target)=>void;
 };
-function World({board,quality,target,state,actionEffects,night,rain,exit,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'exit'|'actionEffects'|'onClickPlot'|'paused'> & {
+function World({board,quality,target,state,actionEffects,night,rain,measure,request,input,onClickPlot,paused}:Pick<Props,'state'|'actionEffects'|'onClickPlot'|'paused'> & {
   board:Board;
   quality:number;
   target:(index:number|null)=>void;
@@ -72,10 +72,6 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
     camera.zoom=zoom;
     camera.updateProjectionMatrix();
   },[camera,angle,zoom]);
-  useEffect(()=>{
-    gl.domElement.addEventListener('webglcontextlost',exit);
-    return ()=>gl.domElement.removeEventListener('webglcontextlost',exit);
-  },[gl,exit]);
   const reduced=useMemo(()=>matchMedia('(prefers-reduced-motion: reduce)').matches,[]);
   const wind=useMemo(()=>reduced?undefined:{value:0},[reduced]);
   const focusPoint=useMemo(()=>new Vector3(),[]);
@@ -318,7 +314,7 @@ function World({board,quality,target,state,actionEffects,night,rain,exit,measure
   </>;
 }
 
-export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,onHoverPlot,exit,fail,paused:blocked,onVillage,onPet,expand}:Props){
+export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,onHoverPlot,fail,paused:blocked,onVillage,onPet,expand}:Props){
   const coach=state.lesson.status==='active'?tip(state).index:undefined;
   const paused=blocked;
   const layer=useRef<HTMLDivElement>(null);
@@ -399,8 +395,8 @@ export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,
   const last=feedbacks.at(-1);
   return <div className="absolute inset-0 bg-[#91b26a]" ref={container}>
     <Canvas orthographic frameloop={paused?'demand':'always'} dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)} shadows={{type:PCFShadowMap}}
-      gl={{antialias:true}} fallback={<button onClick={exit}>เปิดสวนไม่ได้ กดเพื่อดูวิธีแก้</button>}>
-      <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} exit={fail} measure={measure} quality={quality} target={target}/>
+      gl={{antialias:true}} fallback={<button onClick={fail}>เปิดสวนไม่ได้ กดเพื่อดูวิธีแก้</button>}>
+      <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} measure={measure} quality={quality} target={target}/>
     </Canvas>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
       background:night

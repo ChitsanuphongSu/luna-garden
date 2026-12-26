@@ -1,3 +1,4 @@
+import { watchWebGL } from '../components/SceneBoundary';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createNewGameState,advanceToNextDay,migrateSave,getTimePhaseFromEnergy,rollWeather,getAffectedIndices} from './engine';
@@ -127,4 +128,18 @@ test('input reset clears keys, pointer, pinned destination and queued action',()
   input.pointer=8;input.x=1;input.z=-1;input.keys.add('KeyW');input.pin=3;input.use=3;
   input.stop();
   assert.deepEqual([input.pointer,input.x,input.z,input.keys.size,input.pin,input.use],[null,0,0,0,undefined,undefined]);
+});
+
+test('reports WebGL creation failure and context loss until the game unmounts', () => {
+  const target = new EventTarget();
+  let failures = 0;
+  const dispose = watchWebGL(target, () => { failures++; });
+  target.dispatchEvent(new Event('webglcontextcreationerror'));
+  assert.equal(failures, 1);
+  target.dispatchEvent(new Event('webglcontextlost'));
+  assert.equal(failures, 2);
+  dispose();
+  target.dispatchEvent(new Event('webglcontextlost'));
+  target.dispatchEvent(new Event('webglcontextcreationerror'));
+  assert.equal(failures, 2);
 });

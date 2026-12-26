@@ -10,10 +10,6 @@ export function CropIllustration({cropId,size=56,stage=3,silhouette,className=''
     label={silhouette?'พืชที่ยังไม่ค้นพบ':crop.nameTh}/>:null;
 }
 
-export function GrowthStageArt({cropId,growthDays,growDays}:{cropId:string;growthDays:number;growDays:number;quality:'normal'|'golden'}){
-  return <CropIllustration cropId={cropId} stage={Math.min(3,Math.ceil(3*growthDays/Math.max(1,growDays)))}/>;
-}
-
 export function PetSprite({petId,size=54,sleeping}:{petId:'mochi'|'pangpond'|'marmalade';size?:number;sleeping?:boolean}){
   return <ModelView kind="pet" id={petId} size={size} night={!!sleeping}
     label={{mochi:'โมจิ',pangpond:'ปังปอนด์',marmalade:'มาร์มาเลด'}[petId]}/>;

@@ -27,7 +27,7 @@ import {WeatherParticles} from '../components/scene/WeatherParticles';
 import {soundFX} from '../game/sound';
 
 export type Stop=Point & {dish?:Recipe;tile?:number;name:string;verb:string;door?:Door;npc?:Villager;task?:ModalTab|'festival'|'enterKitchen'|'sleep'|'closet'|'exit'|'note'|'basket'|'market'};
-type Props={effects:PlotActionEffect[];message?:string;tool:(t:ToolId)=>void;seed:(id:string)=>void;fail:()=>void;revision:number;state:GameState;paused:boolean;weather:GameState['weather'];night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
+type Props={effects:PlotActionEffect[];message?:string;tool:(t:ToolId)=>void;seed:(id:string)=>void;revision:number;state:GameState;paused:boolean;weather:GameState['weather'];night:boolean;destination?:Destination;arrive:()=>void;use:(s:Stop)=>void};
 export function stations(state:GameState){
   const where=state.locationId;
   const list:Stop[]=[];
@@ -147,13 +147,13 @@ function animate(rig:Rig,p:Point,yaw:number,t:number,walk:boolean,outside:boolea
   rig.legs.forEach((leg,i)=>leg.rotation.x=walk?.58*Math.sin(t*13+i*Math.PI):0);
   rig.torso.position.y=.5+(walk?.045*Math.abs(Math.sin(t*13)):0);
 }
-function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
+function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,buttons,input,wide,paused,set,aim,night,use}:Props & {
   initialScale:number;
   setScale:(scale:number)=>void;
   sign:React.RefObject<HTMLOutputElement|null>;site:ReturnType<typeof stations>;buttons:React.RefObject<(HTMLButtonElement|null)[]>;input:Direction;
   wide:boolean;set:(i?:number)=>void;aim:React.MutableRefObject<number|undefined>;
 }){
-  const {camera,size,gl}=useThree(),location=state.locationId,outside=location==='plaza';
+  const {camera,size}=useThree(),location=state.locationId,outside=location==='plaza';
   const insideKitchen=location==='kitchen';
   const creek=location==='creek',terrain=creek?'creek':!outside;
   const {quality}=usePreferences();
@@ -162,11 +162,6 @@ function Scene({initialScale,setScale,weather,fail,effects,revision,state,site,s
   useEffect(()=>setScale(initialScale),[budget,setScale,initialScale]);
   const shadow=quality==='low'?512:quality==='high'?2048:1024;
   const sun=useRef<T.DirectionalLight>(null);
-  useEffect(()=>{
-    const canvas=gl.domElement;
-    canvas.addEventListener('webglcontextlost',fail);
-    return ()=>canvas.removeEventListener('webglcontextlost',fail);
-  },[gl,fail]);
   const pos=useMemo(()=>spawn(location,state.spawnId),[location,state.spawnId,revision]);
   const pet=useMemo(()=>({x:pos.x-.75,z:pos.z}),[pos]);
   const mochi=useMemo(bunny,[]);
