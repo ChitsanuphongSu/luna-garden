@@ -4,7 +4,7 @@
 .bazaar aside,.bazaar[data-night=true] header{margin-top:12px;background:linear-gradient(115deg,#34315e,#605688)}
 .bazaar h3{font-size:20px;font-weight:800}
 .bazaar nav{flex-wrap:wrap;margin:12px 0}
-.bazaar button{background:#386648;color:#fff9ea;padding:8px 13px;border-radius:13px;font-weight:bold;cursor:pointer;min-height:42px;flex-shrink:0}
+.bazaar button{background:#386648;color:#fff9ea;padding:8px 13px;border-radius:13px;font-weight:bold;cursor:pointer;min-height:44px;flex-shrink:0}
 .bazaar nav button[aria-pressed=false],.bazaar button:disabled{background:#f3e6ca;color:#79593d}
 .bazaar button:disabled{cursor:default}
 .bazaar button:hover:enabled{box-shadow:0 2px 8px #61432955}

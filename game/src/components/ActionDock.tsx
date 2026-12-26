@@ -233,7 +233,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                     key={tool.id}
                     type="button"
                     onClick={() => onSelectTool(tool.id)}
-                    className={`relative flex min-h-[48px] min-w-[60px] sm:min-w-[74px] flex-col items-center justify-center rounded-xl border px-2.5 py-1 transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`relative flex min-h-[48px] min-w-[60px] max-[420px]:w-[62px] max-[420px]:px-1 sm:min-w-[74px] flex-col items-center justify-center rounded-xl border px-2.5 py-1 transition-transform duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'border-[#df7b4b] bg-[#df7b4b] text-white shadow-sm -translate-y-0.5'
                         : isHighlighted

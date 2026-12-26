@@ -47,7 +47,7 @@ export const CropGallery: React.FC = () => {
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`min-h-[40px] rounded-xl border px-3.5 text-sm font-medium transition ${
+                className={`min-h-[44px] rounded-xl border px-3.5 text-sm font-medium transition ${
                   filter === key
                     ? 'border-[#8a6a55] bg-[#8a6a55] text-[#fffcf7]'
                     : 'border-[#dfd0bc] bg-[#faf2e6] text-[#6d5544] hover:bg-[#f2e6d5]'
@@ -59,7 +59,7 @@ export const CropGallery: React.FC = () => {
             <button
               type="button"
               onClick={goBackToGame}
-              className="min-h-[40px] rounded-xl border border-[#84b876] bg-[#95cc86] px-4 text-sm font-semibold text-[#2f4b28] hover:bg-[#86bf76]"
+              className="min-h-[44px] rounded-xl border border-[#84b876] bg-[#95cc86] px-4 text-sm font-semibold text-[#2f4b28] hover:bg-[#86bf76]"
             >
               กลับไปเล่นเกม
             </button>
@@ -81,7 +81,7 @@ export const CropGallery: React.FC = () => {
                 className="flex flex-col items-center gap-1 rounded-xl border border-[#ede1d0] bg-[#faf4eb] p-2 text-center"
               >
                 <CropIllustration cropId={crop.id} size={46} silhouette />
-                <span className="text-[11px] leading-tight text-[#7b6250]">{crop.nameTh}</span>
+                <span className="text-[13px] leading-tight text-[#7b6250]">{crop.nameTh}</span>
               </div>
             ))}
           </div>
@@ -110,7 +110,7 @@ export const CropGallery: React.FC = () => {
                     <h3 className="font-display text-base font-bold text-[#5c4738]">
                       {crop.nameTh}
                     </h3>
-                    <code className="rounded bg-[#f4eadc] px-1.5 py-0.5 text-[11px] text-[#8a6a55]">
+                    <code className="rounded bg-[#f4eadc] px-1.5 py-0.5 text-[13px] text-[#8a6a55]">
                       {crop.id}
                     </code>
                   </div>
@@ -135,7 +135,7 @@ export const CropGallery: React.FC = () => {
                             >
                               <CropIllustration size={sz} cropId={crop.id} stage={stage}/>
                             </div>
-                            <span className="tabular-nums text-[10px] text-[#9b806c]">{sz}px</span>
+                            <span className="tabular-nums text-[13px] text-[#9b806c]">{sz}px</span>
                           </div>
                         ))}
                       </div>
@@ -154,7 +154,7 @@ export const CropGallery: React.FC = () => {
                           >
                             <CropIllustration cropId={crop.id} size={sz} silhouette />
                           </div>
-                          <span className="tabular-nums text-[10px] text-[#9b806c]">{sz}px</span>
+                          <span className="tabular-nums text-[13px] text-[#9b806c]">{sz}px</span>
                         </div>
                       ))}
                     </div>

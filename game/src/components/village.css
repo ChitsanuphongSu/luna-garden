@@ -13,7 +13,7 @@
 @keyframes arrive{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.town-scene{animation:none}}
 .town-scene .walk-controls{--lift:calc(22px + env(safe-area-inset-bottom))}
-.town-stop{position:absolute;top:0;left:0;white-space:nowrap;border-radius:20px;font-size:13px;padding:4px 10px;min-height:29px;background:#fff3d9e8}
+.town-stop{position:absolute;top:0;left:0;white-space:nowrap;border-radius:20px;font-size:13px;padding:4px 10px;min-height:44px;background:#fff3d9e8}
 .town-stop[hidden]{display:none}
 .town-stop.villager{background:#5f4359dd;border-color:#fcd7a7;color:#fff6da;font-size:12px}
 .town-stop[data-focus=true]{background:#ffdf75;color:#634127;box-shadow:0 0 14px #ffe579;z-index:2}
@@ -37,12 +37,12 @@
  .h-dvh:has(> .coach .coach-card) .field-options{top:288px;left:8px}
  .town-nav button,.town-zoom{font-size:12px;padding:6px 8px}
  .town-nav:not(.at-garden) span{display:none}
- .town-stop{font-size:11px;padding:3px 6px}
+ .town-stop{font-size:13px;padding:3px 6px}
 }
 @media(max-height:520px){
  .town-nav.at-garden{top:112px}
  .town-nav,.town-zoom{top:66px}
- .town-stop{font-size:11px}
+ .town-stop{font-size:13px}
 }
 
 .field-options{position:absolute;left:12px;top:166px;display:flex;gap:4px}
@@ -66,12 +66,12 @@
 .town-route[hidden]{display:none}
 
 /* Leave the roofs visible in the overview. The original hit targets remain keyboard accessible. */
-.town-scene[data-wide=true] .town-stop{min-height:34px;background:#573726de;color:#fff6d6;border:1px solid #ffd693;font-size:12px;box-shadow:0 2px 4px #451c215c}
+.town-scene[data-wide=true] .town-stop{min-height:44px;background:#573726de;color:#fff6d6;border:1px solid #ffd693;font-size:12px;box-shadow:0 2px 4px #451c215c}
 .town-scene[data-wide=true] .town-stop:not(:hover,:focus-visible,[data-focus=true]){opacity:0}
 .town-scene[data-wide=true] .town-stop:is(:hover,:focus-visible){z-index:5}
 @media (any-pointer:coarse){
   .town-scene[data-wide=true] .town-stop:not(:hover,:focus-visible,[data-focus=true]){
-    opacity:1;font-size:0;width:32px;padding:0;background:transparent;box-shadow:none;border:none;
+    opacity:1;font-size:0;width:44px;padding:0;background:transparent;box-shadow:none;border:none;
   }
   .town-scene[data-wide=true] .town-stop:after{content:'';width:10px;height:10px;border-radius:50%;border:2px solid ivory;background:#a75d32;box-shadow:0 1px 4px #6d3c2a}
 }

@@ -102,7 +102,7 @@ export function StoryScene({world,night,state,act,chapter,replay}:{chapter:Chapt
       <div className="memory-stamp"><Token icon={chapter.stamp}/> ตราในสมุดความทรงจำ · เก็บแล้ว</div>
       <footer>
         {!replay&&<button onClick={()=>act('off')}>ปิดเรื่องทั้งหมด</button>}
-        <button onClick={close}>{replay?'กลับสมุด':'ข้ามฉาก'}</button>
+        <button onClick={close}>{replay?'ข้ามและกลับสมุด':'ข้ามฉาก'}</button>
         <button ref={nextButton} data-modal-initial-focus onClick={next}>{last?'จบตอน':'ถัดไป'}<ChevronRight size={18}/></button>
       </footer>
     </div>

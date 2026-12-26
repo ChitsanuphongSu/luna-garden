@@ -4,7 +4,7 @@
 .memory-page header,.memory-page footer,.memory-line,.memory-page button,.memory-page h3{display:flex;align-items:center;gap:10px}
 .memory-page header{color:#65466e;font-size:1.14em;border-bottom:1px dashed #d4bda8;padding-bottom:10px}
 .memory-page header small,.memory-list small,.memory-page footer button:last-child{margin-left:auto}
-.memory-page button,.memory-entry{cursor:pointer;font-weight:700;min-height:42px;border-radius:15px}
+.memory-page button,.memory-entry{cursor:pointer;font-weight:700;min-height:44px;border-radius:15px}
 .memory-page button:hover{filter:brightness(.91);text-decoration:underline}
 .memory-page button:focus-visible,.memory-entry:focus-visible{outline:3px solid #d68c26;outline-offset:1px}
 .memory-line{gap:16px;margin:16px 0;min-height:120px;font-size:1.13em;line-height:1.65}
@@ -70,17 +70,17 @@
 .story-stage[data-mood=startled] .story-cast[data-pet=true]>div:first-child{transform:translateY(-5%)}
 
 .album-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
-.album-tabs button,.memory-book select,.seed-note button{border-radius:14px;background:#f1e5cd;padding:6px 10px;font-size:14px;min-height:36px}
+.album-tabs button,.memory-book select,.seed-note button{border-radius:14px;background:#f1e5cd;padding:6px 10px;font-size:14px;min-height:44px}
 .album-tabs [aria-pressed=true],.seed-note button:not(:disabled){background:#466750;color:#fffbea}
 .album-progress{display:flex;align-items:center;gap:12px;font-size:14px;margin:10px 0}
 .album-progress progress{accent-color:#569875;flex:1;min-width:0}
 .album-row{display:flex;align-items:center;gap:4px}
-.album-row button:first-child{min-width:0;font-size:15px;gap:6px}
+.album-row button:first-child{min-width:44px;font-size:15px;gap:6px}
 .album-row button:disabled{opacity:.66;cursor:default;text-decoration:none}
 .album-row button span{width:44px;flex:none;aspect-ratio:1;display:grid;place-items:center;background:#f6e1c7;border-radius:14px;overflow:hidden}
 .group-2 button span,.group-3 button span{background:#daebdf}
 .group-4 button span,.group-5 button span{background:#ffe2ee}
-.memory-list .save-star{width:36px;flex:none;justify-content:center;padding:0;color:#865522;font-size:24px}
+.memory-list .save-star{width:44px;flex:none;justify-content:center;padding:0;color:#865522;font-size:24px}
 .memory-list .save-star[aria-pressed=true]{color:#ab590c;background:#ffe194}
 .last-photo{position:relative;overflow:hidden;border-radius:14px;background:radial-gradient(circle at 50% 18%,#fff9cf 0 7%,transparent 7.5%),radial-gradient(#fff7d0 1px,transparent 1.6px) 0 0/39px 43px,linear-gradient(#473876,#ac84b1 70%,#536857 70%);padding:8% 2% 0;text-align:center;margin:6px auto;max-width:560px}
 .last-photo div{display:flex;justify-content:center;align-items:end}
@@ -119,3 +119,14 @@
  @keyframes boat{from{transform:translateX(-140px) rotate(-12deg)}60%{transform:translateX(10px) rotate(9deg)}}
 }
 .memory-book{overflow-anchor:none}.memory-post{scroll-margin:10px}
+
+.story-frame footer button:last-child {
+  width: 108px;
+  min-height: 48px;
+  justify-content: center;
+  padding: 8px;
+  font-size: 16px;
+  gap: 4px;
+}
+.story-frame footer button:not(:last-child) { font-size: 14px; }
+.memory-book header button { justify-content: center; }

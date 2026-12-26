@@ -94,7 +94,7 @@
   .walk-controls{--lift:calc(94px + env(safe-area-inset-bottom))}
   .garden-weather{top:68px}
   .garden-weather>div{flex-direction:row}
-  .shop-marker{font-size:11px;padding:2px 6px}
+  .shop-marker{font-size:13px;padding:2px 6px}
 }
 
 .walk-controls[data-tray=true]{--lift:calc(183px + env(safe-area-inset-bottom))}

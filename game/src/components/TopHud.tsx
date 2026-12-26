@@ -78,7 +78,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             title="กลับหน้าปก"
           >
             <Home className="h-4 w-4 shrink-0" />
-            <span className="max-w-[32vw] md:max-w-[12vw] truncate" dir="auto">{state.avatar?.name||'สวนผักลูน่า'}</span>
+            <span className="max-w-[19vw] md:max-w-[12vw] truncate" dir="auto">{state.avatar?.name||'สวนผักลูน่า'}</span>
           </button>
 
           <span aria-hidden="true" className="opacity-50">·</span>
@@ -93,7 +93,7 @@ export const TopHud: React.FC<TopHudProps> = ({
 
           {/* Mini Day-Arc (Sun/Moon sliding on curve via transform) */}
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span className="relative inline-block w-[52px] h-[22px]" aria-hidden>
+            <span className="relative hidden md:inline-block w-[52px] h-[22px]" aria-hidden>
               <span className="absolute inset-x-1 top-2 h-6 rounded-[50%] border-t border-dashed opacity-50"/>
               <span className="absolute transition-transform duration-700" style={{transform:`translate(${arc.x-9}px,${arc.y-9}px)`}}>
                 <ModelView kind="motif" id={arc.isMoon?'moon':'SUNNY'} size={18}/>
@@ -106,7 +106,7 @@ export const TopHud: React.FC<TopHudProps> = ({
 
           {/* Current Weather + Tomorrow Forecast */}
           <button aria-label="ปรับแสงและอากาศ" aria-expanded={skyOpen} onClick={toggleSky}
-            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap rounded-xl bg-white/20 px-1.5 min-h-8"
+            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap rounded-xl bg-white/20 px-1.5 min-h-11"
             title={`${sky.simulated?'อากาศจริง '+WEATHER_INFO[state.weather].nameTh:weather.effectTh} | พยากรณ์พรุ่งนี้: ${tomorrow.nameTh}`}
           >
             <WeatherIcon weather={sky.weather} size={18} />

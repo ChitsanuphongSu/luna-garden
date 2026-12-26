@@ -449,7 +449,7 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
       const hidden=cooking.remaining>0||Math.abs(point.x)>1.05||Math.abs(point.y)>1.05 || (outside && (wide?s.npc:dist(pos,s)>5.85));
       if(el.hidden!==!!hidden)el.hidden=!!hidden;
       if(hidden)return;
-      const width=s.tile!==undefined?34:s.name.length*8+26;
+      const width=s.tile!==undefined?44:Math.max(44,s.name.length*8+26);
       const x=T.MathUtils.clamp((1+point.x)*w/2,width/2,w-width/2);
       let y=(1-point.y)*h/2;
       if(s.tile!==undefined){
@@ -472,8 +472,8 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
         const initial=y;
         const direction=y<top+50?1:-1;
         for(let k=0;k<placed.length;k++){
-          if(!placed.some(p=>Math.abs(p.x-x)<(p.width+width)/2 && Math.abs(p.y-y)<35))break;
-          y=initial+direction*36*(k+1);
+          if(!placed.some(p=>Math.abs(p.x-x)<(p.width+width)/2 && Math.abs(p.y-y)<46))break;
+          y=initial+direction*46*(k+1);
         }
         placed.push({x,y,width});
       }
