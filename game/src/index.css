@@ -588,18 +588,18 @@
   }
 }
 
+@media (width < 1024px), (any-pointer: coarse) {
+  .hud-weather { @apply relative h-11 w-11 shrink-0 justify-center rounded-2xl p-0; }
+  .hud-weather .weather-label { display: none; }
+  .hud-weather .weather-dot { display: block; }
+}
+
 @media (max-width: 767px) {
   .game-hud > div:first-child > div:first-child {
     justify-content: space-between;
     gap: 3px;
   }
   .game-hud > div:first-child > div:first-child > span[aria-hidden] { display: none; }
-  .game-hud button[aria-expanded] { padding-inline: 2px; }
-  .game-hud button[aria-expanded] span:first-of-type {
-    max-width: 20vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .h-dvh .town-nav, .h-dvh .town-zoom { top: 110px; }
   .h-dvh .town-nav.at-garden:has(~ .coach .coach-card) { top: 110px; }
   .h-dvh .coach { top: 166px; }

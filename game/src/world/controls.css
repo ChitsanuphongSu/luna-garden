@@ -12,7 +12,8 @@
   bottom:var(--lift);
 }
 .walk-controls [data-stick]{
-  left:var(--edge);
+  left:var(--stick-x,var(--edge));
+  bottom:var(--stick-y,var(--lift));
   width:clamp(88px,14vmin,112px);
   aspect-ratio:1;
   display:grid;
@@ -43,8 +44,27 @@
 .garden-use kbd{font-size:13px;border:1px solid #fff9;padding:0 4px;border-radius:5px}
 .garden-use:disabled{opacity:.7}
 .garden-use:active{transform:translateY(3px);box-shadow:none}
-.swap [data-stick]{left:auto;right:var(--edge)}
+.swap [data-stick]{left:auto;right:var(--stick-x,var(--edge))}
 .swap .garden-use{left:var(--edge);right:auto}
+@media (width < 1024px), (any-pointer:coarse){
+  .walk-controls{
+    --stick-inset:env(safe-area-inset-left);
+    --stick-x:max(28px,calc(var(--stick-inset) + 22px));
+    --stick-y:calc(var(--lift) + 24px);
+  }
+  .walk-controls.swap{--stick-inset:env(safe-area-inset-right)}
+  @media (max-height:520px){
+    .h-dvh .field-options:has(~ .walk-controls[data-tray=true]){
+      left:calc(132px + env(safe-area-inset-left));
+    }
+  }
+  @media (min-width:768px) and (min-height:768px){
+    .walk-controls{
+      --stick-x:max(40px,calc(var(--stick-inset) + 32px));
+      --stick-y:calc(var(--lift) + 36px);
+    }
+  }
+}
 @media (any-pointer:coarse),(max-width:767px){
   .garden-use kbd{display:none}
 }

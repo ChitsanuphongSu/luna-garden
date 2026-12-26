@@ -106,12 +106,13 @@ export const TopHud: React.FC<TopHudProps> = ({
 
           {/* Current Weather + Tomorrow Forecast */}
           <button aria-label="ปรับแสงและอากาศ" aria-expanded={skyOpen} onClick={toggleSky}
-            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap rounded-xl bg-white/20 px-1.5 min-h-11"
-            title={`${sky.simulated?'อากาศจริง '+WEATHER_INFO[state.weather].nameTh:weather.effectTh} | พยากรณ์พรุ่งนี้: ${tomorrow.nameTh}`}
+            className="hud-weather inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap rounded-xl bg-white/20 px-1.5 min-h-11"
+            title={`${sky.simulated?'จำลอง · ':''}${weather.nameTh} · ${sky.simulated?'อากาศจริง '+WEATHER_INFO[state.weather].nameTh:weather.effectTh} | พยากรณ์พรุ่งนี้: ${tomorrow.nameTh}`}
           >
             <WeatherIcon weather={sky.weather} size={18} />
-            <span>{sky.simulated?'จำลอง · ':''}{weather.nameTh} ▾</span>
-            <span className={`hidden lg:inline text-xs ${subTone}`}>
+            {sky.simulated && <span aria-hidden="true" className="weather-dot hidden absolute right-1 top-1 size-2 rounded-full bg-rose-500 ring-1 ring-white" />}
+            <span className="weather-label">{sky.simulated?'จำลอง · ':''}{weather.nameTh} ▾</span>
+            <span className={`weather-label text-xs ${subTone}`}>
               (พรุ่งนี้: {tomorrow.nameTh})
             </span>
           </button>
