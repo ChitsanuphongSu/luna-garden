@@ -1,11 +1,11 @@
-import { initializeApp, type FirebaseOptions } from 'firebase/app';
+import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app';
 import { getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged,
   signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore, runTransaction } from 'firebase/firestore';
 import type { Adapter, CloudSave } from './cloud';
 
 export function connect(config: FirebaseOptions) {
-  const app = initializeApp(config);
+  const app = getApps().length ? getApp() : initializeApp(config);
   const auth = getAuth(app);
   const db = getFirestore(app);
   return {

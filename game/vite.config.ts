@@ -7,13 +7,14 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     build: {
+      manifest: true,
       rolldownOptions: {
         output: {
           codeSplitting: {
             includeDependenciesRecursively: false,
             groups: [
-              {name: 'firebase-firestore', test: /@firebase[\\/]firestore[\\/]/},
-              {name: 'firebase-auth', test: /@firebase[\\/]auth[\\/]/},
+              // Keep the SDK together to avoid circular initialization across lazy chunks.
+              {name: 'firebase', test: /node_modules[\\/]@?firebase[\\/]/},
               {name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/},
               {name: 'three-renderer', test: /three[\\/]build[\\/]three\.module\.js$/},
               {name: 'react-dom', test: /node_modules[\\/]react-dom[\\/]/},
