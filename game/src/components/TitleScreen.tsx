@@ -1,3 +1,5 @@
+import {Account} from './Account';
+import type {Cloud} from '../game/useCloud';
 import {CROPS,HYBRID_CROPS} from '../game/data';
 import { SceneBoundary } from './SceneBoundary';
 import { SavePanel } from './SavePanel';
@@ -12,6 +14,7 @@ import { GameState } from '../game/types';
 const Cover=React.lazy(()=>import('../world/Cover'));
 
 interface TitleScreenProps {
+  cloud: Cloud;
   library: Saves;
   onSceneError: () => void;
   restore: (state: GameState) => string | null;
@@ -24,6 +27,7 @@ interface TitleScreenProps {
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
+  cloud,
   library, restore, hasSave, onSceneError,
   savedState,
   soundEnabled,
@@ -68,7 +72,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             สวนผักลูน่า
           </h1>
           {/* Clean unboxed feature highlights */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#7c6656]">
+          <div className="cover-highlights mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#7c6656]">
             <span>ผัก {CROPS.length} พันธุ์ ({HYBRID_CROPS.length} ลูกผสม)</span>
             <span aria-hidden="true">·</span>
             <span>กลางวัน-กลางคืน &amp; 4 ฤดูกาล</span>
@@ -126,6 +130,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </div>
             )}
           </div>)}
+          <Account cloud={cloud}/>
           <SavePanel library={library} restore={restore} />
         </div>
       </main>

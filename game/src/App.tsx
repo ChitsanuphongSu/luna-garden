@@ -1,3 +1,5 @@
+import {Conflict} from './components/Account';
+import {useCloud} from './game/useCloud';
 import {useReducedMotion} from './game/preferences';
 import {Discovery} from './components/Discovery';
 import {CROP_MAP} from './game/data';
@@ -53,6 +55,7 @@ export default function App({ session }: { session: SaveSession }) {
     sleepConfirmInfo,discoveries,finishDiscovery,
     actions,
   } = useGameActions(session);
+  const cloud = useCloud(session, replaceGarden, savedSnapshot, state.screen);
 
 
   const [failed,setFailed]=useState(false);
@@ -149,7 +152,7 @@ export default function App({ session }: { session: SaveSession }) {
   );
   if (state.screen === 'TITLE_MENU') {
     return (
-      <>{warning}<TitleScreen onSceneError={fallback}
+      <>{warning}<Conflict cloud={cloud}/><TitleScreen cloud={cloud} onSceneError={fallback}
         library={library}
         restore={replaceGarden}
         hasSave={Boolean(savedSnapshot)}
@@ -207,6 +210,7 @@ export default function App({ session }: { session: SaveSession }) {
         </div>
       )}
       {warning}
+      <Conflict cloud={cloud}/>
       {saveError && (
         <div role="alert" className="fixed z-[9999] top-1 left-1/2 -translate-x-1/2 rounded-xl bg-[#752e20] px-3 py-2 text-white text-sm shadow-lg w-max max-w-[96vw]">
           ยังไม่ได้บันทึก • {saveError}
@@ -307,7 +311,7 @@ export default function App({ session }: { session: SaveSession }) {
         )}
 
         {state.activeModal === 'SETTINGS' && (
-          <SettingsModal
+          <SettingsModal cloud={cloud}
             soundEnabled={state.soundEnabled}
             onToggleSound={actions.handleToggleSound}
             onReplayTutorial={actions.handleReplayTutorial}

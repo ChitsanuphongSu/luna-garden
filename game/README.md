@@ -2,6 +2,17 @@
 
 เกมปลูกผักภาษาไทย ใช้ฉาก 3D เท่านั้น สร้างด้วย React, TypeScript, Vite และ Three.js เบราว์เซอร์ต้องรองรับ WebGL 2
 
+## Google และ Cloud Save (เลือกเปิดได้)
+
+ถ้าค่า Firebase ไม่ครบ เกมจะใช้เซฟในเบราว์เซอร์เท่านั้น ไม่โหลด Firebase SDK
+
+1. ใน Firebase Console ลงทะเบียน Web App สร้าง Cloud Firestore ฐาน (default) และเปิด Authentication → Sign-in method → Google
+2. เพิ่ม localhost และโดเมนเกมใน Authentication → Settings → Authorized domains สำหรับมือถือและ PWA ให้ตั้งค่า [redirect ตามโดเมนที่โฮสต์](https://firebase.google.com/docs/auth/web/redirect-best-practices) รวมถึง URI `https://<authDomain>/__/auth/handler` ใน OAuth client
+3. ตรวจว่าโปรเจกต์มีเฉพาะกฎของเกม หรือรวมกฎเดิมก่อน deploy เพราะคำสั่งนี้จะแทนที่กฎของฐานข้อมูล จาก game/ ใช้ Firebase CLI ที่ล็อกอินแล้วรัน `firebase deploy --only firestore:rules --project <project-id>` ตรวจว่าเจ้าของเท่านั้นที่อ่านและเขียน users/{uid}/saves/main ได้
+4. สร้าง game/.env.local ใส่ตัวแปร VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID และ VITE_FIREBASE_APP_ID จาก apiKey, authDomain, projectId และ appId ของ Web App ตามลำดับ รีสตาร์ต Vite หรือ build ใหม่ ค่า VITE_ ถูกส่งให้เบราว์เซอร์ ห้ามใส่ private key หรือ service account และห้าม commit ไฟล์นี้
+
+เกมซิงก์เมื่อเข้าสู่ระบบ เปลี่ยนวัน กลับหน้าปก กดซิงก์ หรือหยุดแก้เซฟ 25 วินาที ถ้าเซฟต่างกันให้สำรอง JSON ทั้งสองฉบับก่อนเลือก ออกจากระบบแล้วเซฟในเครื่องยังอยู่ ระวังเมื่อใช้เครื่องร่วมกัน
+
 ## เปิดเกมจากโฟลเดอร์ game
 
 ใช้ Node.js 22.17.1 และ npm 10 ที่ทดสอบกับโปรเจกต์นี้

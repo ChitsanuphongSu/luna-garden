@@ -1,3 +1,5 @@
+import {Account} from './Account';
+import type {Cloud} from '../game/useCloud';
 import {HYBRID_CROPS} from '../game/data';
 import {changeOptions,levels,usePreferences,useReducedMotion,type Level} from '../game/preferences';
 import React, { useState } from 'react';
@@ -6,6 +8,7 @@ import { GAME_ECONOMY } from '../game/data';
 import { ModalShell } from './ModalShell';
 
 interface SettingsModalProps {
+  cloud: Cloud;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onReplayTutorial?: (step:import('../game/lessons').Step) => void;
@@ -16,6 +19,7 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
+  cloud,
   soundEnabled,
   onToggleSound,
   onReplayTutorial,
@@ -54,6 +58,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 text-sm text-[#5a473b]">
+        <Account cloud={cloud}/>
         <button onClick={onWardrobe} className="w-full rounded-2xl bg-[#557c48] text-white p-3 font-bold cursor-pointer">ตู้เสื้อผ้า · แต่งตัวฟรี</button>
         <section className="rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4 space-y-3">
           <label className="flex items-center justify-between font-bold">จอยเดินในสวน 3D

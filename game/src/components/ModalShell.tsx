@@ -67,6 +67,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (openModalStack[openModalStack.length - 1] !== modalToken) return;
 
       if (e.key === 'Escape') {

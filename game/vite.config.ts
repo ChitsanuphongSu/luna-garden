@@ -11,6 +11,8 @@ export default defineConfig(() => {
           codeSplitting: {
             includeDependenciesRecursively: false,
             groups: [
+              {name: 'firebase-firestore', test: /@firebase[\\/]firestore[\\/]/},
+              {name: 'firebase-auth', test: /@firebase[\\/]auth[\\/]/},
               {name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/},
               {name: 'three-renderer', test: /three[\\/]build[\\/]three\.module\.js$/},
               {name: 'react-dom', test: /node_modules[\\/]react-dom[\\/]/},

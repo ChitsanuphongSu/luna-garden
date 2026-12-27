@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/saves/main {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function valid(data) {
+        return data.keys().hasOnly(['saveVersion', 'raw', 'day', 'coins', 'farmerName', 'updatedAt', 'deviceId'])
+          && data.saveVersion == 3
+          && data.raw is string && data.raw.size() > 0 && data.raw.size() < 512000
+          && data.day is int && data.day > 0
+          && data.coins is int && data.coins >= 0
+          && data.farmerName is string && data.farmerName.size() <= 128
+          && data.updatedAt is int && data.updatedAt > 0
+          && data.deviceId is string && data.deviceId.size() <= 128;
+      }
+      allow read, delete: if owner();
+      allow create, update: if owner() && valid(request.resource.data);
+    }
+  }
+}

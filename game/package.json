@@ -9,12 +9,13 @@
     "preview": "vite preview",
     "clean": "node -e \"const fs = require('node:fs'); fs.rmSync('dist', { recursive: true, force: true }); fs.rmSync('server.js', { force: true })\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/game/phaseQ.test.ts src/game/phaseP.test.ts src/game/phaseO.test.ts src/game/engine.test.ts src/game/storage.test.ts src/world/gardenActions.test.ts src/world/village.test.ts scripts/browser.test.ts"
+    "test": "tsx --test src/game/cloud.test.ts src/game/phaseQ.test.ts src/game/phaseP.test.ts src/game/phaseO.test.ts src/game/engine.test.ts src/game/storage.test.ts src/world/gardenActions.test.ts src/world/village.test.ts scripts/browser.test.ts"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "firebase": "^11.10.0",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
