@@ -2,6 +2,14 @@ import { createRoot } from 'react-dom/client';
 import { lazy, Suspense, Component, type ReactNode } from 'react';
 import { SaveSession, downloadSave } from './game/storage';
 import App from './App.tsx';
+import { UpdateBanner } from './components/PwaControls';
+import '@fontsource/mali/500.css';
+import '@fontsource/mali/600.css';
+import '@fontsource/mali/700.css';
+import '@fontsource/prompt/400.css';
+import '@fontsource/prompt/500.css';
+import '@fontsource/prompt/600.css';
+import '@fontsource/prompt/700.css';
 import './index.css';
 
 const ModelGallery = lazy(() => import('./components/ModelGallery').then(m => ({default:m.ModelGallery})));
@@ -33,6 +41,6 @@ const session = new SaveSession();
 createRoot(document.getElementById('root')!).render(
   <RootBoundary><Suspense fallback={<div className="scene-loading">กำลังเปิด…</div>}>
     {gallery === 'models' ? <ModelGallery/> :
-      gallery === 'decor' ? <DecorGallery/> : gallery === '1' ? <CropGallery/> : <App session={session}/>}
+      gallery === 'decor' ? <DecorGallery/> : gallery === '1' ? <CropGallery/> : <><App session={session}/><UpdateBanner session={session}/></>}
   </Suspense></RootBoundary>
 );

@@ -177,6 +177,11 @@ export function downloadSave(raw: string, name = 'luna-garden') {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+async function requestPersistence() {
+  try { await navigator.storage?.persist?.(); }
+  catch { /* Storage persistence is optional in private browsing. */ }
+}
+
 export class SaveSession {
   library: Saves;
   latest?: GameState;
@@ -184,6 +189,7 @@ export class SaveSession {
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor(private store?: Store) {
+    if (!store && typeof navigator !== 'undefined') void requestPersistence();
     this.library = readSaves(store);
     this.cursor = {raw: this.library.mainRaw ?? null};
   }

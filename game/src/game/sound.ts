@@ -4,7 +4,12 @@ class CozySoundEngine {
   private enabled = true;
   private windNoise?:AudioBuffer;
   private buses=new Map<'music'|'ambient'|'effects',GainNode>();
-  constructor(){subscribe(()=>this.mix())}
+  constructor(){
+    subscribe(()=>this.mix());
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.ctx) this.getContext();
+    });
+  }
   private mix(){
     for(const [key,bus] of this.buses){
       bus.gain.setTargetAtTime(this.enabled?preferences()[key]/100:0,bus.context.currentTime,.035);
@@ -37,7 +42,7 @@ class CozySoundEngine {
         this.ctx = new AudioCtx();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;

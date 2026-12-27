@@ -12,6 +12,8 @@
     "test": "tsx --test src/game/cloud.test.ts src/game/phaseQ.test.ts src/game/phaseP.test.ts src/game/phaseO.test.ts src/game/engine.test.ts src/game/storage.test.ts src/world/gardenActions.test.ts src/world/village.test.ts scripts/browser.test.ts"
   },
   "dependencies": {
+    "@fontsource/mali": "^6.0.1",
+    "@fontsource/prompt": "^6.0.1",
     "@react-three/fiber": "^9.8.2",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
@@ -29,6 +31,7 @@
     "@types/three": "^0.187.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

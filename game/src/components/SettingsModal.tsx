@@ -1,3 +1,4 @@
+import { InstallApp } from './PwaControls';
 import {Account} from './Account';
 import type {Cloud} from '../game/useCloud';
 import {HYBRID_CROPS} from '../game/data';
@@ -58,6 +59,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 text-sm text-[#5a473b]">
+        <InstallApp/>
         <Account cloud={cloud}/>
         <button onClick={onWardrobe} className="w-full rounded-2xl bg-[#557c48] text-white p-3 font-bold cursor-pointer">ตู้เสื้อผ้า · แต่งตัวฟรี</button>
         <section className="rounded-2xl border border-[#e3d2ba] bg-[#faf4e8] p-4 space-y-3">

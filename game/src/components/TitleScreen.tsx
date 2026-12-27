@@ -1,3 +1,4 @@
+import { InstallApp } from './PwaControls';
 import {Account} from './Account';
 import type {Cloud} from '../game/useCloud';
 import {CROPS,HYBRID_CROPS} from '../game/data';
@@ -130,6 +131,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </div>
             )}
           </div>)}
+          <InstallApp/>
           <Account cloud={cloud}/>
           <SavePanel library={library} restore={restore} />
         </div>
