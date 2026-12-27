@@ -29,6 +29,7 @@ export function GardenStick({input,focus,tray}:{input:Direction;focus?:Target;tr
         event.preventDefault();
         if(event.repeat || input.keys.has(event.code))return;
         input.keys.add(event.code);
+        input.cancelTap();
         if(event.code==='KeyE'){
           input.use=current.current?.id;
           return;

@@ -12,7 +12,7 @@ export const localLights=T.ShaderChunk.lights_fragment_begin.replace(
 
 // Orthographic view. Compare the projected pixel with both actors, but
 // only cut scenery standing closer to the camera on the ground plane.
-export function sightline(plaza:T.Group){
+export function sightline(plaza:T.Group,compact=false){
   const targets=[new T.Vector3(),new T.Vector3()];
   const copies=new Map<T.Material,T.Material>();
   plaza.traverse(mesh=>{
@@ -23,10 +23,17 @@ export function sightline(plaza:T.Group){
       const copy=mesh.userData.ownedMaterial?source:source.clone();
       const compile=source.onBeforeCompile.bind(source);
       const key=source.customProgramCacheKey();
-      copy.customProgramCacheKey=()=>key+'-sightline';
+      // Matte scenery needs diffuse lantern light. Keep the full specular
+      // response on water, smooth finishes and directional sunlight.
+      const matte=compact&&source instanceof T.MeshStandardMaterial&&source.roughness>=.85;
+      const lights=matte?localLights.replace(
+        /(getPointLightInfo\( pointLight,[\s\S]*?)RE_Direct\([^;]+;/,
+        '$1reflectedLight.directDiffuse += saturate(dot(geometryNormal,directLight.direction)) * directLight.color * BRDF_Lambert(material.diffuseContribution);'
+      ):localLights;
+      copy.customProgramCacheKey=()=>key+'-sightline'+(matte?'-matte':'');
       copy.onBeforeCompile=(shader,renderer)=>{
         compile(shader,renderer);
-        shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',localLights);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lights);
         shader.uniforms.actors={value:targets};
         shader.vertexShader='varying vec3 scenery;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>

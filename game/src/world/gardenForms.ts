@@ -46,14 +46,14 @@ export function mound(){
   return mesh(pts,idx,colors);
 }
 
-export function shingle(){
+export function shingle(compact=false){
   const outline=new T.Shape();
   outline.moveTo(-.5,-.49);
   outline.lineTo(.19,-.49);
   outline.bezierCurveTo(.6,-.47,.6,.47,.19,.49);
   outline.lineTo(-.5,.49);
   outline.closePath();
-  const geo=new T.ExtrudeGeometry(outline,{depth:.14,bevelSize:.023,bevelThickness:.028,bevelSegments:2,curveSegments:6});
+  const geo=new T.ExtrudeGeometry(outline,{depth:.14,bevelSize:.023,bevelThickness:.028,bevelSegments:compact?1:2,curveSegments:compact?3:6});
   return geo.center().rotateX(-Math.PI/2);
 }
 

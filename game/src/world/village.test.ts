@@ -6,6 +6,67 @@ import {findResident,center,doors,ids,route,walkable,spawn,restoreLocation,socia
 import {parseSave,serialize} from '../game/storage';
 import {CROPS,DECORATIONS} from '../game/data';
 import {bunny,beds,release,gardenDecor} from './models';
+import {gardenRoute} from './gardenCollision';
+import {remainingDistance} from './WalkGuide';
+import {clearStep,dist} from '../game/village';
+
+it('measures the remaining turns from the moving player',()=>{
+  const path=[{x:3,z:3},{x:3,z:7}];
+  assert.equal(remainingDistance(center,path),7);
+  assert.equal(remainingDistance({x:1.5,z:3},path),5.5);
+  assert.equal(remainingDistance(center,[]),0);
+});
+
+it('clamps garden taps to unlocked fences and leaves clearance at the cottage',()=>{
+  const start={x:-1.48,z:1.91};
+  assert.deepEqual(gardenRoute(start,{x:-9,z:9},[],1).at(-1),{x:-1.76,z:3.04});
+  assert.deepEqual(gardenRoute(start,{x:9,z:9},[],4).at(-1),{x:5.81,z:3.82});
+  const cottage=gardenRoute(start,{x:-1,z:-6},[],1).at(-1)!;
+  assert.ok(cottage.z>=-.57&&cottage.z<-.56);
+});
+
+it('routes around crops and decor then stops outside a blocked footprint',()=>{
+  const plot={...createNewGameState().plots[0],cropId:CROPS[0].id,col:0,row:1};
+  const decor=[{left:.55,right:1.25,top:.55,bottom:1.45}];
+  const start={x:-1,z:1},end={x:2,z:1};
+  const path=gardenRoute(start,end,[plot],1,decor);
+  assert.deepEqual(path.at(-1),end);
+  assert.ok(remainingDistance(start,path)>3);
+  path.forEach((p,i)=>assert.ok(clearStep(path[i-1]??start,p,q=>
+    dist(q,{x:0,z:1})>=.36&&(q.x<.55||q.x>1.25||q.z<.55||q.z>1.45))));
+  const stop=gardenRoute(start,{x:1,z:1},[plot],1,decor).at(-1)!;
+  assert.ok(stop.x>1.25&&stop.x<1.26);
+});
+
+it('keeps fractional plaza destinations and crosses the river on a bridge',()=>{
+  const start={x:9.99,z:4.1},end={x:13.13,z:3.2};
+  const path=route(start,end,false,true);
+  assert.deepEqual(path.at(-1),end);
+  assert.ok(remainingDistance(start,path)>8);
+  path.forEach((p,i)=>assert.ok(clearStep(path[i-1]??start,p,q=>walkable(q))));
+  assert.deepEqual(route(center,{x:.08,z:3.04},false,true),[{x:.08,z:3.04}]);
+});
+
+it('can leave a newly planted crop and follow the creek bridge to shore',()=>{
+  const plot={...createNewGameState().plots[0],cropId:CROPS[0].id,col:0,row:1};
+  const end={x:1.2,z:1};
+  const path=gardenRoute({x:0,z:1},end,[plot],1);
+  assert.deepEqual(path.at(-1),end);
+  assert.ok(path[0].x>=.36);
+  const start={x:-8.2,z:3.47},shore={x:3.6,z:-2.16};
+  const creek=route(start,shore,'creek',true);
+  assert.deepEqual(creek.at(-1),shore);
+  creek.forEach((p,i)=>assert.ok(clearStep(creek[i-1]??start,p,q=>walkable(q,'creek'))));
+});
+
+it('finds safe edges of the fountain, creek water and interior floor',()=>{
+  const fountain=route(center,{x:0,z:0},false,true).at(-1)!;
+  assert.ok(walkable(fountain)&&Math.hypot(fountain.x,fountain.z)<1.81);
+  const bank=route({x:-3,z:3.5},{x:-6,z:0},'creek',true).at(-1)!;
+  assert.ok(walkable(bank,'creek')&&bank.x===-5.5);
+  const inside=route({x:0,z:2.25},{x:7,z:0},true,true).at(-1)!;
+  assert.ok(walkable(inside,true)&&inside.x>3.54);
+});
 
 it('reaches all thirteen doors from the fountain within ten seconds and restores safe return positions ten times',()=>{
   const state=createNewGameState();

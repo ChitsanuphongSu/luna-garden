@@ -9,7 +9,10 @@ import {soundFX} from '../game/sound';
 import {getAffectedIndices,getEffectiveGrowDays} from '../game/engine';
 import {Droplet,Star,Store} from 'lucide-react';
 import { Direction, GardenStick } from './GardenStick';
-import { gardenWalk } from './gardenWalk';
+import { gardenWalk,gardenHeight } from './gardenWalk';
+import {gardenRoute} from './gardenCollision';
+import {decorSite} from './models';
+import {Ground,useWalkGuide} from './WalkGuide';
 import { gardenActions } from './gardenActions';
 import { RunningWater } from './RunningWater';
 import { GardenLight } from './GardenLight';
@@ -89,6 +92,13 @@ function World({board,quality,target,state,actionEffects,night,rain,measure,requ
   useEffect(()=>()=>{if(cat)release(cat.base)},[cat]);
   const chores=useMemo(()=>gardenActions(player,mochi),[player,mochi]);
   const walk=useMemo(()=>gardenWalk(player,mochi),[player,mochi]);
+  const {guide,visual}=useWalkGuide(input);
+  const elevation=useMemo(()=>gardenHeight(state.unlockedZones),[state.unlockedZones]);
+  const d=mobile?1.26:1.81, ox=(mobile?.6:.643)-d, oz=2.73-d;
+  const obstacles=useMemo(()=>state.placements.map(p=>{
+    const {x,z,rx,rz}=decorSite(p,mobile,state.unlockedZones);
+    return {left:(x-rx-ox)/d,right:(x+rx-ox)/d,top:(z-rz-oz)/d,bottom:(z+rz-oz)/d};
+  }),[state.placements,mobile,state.unlockedZones,d,ox,oz]);
   const plots=useMemo(()=>bedsInReach(state),[state.plots,state.activeTool,state.unlockedZones]);
   const previous=useRef<Target|undefined>(undefined);
   const activeTrip=useRef<Destination|null>(null);
@@ -129,6 +139,17 @@ function World({board,quality,target,state,actionEffects,night,rain,measure,requ
       walk.halt();
       if(request.current)target(null);
       request.current=activeTrip.current=null;
+    }
+    if(input.use!==undefined)input.cancelTap();
+    if(guide.cancelled)walk.halt();
+    const hit=guide.read(camera,0,player.base);
+    if(hit){
+      if(request.current)target(null);
+      request.current=activeTrip.current=null;
+      input.pin=undefined;
+      chores.reset();
+      const dest={x:(hit.x-ox)/d,z:(hit.z-oz)/d};
+      walk.navigate(gardenRoute(walk.pos,dest,state.plots,state.unlockedZones,obstacles));
     }
     gesture.current=Math.max(0,gesture.current-Math.min(delta,.06));
     const steering=!paused && !gesture.current && !!(input.x || input.z);
@@ -208,7 +229,7 @@ function World({board,quality,target,state,actionEffects,night,rain,measure,requ
     focusPoint.y+=mobile?.68:.92;
     focusPoint.applyMatrix4(camera.matrixWorldInverse);
     const layer=board.layer.current;
-    const d=mobile?1.26:1.81, ox=(mobile?.6:.643)-d, oz=2.73-d;
+    guide.draw(camera,size,walk.pos,walk.path,reduced?0:t,elevation,d,ox,oz);
     if(layer){
       layer.style.transform='translate('+(-cameraOffset.x*zoom)+'px,'+(-cameraOffset.z*Math.sin(angle)*zoom)+'px)';
       for(const actor of board.actors){
@@ -298,6 +319,7 @@ function World({board,quality,target,state,actionEffects,night,rain,measure,requ
       <pointLight position={[x,1.46,z+2.92-(mobile?1.05:1.33)]} args={['#ffae4e',7,5]}/>
       <pointLight position={[.55,3.6,2.8]} args={['#c5caff',17,7]}/>
     </>}
+    {visual}
     <primitive object={chores.group}/>
     <primitive object={ground}/>
     <primitive object={decorations}/>
@@ -393,6 +415,7 @@ export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,
   const affected=tile && state.activeTool!=='DECOR'?getAffectedIndices(tile.index,level,state.plots,state.unlockedZones):[];
   const last=feedbacks.at(-1);
   return <div className="absolute inset-0" ref={container}>
+    <Ground input={input} paused={paused}/>
     <SceneSlot frameloop={paused?'demand':'always'} dpr={quality===0?.8:quality===1?1:Math.min(devicePixelRatio,1.25)}>
       <World board={{position,actors,layer,update,interact}} input={input} request={request} onClickPlot={onClickPlot} paused={paused} actionEffects={actionEffects} state={state} night={night} rain={rain} measure={measure} quality={quality} target={target}/>
     </SceneSlot>
@@ -410,6 +433,7 @@ export default function Garden3D({state,sky,actionEffects,feedbacks,onClickPlot,
       className="garden-actor pointer-events-auto" data-focused={actor.id==='gate'&&focus?.id==='gate'}
       aria-label={actor.verb+actor.name} style={{width:zoom*(mobile?.88:1.22),height:zoom*(mobile?1.02:1.46)}}
       onClick={()=>{
+        input.cancelTap();
         if(actor.id!=='gate'&&typeof actor.id!=='number'){
           input.pin=undefined;input.use=undefined;stroke(actor.id);return;
         }

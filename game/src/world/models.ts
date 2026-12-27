@@ -5,6 +5,7 @@ import { finish } from './gardenSurfaces';
 import { organic, blossom, face, hatBrim, lock } from './softForms';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlotTile } from '../game/types';
 import { harvestArt } from './harvestArt';
 import { CROP_MAP } from '../game/data';
@@ -120,9 +121,11 @@ let townForms:Map<T.BufferGeometry,T.BufferGeometry>|undefined;
 export function compactTown(group:T.Group){
   townForms??=new Map<T.BufferGeometry,T.BufferGeometry>([
     [forms.round,new T.SphereGeometry(.5,12,8)],
-    [forms.pillow,new RoundedBoxGeometry(1,1,1,1,.32)],
-    [forms.crown,cherryCluster(2)],
-    [forms.bloom,blossom(6)],
+    [forms.pillow,mergeVertices(new RoundedBoxGeometry(1,1,1,1,.32))],
+    [forms.soft,mergeVertices(forms.soft)],
+    [forms.shingle,mergeVertices(shingle(true))],
+    [forms.crown,cherryCluster(1)],
+    [forms.bloom,blossom(5)],
     [forms.tube,new T.CylinderGeometry(.5,.5,1,10)],
     [forms.ring,new T.TorusGeometry(.5,.034,5,18)],
   ]);
@@ -663,7 +666,7 @@ export function landscape(mobile:boolean,night:boolean,time?:Breeze,zones=1,seas
 import {pieces} from '../game/decorArt';
 import {repair,type Placement} from '../game/layout';
 
-function decorSite(p:Placement,mobile:boolean,zones:number){
+export function decorSite(p:Placement,mobile:boolean,zones:number){
   const d=mobile?1.26:1.81;
   const maxCol=zones===1?2:zones===4?5:4,maxRow=zones>=3?3:2;
   const gx=p.gridX+(p.footprint[0]-1)/2,gz=p.gridZ+(p.footprint[1]-1)/2;

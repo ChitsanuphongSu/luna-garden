@@ -17,6 +17,7 @@
 .town-panel button.memory-entry{width:100%;margin:6px 0;background:#365f50;color:#fff9df;padding:8px 16px;font-weight:700}
 .town-stop.villager:not(:hover,:focus-visible,[data-focus=true]){opacity:.76}
 .town-stop[hidden]{display:none}
+.town-stop:not([hidden]){will-change:transform}
 .town-stop.villager{background:#5f4359dd;border-color:#fcd7a7;color:#fff6da;font-size:12px}
 .town-stop[data-focus=true]{background:#ffdf75;color:#634127;box-shadow:0 0 14px #ffe579;z-index:2}
 .town-panel{padding:16px;background:#fff6e7;max-height:81dvh;overflow:auto;border-radius:22px;line-height:1.65}

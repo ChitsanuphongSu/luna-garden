@@ -10,7 +10,7 @@ except ModuleNotFoundError:
 
 
 def check(browser, url, fixture):
-    context = browser.new_context(reduced_motion='reduce')
+    context = browser.new_context(reduced_motion='reduce', has_touch=True)
     errors = []
     context.on('weberror', lambda error: errors.append(error.error))
     page = context.new_page()
@@ -28,6 +28,36 @@ def check(browser, url, fixture):
     page.get_by_text('เข้าสวนต่อจากเดิม', exact=True).click()
     page.locator('[data-stick]').wait_for(state='attached')
     page.locator('canvas[data-engine]').first.wait_for(state='attached')
+
+    def check_ground():
+        ground = page.locator('[data-ground]')
+        label = page.locator('.walk-distance')
+        ground.wait_for()
+        x, y = ground.evaluate('''el => {
+            for (let x=innerWidth*.84;x>innerWidth*.6;x-=12)
+                for (let y=innerHeight*.55;y>innerHeight*.38;y-=12)
+                    if(document.elementFromPoint(x,y)===el)return [x,y];
+        }''')
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x-36, y)
+        page.mouse.move(x, y)
+        page.mouse.up()
+        page.wait_for_timeout(150)
+        assert label.is_hidden()
+        page.touchscreen.tap(x, y)
+        label.wait_for()
+        initial = label.inner_text()
+        assert initial.endswith(' ม.')
+        page.wait_for_function("t=>document.querySelector('.walk-distance').textContent!==t", arg=initial)
+        page.keyboard.press('w')
+        label.wait_for(state='hidden')
+        page.mouse.click(x, y)
+        label.wait_for()
+        page.locator('[data-stick]').tap()
+        label.wait_for(state='hidden')
+
+    check_ground()
 
     def passes(code):
         return page.evaluate('''code => {
@@ -65,6 +95,7 @@ def check(browser, url, fixture):
     page.get_by_role('button', name='แผนที่หมู่บ้าน').click()
     page.get_by_role('button', name='ลานน้ำพุ').first.click()
     page.locator('[data-town=plaza]').wait_for()
+    check_ground()
     assert canvas.evaluate("el => el.isConnected && !el.getContext('webgl2').isContextLost()")
     page.get_by_role('button', name='แผนที่หมู่บ้าน').click()
     page.get_by_role('button', name='ไปทันที · สวนผัก').click()

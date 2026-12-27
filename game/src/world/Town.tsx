@@ -1,4 +1,5 @@
 import {SceneSlot} from './WorldCanvas';
+import {Ground,useWalkGuide} from './WalkGuide';
 import {crowd} from './crowd';
 import {frameBudget,villageScale} from './frameBudget';
 import {gathering} from '../game/village';
@@ -102,6 +103,9 @@ export default function Town(props:Props){
   },[]);
   const [scale,setScale]=useState(initialScale);
   const low=quality==='low'||(quality==='auto'&&innerWidth<900&&initialScale===1);
+  // Rain over the illuminated plaza adds transparent overdraw on top of
+  // eight local lights. Reserve fill rate before the first camera pan.
+  const density=night&&props.weather==='RAINY'?.7:low?.8:1;
   const orders=customers(state.business,state.day).map(b=>b.npc+b.lot.jobId).join(',');
   const site=useMemo(()=>stations(state),[props.revision,state.locationId,state.day,state.weather,creek?'':state.timePhase,state.board.basket,orders]);
   const buttons=useMemo(()=>({current:[] as (HTMLButtonElement|null)[]}),[site]);
@@ -124,8 +128,9 @@ export default function Town(props:Props){
     return soundFX.garden(night,props.weather==='RAINY');
   },[night,outside,creek,state.soundEnabled,props.weather]);
   return <div className="town-scene absolute inset-0" data-wide={wide} data-town={state.locationId}>
+    <Ground key={'ground-'+props.revision} input={input} paused={paused}/>
     <div key={props.revision} className="town-fade"/>
-    <SceneSlot frameloop={paused?'demand':'always'} dpr={quality==='auto'&&outside?(low?.8:1)*scale:low?.8:[.8,1.25]}>
+    <SceneSlot frameloop={paused?'demand':'always'} dpr={quality==='auto'&&outside?density*scale:low?.8:[.8,1.25]}>
       <Scene initialScale={initialScale} setScale={setScale} {...props} {...{site,buttons,input,wide,set,aim,sign}}/>
     </SceneSlot>
     {(outside||creek)&&(props.weather==='RAINY'||night&&props.weather==='STARFALL')&&
@@ -162,6 +167,9 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
   },[camera]);
   const insideKitchen=location==='kitchen';
   const creek=location==='creek',terrain=creek?'creek':!outside;
+  const {guide,visual}=useWalkGuide(input);
+  const height=useMemo(()=>(x:number)=>creek&&x< -5.35?.23+.18*Math.cos((x+7.45)*.74):
+    outside&&x>9.62&&x<12.98?.26+.24*Math.cos((x-11.3)*.91):.14,[outside,creek]);
   const {quality}=usePreferences();
   const compact=quality!=='high';
   const budget=useMemo(()=>frameBudget(initialScale),[quality,outside,initialScale]);
@@ -171,7 +179,11 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
   const pos=useMemo(()=>spawn(location,state.spawnId),[location,state.spawnId,revision]);
   const pet=useMemo(()=>({x:pos.x-.75,z:pos.z}),[pos]);
   const mochi=useMemo(bunny,[]);
-  const farmer=useMemo(()=>dressedFarmer(state.avatar??undefined,true),[state.avatar]);
+  const farmer=useMemo(()=>{
+    const rig=dressedFarmer(state.avatar??undefined,true);
+    if(compact&&outside)compactTown(rig.base);
+    return rig;
+  },[state.avatar,compact,outside]);
   // Keep the plaza on the same WebGL context during room visits.
   const breeze=useMemo(()=>({value:0}),[]);
   const party=outside&&gathering(state);
@@ -190,7 +202,7 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
   const shadowAt=useRef(-Infinity);
   useLayoutEffect(()=>{shadowAt.current=-Infinity},[landscape,quality,night]);
   const scenery=creek?landscape:plaza;
-  const view=useMemo(()=>sightline(scenery),[scenery]);
+  const view=useMemo(()=>sightline(scenery,compact&&!creek),[scenery,compact,creek]);
   const guests=useMemo(()=>Array.from(site.paths.keys(),s=>{
     const order=outside?customers(state.business,state.day).find(b=>b.npc===s.npc):undefined;
     const rig=dressedFarmer(residents[s.npc!][3],true);
@@ -273,7 +285,14 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
       if(!cooking.approach||paused){m.path=[];m.goal=-1}input.stop();input.interrupt=false;
     }
     const moving=!!(input.x||input.z);
-    if(moving||aim.current!==undefined||paused||input.use!==undefined){
+    if(aim.current!==undefined||input.use!==undefined)input.cancelTap();
+    if(guide.cancelled)stop();
+    const hit=guide.read(camera,.14,farmer.base);
+    if(hit){
+      stop();
+      m.path=route(pos,hit,terrain,true);
+    }
+    if(hit||moving||aim.current!==undefined||paused||input.use!==undefined){
       cooking.approach=false;cooking.remaining=0;
     }
     if(!paused && aim.current!==undefined){
@@ -431,14 +450,17 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
       m.z=damp(m.z,zoom?-1.32:0);
     }
     m.angle=damp(m.angle,insideKitchen&&cooking.remaining?21:0);
-    if(quality==='auto'&&outside&&!paused&&!document.hidden){
+    // The overview is temporary. Keep the current buffer through zooming
+    // and avoid carrying its higher draw cost back to normal walking.
+    if(quality==='auto'&&outside&&!wide&&!paused&&!document.hidden){
       const panning=Math.abs(camera.position.x-m.x)>.001||Math.abs(camera.position.z-m.z-29)>.001;
-      const zooming=Math.abs(camera.zoom-scale*(wide?1:m.zoom))>.001;
+      const zooming=Math.abs(camera.zoom-scale*m.zoom)>.001;
       const next=budget(elapsed,moving||m.path.length>0||panning||zooming);
       if(next!==undefined)setScale(next);
     }
     camera.position.set(m.x+m.angle,outside?29:25,m.z+29);camera.lookAt(m.x,.9,m.z);
     camera.zoom=scale*(wide?1:m.zoom);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    guide.draw(camera,size,pos,m.path,t,height);
     if(outside||creek)view(farmer.base.position,mochi.base.position);
     // Cull whole rigs beyond the camera instead of testing every outfit part.
     for(const guest of guests){
@@ -495,6 +517,7 @@ function Scene({initialScale,setScale,weather,effects,revision,state,site,sign,b
     });
   },-1);
   return <>
+    {visual}
     {insideKitchen&&<KitchenLife {...{farmer,cooking,reduced}}/>}
     {creek&&<CreekLife {...{state,farmer,mochi,effects,breeze,paused,reduced,cooking}}/>}
     {creek&&night&&<pointLight position={[-1,2,-1]} intensity={11} distance={6} color="#ffa758"/>}

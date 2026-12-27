@@ -60,24 +60,78 @@ export function walkable({x,z}:Point,room:Terrain=false){
   return !doors.some(d=>Math.abs(x-d.x)<(d.id==='garden'?1.75:1.94) &&
     z<d.z-.24 && z>d.z-3.65);
 }
-// Half-unit waypoints are shared by tap-to-walk and the villagers' schedules.
-export function route(from:Point,to:Point,room:Terrain=false){
-  const snap=(p:Point)=>({x:Math.round(p.x*2)/2,z:Math.round(p.z*2)/2});
-  const queue=[snap(from)],parent=[-1],seen=new Set<number>();
-  for(let i=0;i<queue.length;i++){
-    const p=queue[i];
-    if(dist(p,to)<.4){
-      const result:Point[]=[];
-      for(let j=i;j>0;j=parent[j])result.push(queue[j]);
-      return result.reverse();
+export type Open=(p:Point)=>boolean;
+export function clearStep(a:Point,b:Point,open:Open){
+  const steps=Math.ceil(dist(a,b)/.04);
+  for(let i=1;i<steps;i++){
+    if(!open({x:a.x+(b.x-a.x)*i/steps,z:a.z+(b.z-a.z)*i/steps}))return false;
+  }
+  return open(b);
+}
+
+// Schedules stop near their target. Ground taps include the fractional ends
+// and fall back to the closest reachable node when the target is blocked.
+export function route(from:Point,to:Point,room:Terrain=false,exact=false,grid?:{scale:number;open:Open}){
+  const scale=grid?.scale??2,open=grid?.open??((p:Point)=>walkable(p,room));
+  const x=Math.round(from.x*scale),z=Math.round(from.z*scale);
+  const key=(x:number,z:number)=>x*1024+z;
+  const queue:Point[]=[],parent:number[]=[],seen=new Set<number>();
+  const add=(x:number,z:number,i:number)=>{
+    const id=key(x,z);
+    if(seen.has(id))return;
+    const q={x:x/scale,z:z/scale};
+    if(i>=0||exact){
+      if(!open(q))return;
+      if(exact){
+        const a=i<0?from:queue[i];
+        // Half-unit village edges also test their midpoint. Fractional
+        // connections and garden shortcuts need finer collision checks.
+        const clear=i<0||grid||room==='creek'
+          ?clearStep(a,q,open)
+          :open({x:(a.x+q.x)/2,z:(a.z+q.z)/2});
+        if(!clear)return;
+      }
     }
-    for(const [dx,dz] of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
-      const q={x:p.x+dx,z:p.z+dz},key=q.x*200+q.z*2;
-      if(seen.has(key)||!walkable(q,room))continue;
-      seen.add(key);queue.push(q);parent.push(i);
+    seen.add(id);queue.push(q);parent.push(i);
+  };
+  add(x,z,-1);
+  if(!queue.length){
+    for(let r=1;r<=6&&!queue.length;r++){
+      for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)add(x+dx,z+dz,-1);
     }
   }
-  return [];
+  const finish=(i:number,end?:Point)=>{
+    const result:Point[]=end?[end]:[];
+    for(let j=i;j>=0;j=parent[j]){
+      if(parent[j]<0&&(!exact||(result.length&&clearStep(from,result.at(-1)!,open))))break;
+      result.push(queue[j]);
+    }
+    return result.reverse();
+  };
+  let closest=-1,best=Infinity;
+  const valid=exact&&open(to);
+  if(valid&&dist(from,to)<1/scale&&clearStep(from,to,open))return [to];
+  for(let i=0;i<queue.length;i++){
+    const p=queue[i];
+    const gap=dist(p,to);
+    if(!exact&&gap<.4)return finish(i);
+    if(valid&&gap<.8/scale&&clearStep(p,to,open))return finish(i,gap?to:undefined);
+    if(gap<best){best=gap;closest=i}
+    const u=Math.round(p.x*scale),v=Math.round(p.z*scale);
+    add(u+1,v,i);add(u-1,v,i);add(u,v+1,i);add(u,v-1,i);
+  }
+  if(!exact||closest<0)return [];
+  const p=queue[closest];
+  // Approach the boundary from the reachable side, including room edges
+  // that fall between grid lines.
+  let lo=0,hi=Math.min(best,1/scale);
+  const toward=(d:number)=>({x:p.x+(to.x-p.x)*d/best,z:p.z+(to.z-p.z)*d/best});
+  for(let i=0;i<10;i++){
+    const mid=(lo+hi)/2;
+    if(clearStep(p,toward(mid),open))lo=mid;
+    else hi=mid;
+  }
+  return finish(closest,lo?toward(lo):undefined);
 }
 export const favorites:Record<Villager,string>={may:'strawberry',ruang:'corn',rose:'winter_berry',muang:'pumpkin',ton:'carrot',saithan:'snow_turnip',win:'sweet_potato',shopkeeper:'radish'};
 export const levels=[0,10,25,45,70,100];

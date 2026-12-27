@@ -28,22 +28,32 @@ def run(browser,w,h,label,server):
     page.evaluate("s=>localStorage.setItem('luna-garden-save-v3',JSON.stringify(s))",fixture)
     page.reload()
     page.get_by_text('เข้าสวนต่อจากเดิม',exact=True).click()
-    page.locator('[data-sky=NIGHT][data-weather=RAINY] [data-town=plaza] canvas').wait_for()
+    page.locator('[data-sky=NIGHT][data-weather=RAINY] [data-town=plaza]').wait_for()
+    page.locator('canvas[data-engine]').first.wait_for()
     if 'stress' in sys.argv:
         ctx.new_cdp_session(page).send('Emulation.setCPUThrottlingRate',{'rate':4})
     page.wait_for_timeout(3600)
     def sample(phase):
-        result=page.evaluate('''async()=>{let a=[],t=performance.now(),start=t
-          while(t-start<3000){
+        result=page.evaluate('''async phase=>{let a=[],t=performance.now(),start=t
+          const label=document.querySelector('.walk-distance')
+          while(t-start<3000 && (phase!=='tap'||!label.hidden)){
             await new Promise(r=>requestAnimationFrame(r))
             const now=performance.now(); a.push(now-t);t=now
           }
           a.sort((x,y)=>x-y)
-          const c=document.querySelector('[data-town] canvas')
-          return [Math.round(1000*a.length/(t-start)), Math.round(a[Math.floor(.95*a.length)]), Math.round(a.at(-1)), c.width,c.height,a.filter(ms=>ms>50).length]
-        }''')
+          const c=document.querySelector('canvas[data-engine]')
+          return [Math.round(1000*a.length/(t-start)), +a[Math.ceil(.95*a.length)-1].toFixed(2), Math.round(a.at(-1)), c.width,c.height,a.filter(ms=>ms>50).length]
+        }''',phase)
         print(label,w,phase,result)
     sample('square')
+    if 'tap' in sys.argv:
+        for fraction in [.87,.13]:
+            page.mouse.click(w*fraction,h*.55)
+            page.locator('.walk-distance').wait_for(timeout=3000)
+            sample('tap')
+            page.locator('.walk-distance').wait_for(state='hidden')
+        page.keyboard.press('ArrowDown')
+        page.locator('.walk-distance').wait_for(state='hidden')
     page.screenshot(path=f'coverage/Village-{label}-{w}.jpg',quality=91)
     touch=w<1100 and 'stick' in sys.argv
     if touch:

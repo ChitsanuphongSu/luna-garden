@@ -5,6 +5,9 @@ import type { farmer, bunny } from './models';
 
 import {slide,distance,type Point} from './gardenCollision';
 const workingYaw=.57;
+export const gardenHeight=(zones:number)=>(x:number,z:number)=>.26*T.MathUtils.smoothstep(x,-.79,-.39)
+  *(zones>=3?1:1-T.MathUtils.smoothstep(z,2.42,2.65))
+  *(zones>1?1:1-T.MathUtils.smoothstep(x,2.43,2.7));
 const turn=(from:number,to:number,dt:number)=>{
   const angle=Math.atan2(Math.sin(to-from),Math.cos(to-from));
   return from+angle*(1-Math.exp(-16*dt));
@@ -104,9 +107,7 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
     if(foot!==Math.floor(step/Math.PI))soundFX.step(pos.x>-.8);
     const d=mobile?1.26:1.81;
     const ox=(mobile?.6:.643)-d,oz=2.73-d;
-    const elevation=(x:number,z:number)=>.26*T.MathUtils.smoothstep(x,-.79,-.39)
-      *(zones>=3?1:1-T.MathUtils.smoothstep(z,2.42,2.65))
-      *(zones>1?1:1-T.MathUtils.smoothstep(x,2.43,2.7));
+    const elevation=gardenHeight(zones);
     const size=mobile?.855:1.216;
     const scale=size*(1-.264*blend);
     const base=player.base;
@@ -188,6 +189,12 @@ export function gardenWalk(player:ReturnType<typeof farmer>,mochi:ReturnType<typ
     manual=true;
     atHome=false;
   }
-  return {go,cancel,frame,halt,pos,pet,get yaw(){return heading}};
+  function navigate(nodes:Point[]){
+    halt();
+    atHome=false;
+    manual=true;
+    path.push(...nodes);
+  }
+  return {go,cancel,frame,halt,navigate,path,pos,pet,get yaw(){return heading}};
 
 }
