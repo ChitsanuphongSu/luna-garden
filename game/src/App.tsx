@@ -240,7 +240,8 @@ export default function App({ session }: { session: SaveSession }) {
         <MochiTutorialBubble world state={state} info={lessonTip} onSkip={actions.handleSkipTutorial}
           onFriends={()=>show('book')} onAlmanac={()=>actions.handleOpenModal('ALMANAC')}
           onGo={()=>{
-            const {place,tool,seed}=lessonTip;
+            const {step,place,tool,seed}=lessonTip;
+            if(step==='sleep'){actions.requestSleep();return}
             if(state.locationId!==place){visit(place);return}
             if(tool){
               if(seed)actions.handleSelectSeed(seed);

@@ -44,7 +44,7 @@ export function tip(s:GameState):Tip{
   const missing=pair.filter(id=>!unreserved(s,id) && !plots.some(x=>x.cropId===id));
   const ripe=ready.find(x=>x.cropId==='radish')??ready[0];
   const sale=stock.find(id=>p.breed||!pair.includes(id)||unreserved(s,id)>1);
-  const rest:Tip={step:'sleep',place:'home',message:s.energy<=0?'พลังหมดแล้ว ไปนอนพักที่บ้านกันนะ':'วันนี้รดครบแล้ว เข้านอนแล้วมาดูต้นอ่อนพรุ่งนี้กัน'};
+  const rest:Tip={step:'sleep',place:s.locationId==='home'?'home':'garden',message:s.energy<=0?'พลังหมดแล้ว เข้านอนพักผ่อนกันนะ':'รดน้ำครบแล้ว เข้านอนข้ามวันเพื่อรอต้นอ่อนโต หรือจะปลูกผักเพิ่มก็ได้นะ'};
   const market:Tip={step:'sell',place:'shop',message:'เปิดยุ้งฉางขายผัก แล้วขาย'+CROP_MAP[sale??stock[0]]?.nameTh+' 1 ชิ้นนะ'};
   const breed:Tip={step:'breed',place:'glass',message:!pair.every(id=>unreserved(s,id))?'มีคู่ที่ผสมได้แล้ว ลองเลือกผลผลิตต่างชนิดกันที่โต๊ะผสมนะ':'ที่โต๊ะผสม ลองจับคู่ผักรากสีส้มกับผลไม้สีแดงดูนะ'};
   const canBreed=stock.some(a=>stock.some(b=>a!==b && findHybridRecipe(a,b)));

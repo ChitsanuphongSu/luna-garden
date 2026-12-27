@@ -653,11 +653,11 @@ html.reduce-motion .town-fade { display: none; }
   .scene-loading{animation:scene-warmth 1.6s ease-in-out infinite alternate}
   @keyframes scene-warmth{to{background-position:100% 0}}
 }
-.scroll-hint{flex-shrink:0;mask-image:linear-gradient(to left,transparent,#000 36px);padding-right:40px}
+.scroll-hint{flex-shrink:0;mask-image:linear-gradient(to left,transparent,#000 20px);padding-right:24px}
 @supports (animation-timeline:scroll(self x)){
   html:not(.reduce-motion) .scroll-hint{mask-image:none;animation:scroll-edge linear both;animation-timeline:scroll(self x)}
   @keyframes scroll-edge{
-    0%,98%{mask-image:linear-gradient(to left,transparent,#000 36px)}
+    0%,98%{mask-image:linear-gradient(to left,transparent,#000 20px)}
     100%{mask-image:none}
   }
 }

@@ -46,10 +46,21 @@ export async function install() {
   await event?.prompt().catch(() => {});
 }
 
+let lastUpdateCheck = 0;
 const activate = registerSW({
   onNeedRefresh() {
     waiting = true;
     notify();
+  },
+  onRegisteredSW(_swUrl, registration) {
+    if (!registration || typeof document === 'undefined') return;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastUpdateCheck < 60_000) return;
+      lastUpdateCheck = now;
+      void registration.update().catch(() => {});
+    });
   },
 });
 

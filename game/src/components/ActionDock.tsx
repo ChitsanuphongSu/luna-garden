@@ -197,7 +197,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                         key={crop.id}
                         type="button"
                         onClick={() => onSelectSeed(crop.id)}
-                        className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`flex min-h-[44px] items-center gap-1.5 sm:gap-2 rounded-xl border px-2.5 sm:px-3 py-1.5 text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active
                             ? 'border-[#549266] bg-[#e9f6ec] text-[#285c37] font-semibold'
                             : 'border-[#dfd0ba] bg-[#faf5e9] text-[#4e3d32] hover:bg-[#f2e7d3]'

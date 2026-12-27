@@ -115,7 +115,7 @@ export function Memories({world,night,state,act,close}:Props&{close:()=>void}){
   const available=stories.filter(c=>j.claimed.includes(c.rewardId));
 
   return <>
-    <ModalShell onClose={close} ariaLabel="สมุดความทรงจำ" maxWidthClass="max-w-lg" zIndexClass="z-[120]" panelClassName="memory-panel">
+    <ModalShell onClose={close} ariaLabel="สมุดความทรงจำ" maxWidthClass="max-w-lg" zIndexClass="z-[120]" backdropClassName="bg-[#2a201b]/75 backdrop-blur-xs" panelClassName="memory-panel">
       <section className="memory-page memory-book">
         <header><BookOpen size={22}/><strong>สมุดความทรงจำ</strong><small>{available.length} / {stories.length}</small>
         <button aria-label="ปิดสมุดความทรงจำ" onClick={close}><X size={22}/></button></header>

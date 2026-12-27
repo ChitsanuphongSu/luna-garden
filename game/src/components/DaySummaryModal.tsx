@@ -55,7 +55,7 @@ export const DaySummaryModal: React.FC<DaySummaryModalProps> = ({
 
         {/* Diary Header */}
         <div className="text-center pl-4 sm:pl-5">
-          <div className="mx-auto mb-2.5 flex h-13 w-13 items-center justify-center rounded-full bg-[#fdf1cf] border border-[#e6cf98] shadow-xs">
+          <div className="mx-auto mb-3 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#fdf1cf] border border-[#e6cf98] shadow-xs">
             <Sun className="h-6 w-6 text-[#d18a1d]" />
           </div>
 

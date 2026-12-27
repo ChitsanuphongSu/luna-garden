@@ -9,7 +9,7 @@ export function InstallApp() {
   if (mode === 'ios') return (
     <p className="mt-3 text-center text-xs leading-relaxed text-[#5a473b]">
       <strong className="block">แชร์ → เพิ่มไปยังหน้าจอโฮม</strong>
-      เซฟในแอปแยกจาก Safari แนะนำให้ส่งออกเซฟ JSON แล้วนำเข้าในแอป
+      เซฟในแอปแยกจาก Safari แนะนำให้เข้าสู่ระบบด้วย Google เพื่อซิงก์เซฟข้ามเครื่อง
     </p>
   );
   return <button type="button" onClick={install}

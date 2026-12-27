@@ -20,7 +20,7 @@ export function MochiTutorialBubble({world,state,info,onGo,onSkip,onFriends,onAl
   },[compact]);
   const [practice,train]=useState(-1);
   const {step,place,index,tool,seed}=info;
-  const there=state.locationId===place,finished=step==='friends';
+  const there=step==='sleep'||state.locationId===place,finished=step==='friends';
   const ready=tool && tool===state.activeTool && (!seed || seed===state.selectedSeedId);
   const message=!there&&!finished&&world&&state.locationId==='plaza'
     ?'ไปที่'+places[place][0]+' แล้วแตะปุ่มเข้าที่หน้าประตูหรือกด E'
