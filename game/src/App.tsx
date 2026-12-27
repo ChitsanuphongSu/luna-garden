@@ -154,7 +154,6 @@ export default function App({ session }: { session: SaveSession }) {
     return (
       <>{warning}<Conflict cloud={cloud}/><TitleScreen cloud={cloud} onSceneError={fallback}
         library={library}
-        restore={replaceGarden}
         hasSave={Boolean(savedSnapshot)}
         savedState={savedSnapshot}
         soundEnabled={state.soundEnabled}
@@ -315,7 +314,6 @@ export default function App({ session }: { session: SaveSession }) {
             soundEnabled={state.soundEnabled}
             onToggleSound={actions.handleToggleSound}
             onReplayTutorial={actions.handleReplayTutorial}
-            onExport={() => downloadSave(serialize(state))}
             onWardrobe={()=>setEditor('edit')}
             onResetGame={()=>setEditor('new')}
             onClose={actions.handleCloseModal}

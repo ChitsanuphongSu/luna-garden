@@ -3,7 +3,7 @@ import {Account} from './Account';
 import type {Cloud} from '../game/useCloud';
 import {CROPS,HYBRID_CROPS} from '../game/data';
 import { SceneBoundary } from './SceneBoundary';
-import { SavePanel } from './SavePanel';
+
 import type { Saves } from '../game/storage';
 import React, { useState } from 'react';
 import { BookOpen, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
@@ -18,7 +18,7 @@ interface TitleScreenProps {
   cloud: Cloud;
   library: Saves;
   onSceneError: () => void;
-  restore: (state: GameState) => string | null;
+
   hasSave: boolean;
   savedState: GameState | null;
   soundEnabled: boolean;
@@ -29,7 +29,7 @@ interface TitleScreenProps {
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   cloud,
-  library, restore, hasSave, onSceneError,
+  library, hasSave, onSceneError,
   savedState,
   soundEnabled,
   onToggleSound,
@@ -133,7 +133,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>)}
           <InstallApp/>
           <Account cloud={cloud}/>
-          <SavePanel library={library} restore={restore} />
+
         </div>
       </main>
 

@@ -79,8 +79,15 @@ export function useCloud(session: SaveSession, replace: (state: GameState) => st
     async authenticate() {
       setError('');
       try {
-        if (account) await client?.logout();
-        else await client?.login();
+        if (account) {
+          if (navigator.onLine) {
+            try { await sync.current?.sync(); } catch { /* Proceed with logout even if sync fails */ }
+          }
+          await client?.logout();
+          show({message: 'ออกจากระบบแล้ว · เข้าสู่ระบบใหม่ได้ทุกเมื่อ'});
+        } else {
+          await client?.login();
+        }
       } catch { setError('ดำเนินการไม่สำเร็จ โปรดลองอีกครั้ง'); }
     },
   };

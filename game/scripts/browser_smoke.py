@@ -21,10 +21,7 @@ def check(browser, url, fixture):
         localStorage.setItem('{key}-damaged', '{{broken');
     }}''')
     page.goto(url)
-    page.locator('summary').first.click()
-    with page.expect_download() as download:
-        page.get_by_role('button', name='ดาวน์โหลดสำเนาเซฟที่เสียหาย').click()
-    assert download.value.path().read_text(encoding='utf-8') == '{broken'
+    assert page.get_by_text('จัดการเซฟและสำเนาสำรอง').count() == 0
     page.get_by_text('เข้าสวนต่อจากเดิม', exact=True).click()
     page.locator('[data-stick]').wait_for(state='attached')
     page.locator('canvas[data-engine]').first.wait_for(state='attached')

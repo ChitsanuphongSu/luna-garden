@@ -1,4 +1,4 @@
-import { InstallApp } from './PwaControls';
+﻿import { InstallApp } from './PwaControls';
 import {Account} from './Account';
 import type {Cloud} from '../game/useCloud';
 import {HYBRID_CROPS} from '../game/data';
@@ -13,7 +13,6 @@ interface SettingsModalProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
   onReplayTutorial?: (step:import('../game/lessons').Step) => void;
-  onExport: () => void;
   onWardrobe: () => void;
   onResetGame: () => void;
   onClose: () => void;
@@ -24,7 +23,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   soundEnabled,
   onToggleSound,
   onReplayTutorial,
-  onExport, onResetGame, onWardrobe,
+  onResetGame, onWardrobe,
   onClose,
 }) => {
   const [chapter,chapterSet]=useState<import('../game/lessons').Step>('harvest');
@@ -164,14 +163,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         )}
 
-        <button className="w-full rounded-xl bg-[#416b51] text-white min-h-11" onClick={onExport}>
-          ดาวน์โหลดเซฟสวนนี้ (.json)
-        </button>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ecc9be] bg-[#fdf5f2] px-4 py-3">
           <div>
             <div className="font-semibold text-[#8c4028]">เริ่มสวนผักลูน่าใหม่ทั้งหมด</div>
             <div className="text-xs text-[#804838]">
-              สำรองสวนนี้ไว้ก่อนเริ่มวันที่ 1 กู้คืนได้จากหน้าปก
+              เริ่มเล่นใหม่ตั้งแต่วันที่ 1 (หากล็อกอิน Google เซฟใหม่จะซิงก์แทนที่บนคลาวด์)
             </div>
           </div>
           {!confirmReset ? (
